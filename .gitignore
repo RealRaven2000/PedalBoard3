@@ -1,0 +1,13 @@
+# Visual Studio build output
+/Builds/VisualStudio2010/Debug/
+/Builds/VisualStudio2010/Debug-amd64/
+/Builds/VisualStudio2010/Release/
+/Builds/VisualStudio2010/Release-amd64/
+/Builds/**/*.obj
+
+# Local VS Code settings
+/.vscode/settings.json
+
+# Temporary files
+*.tmp
+*.temp
