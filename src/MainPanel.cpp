@@ -52,6 +52,91 @@ using namespace std;
 //------------------------------------------------------------------------------
 File MainPanel::lastDocument = File();
 
+namespace
+{
+class PedalboardPluginListComponent final : public PluginListComponent
+{
+public:
+  explicit PedalboardPluginListComponent(KnownPluginList& pluginList)
+    : PluginListComponent(AudioPluginFormatManagerSingleton::getInstance(),
+                          pluginList,
+                          PropertiesSingleton::getInstance().getUserSettings()->getFile()
+                            .getSiblingFile("RecentlyCrashedPluginsList"),
+                          PropertiesSingleton::getInstance().getUserSettings()),
+      blacklistedVariants(PropertiesSingleton::getBlacklistedPluginVariants())
+  {
+    setPluginFlagColumn("BL", "Blacklist",
+      [this](const PluginDescription& plugin)
+      {
+        return blacklistedVariants.contains(plugin.createIdentifierString());
+      },
+      [this](const PluginDescription& plugin, bool blacklisted)
+      {
+        blacklistedVariants = PropertiesSingleton::setPluginVariantsBlacklisted(
+          { plugin.createIdentifierString() }, blacklisted);
+      });
+  }
+
+  PopupMenu createMenuForRow(int rowNumber) override
+  {
+    auto menu = PluginListComponent::createMenuForRow(rowNumber);
+    auto selection = getTableListBox().getSelectedRows();
+    if (!selection.contains(rowNumber))
+    {
+      selection.clear();
+      selection.addRange({ rowNumber, rowNumber + 1 });
+    }
+
+    StringArray pluginIds;
+    bool canBlacklist = false;
+    bool canUnblacklist = false;
+    for (int i = 0; i < selection.size(); ++i)
+    {
+      PluginDescription plugin;
+      if (!getPluginForRow(selection[i], plugin))
+        continue;
+
+      const auto pluginId = plugin.createIdentifierString();
+      pluginIds.add(pluginId);
+      if (blacklistedVariants.contains(pluginId))
+        canUnblacklist = true;
+      else
+        canBlacklist = true;
+    }
+
+    if (pluginIds.isEmpty())
+      return menu;
+
+    const Component::SafePointer<PedalboardPluginListComponent> component(this);
+    const auto addCommand = [&menu, &pluginIds, &component](const String& label, bool blacklist)
+    {
+      menu.addItem(PopupMenu::Item(label).setAction(
+        [component, pluginIds, blacklist]
+        {
+          if (auto* list = component.getComponent())
+          {
+            list->blacklistedVariants = PropertiesSingleton::setPluginVariantsBlacklisted(
+              pluginIds, blacklist);
+            list->refreshPluginFlags();
+          }
+        }));
+    };
+
+    const bool multiple = pluginIds.size() > 1;
+    menu.addSeparator();
+    if (canBlacklist)
+      addCommand(multiple ? "Blacklist selected plug-ins" : "Blacklist", true);
+    if (canUnblacklist)
+      addCommand(multiple ? "Remove selected plug-ins from Blacklist" : "Remove from Blacklist", false);
+
+    return menu;
+  }
+
+private:
+  StringArray blacklistedVariants;
+};
+}
+
 //------------------------------------------------------------------------------
 class PluginListWindow  : public DocumentWindow
 {
@@ -62,13 +147,7 @@ public:
 				   DocumentWindow::minimiseButton | DocumentWindow::closeButton),
 	panel(p)
     {
-        const File deadMansPedalFile(PropertiesSingleton::getInstance().getUserSettings()->getFile().getSiblingFile("RecentlyCrashedPluginsList"));
-
-        setContentOwned(new PluginListComponent(AudioPluginFormatManagerSingleton::getInstance(),
-												knownPluginList,
-                                                deadMansPedalFile,
-                                                PropertiesSingleton::getInstance().getUserSettings()),
-							true);
+        setContentOwned(new PedalboardPluginListComponent(knownPluginList), true);
 
         setResizable(true, false);
         //setResizeLimits(300, 400, 800, 1500);

@@ -29,6 +29,8 @@ class PropertiesSingleton
   public:
 	///	Returns the sole instance of ApplicationProperties.
 	static ApplicationProperties& getInstance();
+  static StringArray getBlacklistedPluginVariants();
+  static StringArray setPluginVariantsBlacklisted(const StringArray& pluginIds, bool blacklisted);
 	///	Kills the ApplicationProperties instance.
 	/*!
 		****ONLY CALL THIS ONCE, WHEN YOU'RE CLOSING THE PROGRAM.****

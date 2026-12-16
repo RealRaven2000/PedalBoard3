@@ -156,37 +156,31 @@ void PluginField::paint(Graphics& g)
 //------------------------------------------------------------------------------
 void PluginField::mouseDown(const MouseEvent& e)
 {
-	if(e.getNumberOfClicks() == 2)
-	{
-		int result = 0;
-		PopupMenu menu;
+  if (e.getNumberOfClicks() != 2)
+    return;
 
-		pluginList->addToMenu(menu, KnownPluginList::sortAlphabetically);
+  auto plugins = pluginList->getTypes();
+  const auto blacklist = PropertiesSingleton::getBlacklistedPluginVariants();
+  plugins.removeIf([&blacklist](const PluginDescription& plugin)
+  {
+    return blacklist.contains(plugin.createIdentifierString());
+  });
 
-		//result = menu.showAt(Rectangle<int>(e.x, e.y, 0, 0));
-		result = menu.show();
+  PopupMenu menu;
+  KnownPluginList::addToMenu(menu, plugins, KnownPluginList::sortAlphabetically);
+  const auto selectedIndex = KnownPluginList::getIndexChosenByMenu(plugins, menu.show());
+  if (selectedIndex < 0)
+    return;
 
-		if(result > 0)
-		{
-			int pluginIndex = signalPath->getNumFilters()-1;
+  const auto previousFilterCount = signalPath->getNumFilters();
+  signalPath->addFilter(&plugins.getReference(selectedIndex), e.x, e.y);
 
-			signalPath->addFilter(pluginList->getType(pluginList->getIndexChosenByMenu(result)),
-								  (double)e.x,
-								  (double)e.y);
-
-			//Make sure the plugin got created before we add a component for it.
-			if((signalPath->getNumFilters()-1) > pluginIndex)
-			{
-				pluginIndex = signalPath->getNumFilters()-1;
-
-				addFilter(pluginIndex);
-
-				sendChangeMessage();
-
-				clearDoubleClickMessage();
-			}
-		}
-	}
+  if (signalPath->getNumFilters() > previousFilterCount)
+  {
+    addFilter(signalPath->getNumFilters() - 1);
+    sendChangeMessage();
+    clearDoubleClickMessage();
+  }
 }
 
 //------------------------------------------------------------------------------

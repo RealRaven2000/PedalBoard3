@@ -63,7 +63,7 @@ public:
     /** Returns a menu that can be shown if a row is right-clicked, containing actions
         like "remove plugin" or "show folder" etc.
     */
-    PopupMenu createMenuForRow (int rowNumber);
+    virtual PopupMenu createMenuForRow (int rowNumber);
 
     /** Changes the text in the progress dialog box that is shown when scanning. */
     void setScanDialogText (const String& textForProgressWindowTitle,
@@ -109,17 +109,31 @@ public:
     */
     TextButton& getOptionsButton()                      { return optionsButton; }
 
+protected:
+  /** Adds a compact checkbox column for flags stored by the host. */
+  void setPluginFlagColumn (const String& columnName, const String& tooltip,
+                            std::function<bool (const PluginDescription&)> isSet,
+                            std::function<void (const PluginDescription&, bool)> setFlag);
+  bool getPluginForRow (int row, PluginDescription& plugin) const;
+  void refreshPluginFlags();
+
 private:
     //==============================================================================
     AudioPluginFormatManager& formatManager;
     KnownPluginList& list;
     File deadMansPedalFile;
+  TextEditor filterEditor;
+  TextButton clearFilterButton;
+  ToggleButton includeBlacklistedButton;
     TableListBox table;
     TextButton optionsButton;
     PropertiesFile* propertiesToUse;
     String dialogTitle, dialogText;
     bool allowAsync;
     int numThreads;
+  String pluginFlagTooltip;
+  std::function<bool (const PluginDescription&)> isPluginFlagSet;
+  std::function<void (const PluginDescription&, bool)> setPluginFlag;
 
     class TableModel;
     std::unique_ptr<TableListBoxModel> tableModel;
@@ -128,9 +142,10 @@ private:
     std::unique_ptr<Scanner> currentScanner;
 
     void scanFinished (const StringArray&);
+  void applyListFilter();
     void updateList();
     void removeMissingPlugins();
-    void removePluginItem (int index);
+  String getScanBlacklistFileForRow (int row) const;
 
     void resized() override;
     bool isInterestedInFileDrag (const StringArray&) override;

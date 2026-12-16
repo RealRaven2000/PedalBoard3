@@ -25,10 +25,53 @@
 //------------------------------------------------------------------------------
 PropertiesSingleton PropertiesSingleton::singletonInstance;
 
+namespace
+{
+  constexpr auto pluginVariantBlacklistKey = "pluginVariantBlacklist";
+}
+
 //------------------------------------------------------------------------------
 ApplicationProperties& PropertiesSingleton::getInstance()
 {
 	return *(singletonInstance.instance);
+}
+
+StringArray PropertiesSingleton::getBlacklistedPluginVariants()
+{
+  StringArray pluginIds;
+  if (auto blacklist = getInstance().getUserSettings()->getXmlValue(pluginVariantBlacklistKey))
+  {
+    forEachXmlChildElementWithTagName(*blacklist, entry, "PLUGIN")
+      pluginIds.addIfNotAlreadyThere(entry->getStringAttribute("id"));
+  }
+  return pluginIds;
+}
+
+StringArray PropertiesSingleton::setPluginVariantsBlacklisted(const StringArray& pluginIds,
+                                                             bool blacklisted)
+{
+  auto blacklistIds = getBlacklistedPluginVariants();
+  for (const auto& pluginId : pluginIds)
+  {
+    if (blacklisted)
+      blacklistIds.addIfNotAlreadyThere(pluginId);
+    else
+      blacklistIds.removeString(pluginId);
+  }
+
+  auto& properties = getInstance();
+  auto* settings = properties.getUserSettings();
+  if (blacklistIds.isEmpty())
+    settings->removeValue(pluginVariantBlacklistKey);
+  else
+  {
+    XmlElement blacklist("PLUGINVARIANTBLACKLIST");
+    for (const auto& id : blacklistIds)
+      blacklist.createNewChildElement("PLUGIN")->setAttribute("id", id);
+    settings->setValue(pluginVariantBlacklistKey, &blacklist);
+  }
+  properties.saveIfNeeded();
+  return blacklistIds;
 }
 
 //------------------------------------------------------------------------------

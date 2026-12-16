@@ -33,8 +33,54 @@ public:
 
     int getNumRows() override
     {
-        return list.getNumTypes() + list.getBlacklistedFiles().size();
+        return visiblePlugins.size() + visibleBlacklistFiles.size();
     }
+
+  void refreshRows (const String& query, bool includeBlacklisted)
+  {
+    StringArray terms;
+    terms.addTokens (query, " \t\r\n", {});
+    terms.removeEmptyStrings();
+    const auto matches = [&terms](const String& searchText)
+    {
+      return std::all_of (terms.begin(), terms.end(), [&searchText](const String& term)
+      {
+        return searchText.containsIgnoreCase (term);
+      });
+    };
+
+    visiblePlugins = list.getTypes();
+    visibleBlacklistFiles = list.getBlacklistedFiles();
+    if (terms.isEmpty() && includeBlacklisted)
+      return;
+
+    visiblePlugins.removeIf ([this, &terms, &matches, includeBlacklisted](const PluginDescription& plugin)
+    {
+      if (! includeBlacklisted && owner.isPluginFlagSet && owner.isPluginFlagSet (plugin))
+        return true;
+
+      return ! terms.isEmpty() && ! matches (plugin.name + "\n" + plugin.descriptiveName + "\n"
+                                             + plugin.manufacturerName + "\n" + plugin.pluginFormatName + "\n"
+                                             + plugin.category);
+    });
+
+    if (! includeBlacklisted)
+      visibleBlacklistFiles.clear();
+    else
+      for (int i = visibleBlacklistFiles.size(); --i >= 0;)
+        if (! matches (visibleBlacklistFiles[i]))
+          visibleBlacklistFiles.remove (i);
+  }
+
+  const PluginDescription* getPlugin (int row) const
+  {
+    return isPositiveAndBelow (row, visiblePlugins.size()) ? &visiblePlugins.getReference (row) : nullptr;
+  }
+
+  String getScanBlacklistFile (int row) const
+  {
+    return visibleBlacklistFiles[row - visiblePlugins.size()];
+  }
 
     void paintRowBackground (Graphics& g, int /*rowNumber*/, int /*width*/, int /*height*/, bool rowIsSelected) override
     {
@@ -51,24 +97,63 @@ public:
         typeCol = 2,
         categoryCol = 3,
         manufacturerCol = 4,
-        descCol = 5
+        descCol = 5,
+        flagCol = 6
     };
+
+  Component* refreshComponentForCell (int row, int columnId, bool, Component* existing) override
+  {
+    if (columnId != flagCol)
+      return nullptr;
+
+    const auto* plugin = getPlugin (row);
+    if (plugin == nullptr)
+    {
+      delete existing;
+      return nullptr;
+    }
+
+    auto* button = static_cast<ToggleButton*> (existing);
+    if (button == nullptr)
+      button = new ToggleButton();
+
+    button->setTooltip (owner.pluginFlagTooltip + ": " + plugin->name);
+    button->setToggleState (owner.isPluginFlagSet (*plugin), dontSendNotification);
+    button->onClick = [this, button, description = *plugin]
+    {
+      owner.setPluginFlag (description, button->getToggleState());
+      if (! owner.includeBlacklistedButton.getToggleState())
+      {
+        // Refresh after the click because the filter can remove this button.
+        MessageManager::callAsync ([component = Component::SafePointer<PluginListComponent> (&owner)]
+        {
+          if (auto* listComponent = component.getComponent())
+            listComponent->refreshPluginFlags();
+        });
+      }
+    };
+    return button;
+  }
 
     void paintCell (Graphics& g, int row, int columnId, int width, int height, bool /*rowIsSelected*/) override
     {
+      if (columnId == flagCol)
+        return;
+
         String text;
-        bool isBlacklisted = row >= list.getNumTypes();
+        const auto* plugin = getPlugin (row);
+        const bool isBlacklisted = plugin == nullptr;
 
         if (isBlacklisted)
         {
             if (columnId == nameCol)
-                text = list.getBlacklistedFiles() [row - list.getNumTypes()];
+                text = getScanBlacklistFile (row);
             else if (columnId == descCol)
                 text = TRANS("Deactivated after failing to initialise correctly");
         }
         else
         {
-            auto desc = list.getTypes()[row];
+            const auto& desc = *plugin;
 
             switch (columnId)
             {
@@ -135,6 +220,8 @@ public:
 
     PluginListComponent& owner;
     KnownPluginList& list;
+  Array<PluginDescription> visiblePlugins;
+  StringArray visibleBlacklistFiles;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (TableModel)
 };
@@ -146,6 +233,8 @@ PluginListComponent::PluginListComponent (AudioPluginFormatManager& manager, Kno
     : formatManager (manager),
       list (listToEdit),
       deadMansPedalFile (deadMansPedal),
+      clearFilterButton (TRANS("Clear")),
+      includeBlacklistedButton (TRANS("Include blacklisted")),
       optionsButton ("Options..."),
       propertiesToUse (props),
       allowAsync (allowPluginsWhichRequireAsynchronousInstantiation),
@@ -166,6 +255,26 @@ PluginListComponent::PluginListComponent (AudioPluginFormatManager& manager, Kno
     table.setModel (tableModel.get());
     table.setMultipleSelectionEnabled (true);
     addAndMakeVisible (table);
+
+  filterEditor.setTextToShowWhenEmpty (TRANS("Filter plug-ins"),
+                                       filterEditor.findColour (TextEditor::textColourId).withAlpha (0.6f));
+  filterEditor.onTextChange = [this]
+  {
+    clearFilterButton.setEnabled (filterEditor.getText().isNotEmpty());
+    applyListFilter();
+  };
+  filterEditor.onEscapeKey = [this] { filterEditor.setText ({}, true); };
+  clearFilterButton.onClick = [this]
+  {
+    filterEditor.setText ({}, true);
+    filterEditor.grabKeyboardFocus();
+  };
+  clearFilterButton.setEnabled (false);
+  includeBlacklistedButton.setToggleState (true, dontSendNotification);
+  includeBlacklistedButton.onClick = [this] { applyListFilter(); };
+  addAndMakeVisible (filterEditor);
+  addAndMakeVisible (clearFilterButton);
+  addAndMakeVisible (includeBlacklistedButton);
 
     addAndMakeVisible (optionsButton);
     optionsButton.onClick = [this]
@@ -197,6 +306,18 @@ void PluginListComponent::setOptionsButtonText (const String& newText)
     resized();
 }
 
+void PluginListComponent::setPluginFlagColumn (const String& columnName, const String& tooltip,
+                                               std::function<bool (const PluginDescription&)> isSet,
+                                               std::function<void (const PluginDescription&, bool)> setFlag)
+{
+  pluginFlagTooltip = tooltip;
+  isPluginFlagSet = std::move (isSet);
+  setPluginFlag = std::move (setFlag);
+  table.getHeader().addColumn (columnName, TableModel::flagCol, 28, 28, 28,
+                               TableHeaderComponent::visible, 0);
+  updateList();
+}
+
 void PluginListComponent::setScanDialogText (const String& title, const String& content)
 {
     dialogTitle = title;
@@ -212,6 +333,17 @@ void PluginListComponent::resized()
 {
     auto r = getLocalBounds().reduced (2);
 
+  if (filterEditor.isVisible())
+  {
+    auto filterRow = r.removeFromTop (24);
+    includeBlacklistedButton.setBounds (filterRow.removeFromRight (142));
+    filterRow.removeFromRight (4);
+    clearFilterButton.setBounds (filterRow.removeFromRight (50));
+    filterRow.removeFromRight (4);
+    filterEditor.setBounds (filterRow);
+    r.removeFromTop (4);
+  }
+
     if (optionsButton.isVisible())
     {
         optionsButton.setBounds (r.removeFromBottom (24));
@@ -225,13 +357,38 @@ void PluginListComponent::resized()
 void PluginListComponent::changeListenerCallback (ChangeBroadcaster*)
 {
     table.getHeader().reSortTable();
+    table.deselectAllRows();
     updateList();
 }
 
 void PluginListComponent::updateList()
 {
+    if (auto* model = dynamic_cast<TableModel*> (tableModel.get()))
+        model->refreshRows (filterEditor.getText(), includeBlacklistedButton.getToggleState());
+
     table.updateContent();
     table.repaint();
+}
+
+void PluginListComponent::applyListFilter()
+{
+  table.deselectAllRows();
+  updateList();
+  table.setVerticalPosition (0.0);
+}
+
+void PluginListComponent::refreshPluginFlags()
+{
+  if (includeBlacklistedButton.getToggleState())
+  {
+    table.updateContent();
+    table.repaint();
+  }
+  else
+  {
+    table.deselectAllRows();
+    updateList();
+  }
 }
 
 void PluginListComponent::removeSelectedPlugins()
@@ -239,8 +396,20 @@ void PluginListComponent::removeSelectedPlugins()
     auto selected = table.getSelectedRows();
 
     for (int i = table.getNumRows(); --i >= 0;)
+    {
         if (selected.contains (i))
-            removePluginItem (i);
+        {
+            PluginDescription plugin;
+            if (getPluginForRow (i, plugin))
+                list.removeType (plugin);
+            else
+            {
+                const auto file = getScanBlacklistFileForRow (i);
+                if (file.isNotEmpty())
+                    list.removeFromBlacklist (file);
+            }
+        }
+    }
 }
 
 void PluginListComponent::setTableModel (TableListBoxModel* model)
@@ -248,21 +417,42 @@ void PluginListComponent::setTableModel (TableListBoxModel* model)
     table.setModel (nullptr);
     tableModel.reset (model);
     table.setModel (tableModel.get());
+    filterEditor.setVisible (false);
+    clearFilterButton.setVisible (false);
+    includeBlacklistedButton.setVisible (false);
+    resized();
 
     table.getHeader().reSortTable();
     table.updateContent();
     table.repaint();
 }
 
-static bool canShowFolderForPlugin (KnownPluginList& list, int index)
+bool PluginListComponent::getPluginForRow (int row, PluginDescription& plugin) const
 {
-    return File::createFileWithoutCheckingPath (list.getTypes()[index].fileOrIdentifier).exists();
+  if (auto* model = dynamic_cast<TableModel*> (tableModel.get()))
+  {
+    if (const auto* description = model->getPlugin (row))
+    {
+      plugin = *description;
+      return true;
+    }
+    return false;
+  }
+
+  const auto plugins = list.getTypes();
+  if (! isPositiveAndBelow (row, plugins.size()))
+    return false;
+
+  plugin = plugins.getReference (row);
+  return true;
 }
 
-static void showFolderForPlugin (KnownPluginList& list, int index)
+String PluginListComponent::getScanBlacklistFileForRow (int row) const
 {
-    if (canShowFolderForPlugin (list, index))
-        File (list.getTypes()[index].fileOrIdentifier).revealToUser();
+  if (auto* model = dynamic_cast<TableModel*> (tableModel.get()))
+    return model->getScanBlacklistFile (row);
+
+  return list.getBlacklistedFiles()[row - list.getNumTypes()];
 }
 
 void PluginListComponent::removeMissingPlugins()
@@ -276,14 +466,6 @@ void PluginListComponent::removeMissingPlugins()
         if (! formatManager.doesPluginStillExist (type))
             list.removeType (type);
     }
-}
-
-void PluginListComponent::removePluginItem (int index)
-{
-    if (index < list.getNumTypes())
-        list.removeType (list.getTypes()[index]);
-    else
-        list.removeFromBlacklist (list.getBlacklistedFiles() [index - list.getNumTypes()]);
 }
 
 PopupMenu PluginListComponent::createOptionsMenu()
@@ -315,11 +497,13 @@ PopupMenu PluginListComponent::createOptionsMenu()
 
     menu.addSeparator();
 
-    auto selectedRow = table.getSelectedRow();
+    PluginDescription selectedPlugin;
+    const auto selectedFile = getPluginForRow (table.getSelectedRow(), selectedPlugin)
+                                ? File::createFileWithoutCheckingPath (selectedPlugin.fileOrIdentifier) : File();
 
     menu.addItem (PopupMenu::Item (TRANS("Show folder containing selected plug-in"))
-                    .setEnabled (canShowFolderForPlugin (list, selectedRow))
-                    .setAction ([this, selectedRow] { showFolderForPlugin (list, selectedRow); }));
+                    .setEnabled (selectedFile.exists())
+                    .setAction ([selectedFile] { selectedFile.revealToUser(); }));
 
     menu.addSeparator();
 
@@ -335,14 +519,22 @@ PopupMenu PluginListComponent::createMenuForRow (int rowNumber)
 {
     PopupMenu menu;
 
-    if (rowNumber >= 0 && rowNumber < tableModel->getNumRows())
+    PluginDescription plugin;
+    const auto blacklistedFile = getScanBlacklistFileForRow (rowNumber);
+    if (getPluginForRow (rowNumber, plugin))
     {
+        const auto pluginFile = File::createFileWithoutCheckingPath (plugin.fileOrIdentifier);
         menu.addItem (PopupMenu::Item (TRANS("Remove plug-in from list"))
-                        .setAction ([this, rowNumber] { removePluginItem (rowNumber); }));
+                        .setAction ([this, plugin] { list.removeType (plugin); }));
 
         menu.addItem (PopupMenu::Item (TRANS("Show folder containing plug-in"))
-                        .setEnabled (canShowFolderForPlugin (list, rowNumber))
-                        .setAction ([this, rowNumber] { showFolderForPlugin (list, rowNumber); }));
+                        .setEnabled (pluginFile.exists())
+                        .setAction ([pluginFile] { pluginFile.revealToUser(); }));
+    }
+    else if (blacklistedFile.isNotEmpty())
+    {
+        menu.addItem (PopupMenu::Item (TRANS("Remove plug-in from list"))
+                        .setAction ([this, blacklistedFile] { list.removeFromBlacklist (blacklistedFile); }));
     }
 
     return menu;
