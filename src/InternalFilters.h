@@ -77,19 +77,28 @@ public:
 
     //==============================================================================
     String getName() const                                { return "Internal"; }
-    bool fileMightContainThisPluginType (const String&)           { return false; }
+  bool fileMightContainThisPluginType(const String& identifier) override
+  {
+    // Built-in nodes have a name in the description and no external file.
+    return identifier.isEmpty();
+  }
     FileSearchPath getDefaultLocationsToSearch()          { return FileSearchPath(); }
     void findAllTypesForFile (OwnedArray <PluginDescription>&, const String&)     {}
     AudioPluginInstance* createInstanceFromDescription (const PluginDescription& desc);
     String getNameOfPluginFromIdentifier(const String& fileOrIdentifier) {return "Internal";}
     bool doesPluginStillExist (const PluginDescription& desc) {return true;}
-    StringArray searchPathsForPlugins (const FileSearchPath& directoriesToSearch,
-                                                     bool recursive) {StringArray retval; return retval;}
+  StringArray searchPathsForPlugins(const FileSearchPath&, bool, bool) override { return {}; }
+  bool pluginNeedsRescanning(const PluginDescription&) override { return false; }
+  bool isTrivialToScan() const override { return true; }
+  bool requiresUnblockedMessageThreadDuringCreation(const PluginDescription&) const override { return false; }
 
     //==============================================================================
     juce_UseDebuggingNewOperator
 
 private:
+  void createPluginInstance(const PluginDescription& description, double, int,
+                            PluginCreationCallback callback) override;
+
     PluginDescription audioInDesc;
     PluginDescription audioOutDesc;
     PluginDescription midiInDesc;

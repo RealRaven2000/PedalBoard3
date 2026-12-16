@@ -18,11 +18,12 @@
 //	----------------------------------------------------------------------------
 
 #include "PresetManager.h"
+#include "JuceHelperStuff.h"
 
 //------------------------------------------------------------------------------
 PresetManager::PresetManager()
 {
-	File presetDir = File::getSpecialLocation(File::userApplicationDataDirectory).getChildFile(L"Pedalboard2").getChildFile(L"presets");
+	File presetDir = JuceHelperStuff::getAppDataFolder(false).getChildFile("presets");
 
 	if(!presetDir.exists())
 		presetDir.createDirectory();
@@ -52,7 +53,7 @@ void PresetManager::importPreset(const String& presetName,
 {
 	File presetPath;
 
-	presetPath = getPluginPresetDir(plugin->getName()).getChildFile(presetName).withFileExtension(L"fxp");
+	presetPath = getPluginPresetDir(plugin->getName()).getChildFile(presetName).withFileExtension("fxp");
 	importPreset(presetPath, plugin);
 }
 
@@ -66,7 +67,7 @@ void PresetManager::savePreset(const MemoryBlock& block,
 	if(!presetDir.exists())
 		presetDir.createDirectory();
 
-	FileOutputStream outStream(presetDir.getChildFile(presetName).withFileExtension(L".fxp"));
+	FileOutputStream outStream(presetDir.getChildFile(presetName).withFileExtension(".fxp"));
 
 	outStream.write(block.getData(), block.getSize());
 }
@@ -90,5 +91,5 @@ void PresetManager::getListOfUserPresets(const String& pluginName,
 //------------------------------------------------------------------------------
 File PresetManager::getPluginPresetDir(const String& pluginName)
 {
-	return File::getSpecialLocation(File::userApplicationDataDirectory).getChildFile(L"Pedalboard2").getChildFile(L"presets").getChildFile(pluginName);
+	return JuceHelperStuff::getAppDataFolder(false).getChildFile("presets").getChildFile(pluginName);
 }

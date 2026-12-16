@@ -43,7 +43,7 @@ MappingEntryOsc::MappingEntryOsc (MappingsDialog *dlg, int arrayIndex, const Str
     addAndMakeVisible (paramComboBox = new ComboBox (L"paramComboBox"));
     paramComboBox->setEditableText (false);
     paramComboBox->setJustificationType (Justification::centredLeft);
-    paramComboBox->setTextWhenNothingSelected (String::empty);
+    paramComboBox->setTextWhenNothingSelected (String());
     paramComboBox->setTextWhenNoChoicesAvailable (L"(no choices)");
     paramComboBox->addListener (this);
 
@@ -58,7 +58,7 @@ MappingEntryOsc::MappingEntryOsc (MappingsDialog *dlg, int arrayIndex, const Str
     addAndMakeVisible (addressEditor = new ComboBox (L"addressEditor"));
     addressEditor->setEditableText (true);
     addressEditor->setJustificationType (Justification::centredLeft);
-    addressEditor->setTextWhenNothingSelected (String::empty);
+    addressEditor->setTextWhenNothingSelected (String());
     addressEditor->setTextWhenNoChoicesAvailable (L"(no choices)");
     addressEditor->addListener (this);
 

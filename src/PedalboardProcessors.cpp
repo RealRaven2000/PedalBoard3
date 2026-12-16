@@ -80,8 +80,8 @@ void LevelProcessor::processBlock(AudioSampleBuffer &buffer,
 
 	jassert(buffer.getNumChannels() > 1);
 
-	dataLeft = buffer.getSampleData(0);
-	dataRight = buffer.getSampleData(1);
+	dataLeft = buffer.getWritePointer(0);
+	dataRight = buffer.getWritePointer(1);
 
 	for(i=0;i<buffer.getNumSamples();++i)
 	{
@@ -130,7 +130,7 @@ void LevelProcessor::getStateInformation(MemoryBlock &destData)
 //------------------------------------------------------------------------------
 void LevelProcessor::setStateInformation(const void *data, int sizeInBytes)
 {
-	ScopedPointer<XmlElement> xmlState(getXmlFromBinary(data, sizeInBytes));
+	auto xmlState = getXmlFromBinary(data, sizeInBytes);
 
     if (xmlState != 0)
     {
@@ -475,7 +475,7 @@ void FilePlayerProcessor::getStateInformation(MemoryBlock &destData)
 //------------------------------------------------------------------------------
 void FilePlayerProcessor::setStateInformation(const void *data, int sizeInBytes)
 {
-	ScopedPointer<XmlElement> xmlState(getXmlFromBinary(data, sizeInBytes));
+	auto xmlState = getXmlFromBinary(data, sizeInBytes);
 
     if (xmlState != 0)
     {
@@ -549,8 +549,8 @@ void OutputToggleProcessor::processBlock(AudioSampleBuffer &buffer,
 
 	jassert(buffer.getNumChannels() > 1);
 
-	data[0] = buffer.getSampleData(0);
-	data[1] = buffer.getSampleData(1);
+	data[0] = buffer.getWritePointer(0);
+	data[1] = buffer.getWritePointer(1);
 
 	/*if(!toggle)
 	{
@@ -625,7 +625,7 @@ void OutputToggleProcessor::getStateInformation(MemoryBlock &destData)
 //------------------------------------------------------------------------------
 void OutputToggleProcessor::setStateInformation(const void *data, int sizeInBytes)
 {
-	ScopedPointer<XmlElement> xmlState(getXmlFromBinary(data, sizeInBytes));
+	auto xmlState = getXmlFromBinary(data, sizeInBytes);
 
     if (xmlState != 0)
     {
@@ -695,8 +695,8 @@ void VuMeterProcessor::processBlock(AudioSampleBuffer &buffer,
 
 	jassert(buffer.getNumChannels() > 1);
 
-	dataLeft = buffer.getSampleData(0);
-	dataRight = buffer.getSampleData(1);
+	dataLeft = buffer.getWritePointer(0);
+	dataRight = buffer.getWritePointer(1);
 
 	for(i=0;i<buffer.getNumSamples();++i)
 	{
@@ -742,7 +742,7 @@ void VuMeterProcessor::getStateInformation(MemoryBlock &destData)
 //------------------------------------------------------------------------------
 void VuMeterProcessor::setStateInformation(const void *data, int sizeInBytes)
 {
-	ScopedPointer<XmlElement> xmlState(getXmlFromBinary(data, sizeInBytes));
+	auto xmlState = getXmlFromBinary(data, sizeInBytes);
 
     if (xmlState != 0)
     {
@@ -818,11 +818,11 @@ void RecorderProcessor::setFile(const File& phil)
 										"Could not delete existing file",
 										"Have you got the file open elsewhere? (e.g. in another File Player)");
 
-			soundFile = File::nonexistent;
+			soundFile = File();
 		}
 	}
 
-	if(soundFile != File::nonexistent)
+	if(soundFile != File())
 	{
 		philStream = new FileOutputStream(soundFile);
 
@@ -835,7 +835,7 @@ void RecorderProcessor::setFile(const File& phil)
 		if(!writer)
 		{
 			delete philStream;
-			soundFile = File::nonexistent;
+			soundFile = File();
 			threadWriter = 0;
 		}
 		else
@@ -890,7 +890,7 @@ void RecorderProcessor::changeListenerCallback(ChangeBroadcaster *source)
 				{
 					stopRecording = true;
 
-					setFile(File::nonexistent);
+					setFile(File());
 				}
 			}
 			sendChangeMessage();
@@ -921,8 +921,8 @@ void RecorderProcessor::processBlock(AudioSampleBuffer &buffer,
 
 	jassert(buffer.getNumChannels() > 1);
 
-	data[0] = buffer.getSampleData(0);
-	data[1] = buffer.getSampleData(1);
+	data[0] = buffer.getWritePointer(0);
+	data[1] = buffer.getWritePointer(1);
 
 	if(recording && threadWriter)
 	{
@@ -1023,7 +1023,7 @@ void RecorderProcessor::setParameter(int parameterIndex, float newValue)
 					stopRecording = true;
 
 					//Saves the file to disk.
-					setFile(File::nonexistent);
+					setFile(File());
 
 					if(syncToMainTransport)
 						MainTransport::getInstance()->transportFinished();
@@ -1060,7 +1060,7 @@ void RecorderProcessor::getStateInformation(MemoryBlock &destData)
 //------------------------------------------------------------------------------
 void RecorderProcessor::setStateInformation(const void *data, int sizeInBytes)
 {
-	ScopedPointer<XmlElement> xmlState(getXmlFromBinary(data, sizeInBytes));
+	auto xmlState = getXmlFromBinary(data, sizeInBytes);
 
     if (xmlState != 0)
     {
@@ -1136,7 +1136,7 @@ void MetronomeProcessor::setAccentFile(const File& phil)
 									 &(AudioThumbnailCacheSingleton::getInstance().getTimeSliceThread()));
     }
 	else
-		files[0] = File::nonexistent;
+		files[0] = File();
 }
 
 //------------------------------------------------------------------------------
@@ -1169,7 +1169,7 @@ void MetronomeProcessor::setClickFile(const File& phil)
 									 &(AudioThumbnailCacheSingleton::getInstance().getTimeSliceThread()));
     }
 	else
-		files[1] = File::nonexistent;
+		files[1] = File();
 }
 
 //------------------------------------------------------------------------------
@@ -1241,7 +1241,7 @@ void MetronomeProcessor::processBlock(AudioSampleBuffer &buffer,
 
 	jassert(buffer.getNumChannels() > 0);
 
-	data = buffer.getSampleData(0);
+	data = buffer.getWritePointer(0);
 
 	//Clear the buffer first.
 	for(i=0;i<numSamples;++i)
@@ -1264,7 +1264,7 @@ void MetronomeProcessor::processBlock(AudioSampleBuffer &buffer,
 					measureCount = numerator;
 					isAccent = true;
 
-					if(files[0] != File::nonexistent)
+					if(files[0] != File())
 					{
 						transportSource[0].setPosition(0.0);
 						transportSource[0].start();
@@ -1285,7 +1285,7 @@ void MetronomeProcessor::processBlock(AudioSampleBuffer &buffer,
 					sineCoeff = 2.0f*sinf(3.1415926535897932384626433832795f*440.0f*2.0f/44100.0f);
 					isAccent = false;
 
-					if(files[1] != File::nonexistent)
+					if(files[1] != File())
 					{
 						transportSource[1].setPosition(0.0);
 						transportSource[1].start();
@@ -1319,12 +1319,12 @@ void MetronomeProcessor::processBlock(AudioSampleBuffer &buffer,
 				}
 			}
 
-			//if(isAccent && (files[0] != File::nonexistent))
+			//if(isAccent && (files[0] != File()))
 			if(isAccent && (transportSource[0].isPlaying()))
 			{
 				
 			}
-			//else if(!isAccent && (files[1] !=File::nonexistent))
+			//else if(!isAccent && (files[1] !=File()))
 			else if(!isAccent && (transportSource[1].isPlaying()))
 			{
 				
@@ -1478,7 +1478,7 @@ void MetronomeProcessor::getStateInformation(MemoryBlock &destData)
 //------------------------------------------------------------------------------
 void MetronomeProcessor::setStateInformation(const void *data, int sizeInBytes)
 {
-	ScopedPointer<XmlElement> xmlState(getXmlFromBinary(data, sizeInBytes));
+	auto xmlState = getXmlFromBinary(data, sizeInBytes);
 
     if (xmlState != 0)
     {
@@ -1563,7 +1563,7 @@ inputAudio(2, 2560)
 LooperProcessor::~LooperProcessor()
 {
 	//Saves the file.
-	setFile(File::nonexistent);
+	setFile(File());
 
 	AudioThumbnailCacheSingleton::getInstance().getTimeSliceThread().removeTimeSliceClient(this);
 
@@ -1605,7 +1605,7 @@ void LooperProcessor::setFile(const File& phil)
 
 	soundFile = phil;
 
-	if(soundFile != File::nonexistent)
+	if(soundFile != File())
 	{
 		if(fileReader)
 			delete fileReader;
@@ -1631,11 +1631,11 @@ void LooperProcessor::setFile(const File& phil)
 										"Could not delete existing file",
 										"Have you got the file open elsewhere? (e.g. in another File Player)");
 
-			soundFile = File::nonexistent;
+			soundFile = File();
 		}
 	}
 
-	if(soundFile != File::nonexistent)
+	if(soundFile != File())
 	{
 		philStream = new FileOutputStream(soundFile);
 
@@ -1648,7 +1648,7 @@ void LooperProcessor::setFile(const File& phil)
 		if(!writer)
 		{
 			delete philStream;
-			soundFile = File::nonexistent;
+			soundFile = File();
 			threadWriter = 0;
 		}
 		else
@@ -1716,11 +1716,11 @@ void LooperProcessor::handleAsyncUpdate()
 										"Could not delete existing file",
 										"Have you got the file open elsewhere? (e.g. in another File Player)");
 
-			soundFile = File::nonexistent;
+			soundFile = File();
 		}
 	}
 
-	if(soundFile != File::nonexistent)
+	if(soundFile != File())
 	{
 		philStream = new FileOutputStream(soundFile);
 
@@ -1733,7 +1733,7 @@ void LooperProcessor::handleAsyncUpdate()
 		if(!writer)
 		{
 			delete philStream;
-			soundFile = File::nonexistent;
+			soundFile = File();
 			threadWriter = 0;
 		}
 		else
@@ -1872,20 +1872,20 @@ void LooperProcessor::processBlock(AudioSampleBuffer &buffer,
 	float tempf;
 	float *data[2];
 	uint64_t end, end2;
-	float *inputData[2];
+	const float *inputData[2];
 	int fadeOutStart = 0;
 	int samplesToRecord = buffer.getNumSamples();
 	const int numSamples = buffer.getNumSamples();
 
 	jassert(buffer.getNumChannels() > 1);
 
-	data[0] = buffer.getSampleData(0);
-	data[1] = buffer.getSampleData(1);
+	data[0] = buffer.getWritePointer(0);
+	data[1] = buffer.getWritePointer(1);
 
 	inputAudio.copyFrom(0, 0, buffer, 0, 0, numSamples);
 	inputAudio.copyFrom(1, 0, buffer, 1, 0, numSamples);
-	inputData[0] = inputAudio.getSampleData(0);
-	inputData[1] = inputAudio.getSampleData(1);
+	inputData[0] = inputAudio.getReadPointer(0);
+	inputData[1] = inputAudio.getReadPointer(1);
 
 	if(recording && threadWriter)
 	{
@@ -1940,7 +1940,7 @@ void LooperProcessor::processBlock(AudioSampleBuffer &buffer,
 			loopBuffer[loopIndex]->copyFrom(0, loopPos, buffer, 0, 0, i);
 			loopBuffer[loopIndex]->copyFrom(1, loopPos, buffer, 1, 0, i);
 
-			tempf = loopBuffer[loopIndex]->getSampleData(0, 0)[0];
+			tempf = loopBuffer[loopIndex]->getReadPointer(0, 0)[0];
 			tempf = fadeInBuffer[0][127];
 			if(i < samplesToRecord)
 			{
@@ -2061,11 +2061,11 @@ void LooperProcessor::processBlock(AudioSampleBuffer &buffer,
 				fadeInCount = loopLength;
 		}
 
-		tempf = loopBuffer[loopIndex]->getSampleData(0, 0)[0];
+		tempf = loopBuffer[loopIndex]->getReadPointer(0, 0)[0];
 		if(autoPlayFade < 1.0f)
 		{
-			buffer.addFromWithRamp(0, 0, loopBuffer[loopIndex]->getSampleData(0, loopPos), i, 0.0f, loopLevel);
-			buffer.addFromWithRamp(1, 0, loopBuffer[loopIndex]->getSampleData(1, loopPos), i, 0.0f, loopLevel);
+			buffer.addFromWithRamp(0, 0, loopBuffer[loopIndex]->getReadPointer(0, loopPos), i, 0.0f, loopLevel);
+			buffer.addFromWithRamp(1, 0, loopBuffer[loopIndex]->getReadPointer(1, loopPos), i, 0.0f, loopLevel);
 			autoPlayFade = 1.0f;
 		}
 		else
@@ -2096,7 +2096,7 @@ void LooperProcessor::processBlock(AudioSampleBuffer &buffer,
 
 			buffer.addFrom(0, i, *(loopBuffer[loopIndex]), 0, loopPos, (numSamples-i), loopLevel);
 			buffer.addFrom(1, i, *(loopBuffer[loopIndex]), 1, loopPos, (numSamples-i), loopLevel);
-			tempf = buffer.getSampleData(0, 0)[0];
+			tempf = buffer.getReadPointer(0, 0)[0];
 
 			loopPos = numSamples-i;
 		}
@@ -2270,7 +2270,7 @@ void LooperProcessor::setParameter(int parameterIndex, float newValue)
 					stopRecording = true;
 
 					//Saves the file to disk.
-					//setFile(File::nonexistent);
+					//setFile(File());
 
 					//Wait till the end of the current audio buffer.
 					//while(recording) {Thread::sleep(10);}
@@ -2352,7 +2352,7 @@ void LooperProcessor::getStateInformation(MemoryBlock &destData)
 //------------------------------------------------------------------------------
 void LooperProcessor::setStateInformation(const void *data, int sizeInBytes)
 {
-	ScopedPointer<XmlElement> xmlState(getXmlFromBinary(data, sizeInBytes));
+	auto xmlState = getXmlFromBinary(data, sizeInBytes);
 
     if (xmlState != 0)
     {

@@ -329,14 +329,14 @@ void PatchOrganiser::buttonClicked (Button* buttonThatWasClicked)
         //[UserButtonCode_importButton] -- add your button handler code here..
 
 		FileChooser phil(L"Select file to import patch from...",
-						 File::nonexistent,
+						 File(),
 						 L"*.pdl");
 
 		if(phil.browseForFileToOpen())
 		{
 			File philResult = phil.getResult();
 			XmlDocument doc(philResult);
-			ScopedPointer<XmlElement> root(doc.getDocumentElement());
+			auto root = doc.getDocumentElement();
 
 			if(root)
 			{

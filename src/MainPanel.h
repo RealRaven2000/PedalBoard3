@@ -53,9 +53,9 @@ class MainPanel  : public Component,
                    public Thread,
                    public FileDragAndDropTarget,
                    public TextEditor::Listener,
-                   public ButtonListener,
-                   public ComboBoxListener,
-                   public SliderListener
+                   public Button::Listener,
+                   public ComboBox::Listener,
+                   public Slider::Listener
 {
 public:
     //==============================================================================

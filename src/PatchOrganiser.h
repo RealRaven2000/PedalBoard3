@@ -41,7 +41,7 @@ class MainPanel;
 class PatchOrganiser  : public Component,
                         public ListBoxModel,
                         public Label::Listener,
-                        public ButtonListener
+                        public Button::Listener
 {
 public:
     //==============================================================================

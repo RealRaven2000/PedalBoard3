@@ -129,7 +129,7 @@ void MidiMapping::ccReceived(int val)
 //------------------------------------------------------------------------------
 XmlElement *MidiMapping::getXml() const
 {
-	XmlElement *retval = new XmlElement(L"MidiMapping");
+	XmlElement *retval = new XmlElement("MidiMapping");
 
 	retval->setAttribute("pluginId", (int)getPluginId());
 	retval->setAttribute("parameter", getParameter());
@@ -338,7 +338,7 @@ void MidiMappingManager::midiCcReceived(const MidiMessage& message,
 	}
 	else if(message.isMidiMachineControlMessage())
 	{
-		if(PropertiesSingleton::getInstance().getUserSettings()->getBoolValue(L"mmcTransport", false))
+		if(PropertiesSingleton::getInstance().getUserSettings()->getBoolValue("mmcTransport", false))
 		{
 			CommandID id = -1;
 			MainPanel *panel = dynamic_cast<MainPanel *>(appManager->getFirstCommandTarget(MainPanel::TransportPlay));
@@ -366,7 +366,7 @@ void MidiMappingManager::midiCcReceived(const MidiMessage& message,
 	}
 	else if(message.isProgramChange())
 	{
-		if(PropertiesSingleton::getInstance().getUserSettings()->getBoolValue(L"midiProgramChange", false))
+		if(PropertiesSingleton::getInstance().getUserSettings()->getBoolValue("midiProgramChange", false))
 		{
 			int newPatch;
 			MainPanel *panel = dynamic_cast<MainPanel *>(appManager->getFirstCommandTarget(MainPanel::TransportPlay));

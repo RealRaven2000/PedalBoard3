@@ -47,7 +47,7 @@ LogDisplay::LogDisplay ()
     logEditor->setScrollbarsShown (true);
     logEditor->setCaretVisible (false);
     logEditor->setPopupMenuEnabled (true);
-    logEditor->setText (String::empty);
+    logEditor->setText (String());
 
     addAndMakeVisible (startStopButton = new TextButton (L"startStopButton"));
     startStopButton->setButtonText (L"Start Logging");

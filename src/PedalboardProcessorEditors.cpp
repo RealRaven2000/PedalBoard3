@@ -154,11 +154,7 @@ void LevelEditor::timerCallback()
 			setPos = true;
 		else if(peer)
 		{
-			peer->setBounds(parentBounds.getX(),
-							parentBounds.getY(),
-							parentBounds.getWidth(),
-							parentBounds.getHeight(),
-							false);
+			peer->setBounds(parentBounds, false);
 			setPos = true;
 		}
 	}
@@ -228,11 +224,7 @@ void FilePlayerEditor::timerCallback()
 			setPos = true;
 		else if(peer)
 		{
-			peer->setBounds(parentBounds.getX(),
-							parentBounds.getY(),
-							parentBounds.getWidth(),
-							parentBounds.getHeight(),
-							false);
+			peer->setBounds(parentBounds, false);
 			setPos = true;
 			stopTimer();
 		}
@@ -357,11 +349,7 @@ void OutputToggleEditor::timerCallback()
 			setPos = true;
 		else if(peer)
 		{
-			peer->setBounds(parentBounds.getX(),
-							parentBounds.getY(),
-							parentBounds.getWidth(),
-							parentBounds.getHeight(),
-							false);
+			peer->setBounds(parentBounds, false);
 			setPos = true;
 		}
 	}
@@ -647,11 +635,7 @@ void AudioRecorderEditor::timerCallback()
 			setPos = true;
 		else if(peer)
 		{
-			peer->setBounds(parentBounds.getX(),
-							parentBounds.getY(),
-							parentBounds.getWidth(),
-							parentBounds.getHeight(),
-							false);
+			peer->setBounds(parentBounds, false);
 			setPos = true;
 			stopTimer();
 		}
@@ -715,11 +699,7 @@ void MetronomeEditor::timerCallback()
 			setPos = true;
 		else if(peer)
 		{
-			peer->setBounds(parentBounds.getX(),
-							parentBounds.getY(),
-							parentBounds.getWidth(),
-							parentBounds.getHeight(),
-							false);
+			peer->setBounds(parentBounds, false);
 			setPos = true;
 			stopTimer();
 		}

@@ -138,7 +138,7 @@ MainPanel::MainPanel (ApplicationCommandManager *appManager)
     addAndMakeVisible (patchComboBox = new ComboBox (L"patchComboBox"));
     patchComboBox->setEditableText (true);
     patchComboBox->setJustificationType (Justification::centredLeft);
-    patchComboBox->setTextWhenNothingSelected (String::empty);
+    patchComboBox->setTextWhenNothingSelected (String());
     patchComboBox->setTextWhenNoChoicesAvailable (L"(no choices)");
     patchComboBox->addItem (L"1 - <untitled>", 1);
     patchComboBox->addItem (L"<new patch>", 2);
@@ -244,19 +244,14 @@ MainPanel::MainPanel (ApplicationCommandManager *appManager)
 
 	//Setup the soundcard.
 	String tempstr;
-	XmlElement* const savedAudioState = PropertiesSingleton::getInstance().getUserSettings()->getXmlValue(L"audioDeviceState");
-    tempstr = deviceManager.initialise(2, 2, savedAudioState, true);
-    if(savedAudioState)
-    {
-    	delete savedAudioState;
-    }
+	auto savedAudioState = PropertiesSingleton::getInstance().getUserSettings()->getXmlValue("audioDeviceState");
+    tempstr = deviceManager.initialise(2, 2, savedAudioState.get(), true);
 
 	//Load the plugin list.
-	XmlElement* const savedPluginList = PropertiesSingleton::getInstance().getUserSettings()->getXmlValue(L"pluginList");
+	auto savedPluginList = PropertiesSingleton::getInstance().getUserSettings()->getXmlValue("pluginList");
     if (savedPluginList != 0)
     {
         pluginList.recreateFromXml(*savedPluginList);
-        delete savedPluginList;
     }
 	{
 		LevelProcessor lev;
@@ -291,7 +286,7 @@ MainPanel::MainPanel (ApplicationCommandManager *appManager)
 	}
 	pluginList.addChangeListener(this);
 
-	pluginList.sort(KnownPluginList::sortAlphabetically);
+	pluginList.sort(KnownPluginList::sortAlphabetically, true);
 
 	//Setup the signal path to connect it to the soundcard.
 	graphPlayer.setProcessor(&signalPath.getGraph());
@@ -360,7 +355,7 @@ MainPanel::MainPanel (ApplicationCommandManager *appManager)
 
 	//To load the default patch.
 	{
-		File defaultPatch = JuceHelperStuff::getAppDataFolder().getChildFile(L"default.pdl");
+		File defaultPatch = JuceHelperStuff::getAppDataFolder().getChildFile("default.pdl");
 
 		if(defaultPatch.existsAsFile())
 			commandManager->invokeDirectly(FileNew, true);
@@ -859,7 +854,7 @@ bool MainPanel::perform(const InvocationInfo &info)
 	{
 		case FileNew:
 			{
-				File defaultFile = JuceHelperStuff::getAppDataFolder().getChildFile(L"default.pdl");
+				File defaultFile = JuceHelperStuff::getAppDataFolder().getChildFile("default.pdl");
 
 				//Delete all the patches.
 				for(i=0;i<patches.size();++i)
@@ -904,14 +899,14 @@ bool MainPanel::perform(const InvocationInfo &info)
 			break;
 		case FileSaveAsDefault:
 			{
-				File defaultFile = JuceHelperStuff::getAppDataFolder().getChildFile(L"default.pdl");
+				File defaultFile = JuceHelperStuff::getAppDataFolder().getChildFile("default.pdl");
 
 				saveDocument(defaultFile);
 			}
 			break;
 		case FileResetDefault:
 			{
-				File defaultFile = JuceHelperStuff::getAppDataFolder().getChildFile(L"default.pdl");
+				File defaultFile = JuceHelperStuff::getAppDataFolder().getChildFile("default.pdl");
 
 				if(defaultFile.existsAsFile())
 					defaultFile.deleteFile();
@@ -1002,11 +997,10 @@ bool MainPanel::perform(const InvocationInfo &info)
 												 true);
 				switchPatch(patchComboBox->getSelectedId()-1, false, true);
 
-				XmlElement* const audioState = deviceManager.createStateXml();
+				auto audioState = deviceManager.createStateXml();
 				if(audioState)
 				{
-					PropertiesSingleton::getInstance().getUserSettings()->setValue(L"audioDeviceState", audioState);
-					delete audioState;
+					PropertiesSingleton::getInstance().getUserSettings()->setValue("audioDeviceState", audioState.get());
 				}
 			}
 			break;
@@ -1320,13 +1314,12 @@ void MainPanel::changeListenerCallback(ChangeBroadcaster *changedObject)
 	{
 		//Save the plugin list every time it gets changed, so that if we're scanning
 		//and it crashes, we've still saved the previous ones
-		XmlElement* const savedPluginList = pluginList.createXml();
+		auto savedPluginList = pluginList.createXml();
 
 		if(savedPluginList != 0)
 		{
-			PropertiesSingleton::getInstance().getUserSettings()->setValue(L"pluginList", savedPluginList);
+			PropertiesSingleton::getInstance().getUserSettings()->setValue("pluginList", savedPluginList.get());
 
-			delete savedPluginList;
 
 			PropertiesSingleton::getInstance().saveIfNeeded();
 		}
@@ -1366,7 +1359,7 @@ bool MainPanel::isInterestedInFileDrag(const StringArray& files)
 
 	for(i=0;i<files.size();++i)
 	{
-		if(files[i].endsWith(L".pdl"))
+		if(files[i].endsWith(".pdl"))
 		{
 			retval = true;
 			break;
@@ -1383,7 +1376,7 @@ void MainPanel::filesDropped(const StringArray& files, int x, int y)
 
 	for(i=0;i<files.size();++i)
 	{
-		if(files[i].endsWith(L".pdl"))
+		if(files[i].endsWith(".pdl"))
 		{
 			File phil(files[i]);
 
@@ -1515,7 +1508,7 @@ Result MainPanel::loadDocument (const File& file)
 {
 	int i;
 	XmlDocument doc(file);
-	XmlElement *root = doc.getDocumentElement();
+	auto root = doc.getDocumentElement();
 	//XmlElement *patch;
 
 	if(root)
@@ -1568,9 +1561,6 @@ Result MainPanel::loadDocument (const File& file)
 					root->removeChildElement(root->getChildElement(i), false);
 			}
 
-			//Delete root.
-			delete root;
-
 			//Load the current patch.
 			switchPatch(0, false);
 
@@ -1605,7 +1595,7 @@ Result MainPanel::saveDocument (const File& file)
 		main->addChildElement(patches[i]);
 
 	if(PropertiesSingleton::getInstance().getUserSettings()->getBoolValue("pdlAudioSettings"))
-		main->addChildElement(deviceManager.createStateXml());
+		main->addChildElement(deviceManager.createStateXml().release());
 
 	main->writeToFile(file, "");
 
@@ -1711,15 +1701,11 @@ void MainPanel::switchPatchFromProgramChange(int newPatch)
 Drawable *MainPanel::loadSVGFromMemory(const void *dataToInitialiseFrom,
 									   size_t sizeInBytes)
 {
-	Drawable *retval = 0;
-
 	MemoryBlock memBlock(dataToInitialiseFrom, sizeInBytes);
 	XmlDocument doc(memBlock.toString());
-	ScopedPointer<XmlElement> svgData(doc.getDocumentElement());
+	auto svgData = doc.getDocumentElement();
 
-	retval = Drawable::createFromSVG(*svgData);
-
-	return retval;
+  return svgData ? Drawable::createFromSVG(*svgData).release() : nullptr;
 }
 
 //[/MiscUserCode]

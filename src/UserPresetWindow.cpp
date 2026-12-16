@@ -222,13 +222,13 @@ void UserPresetWindow::buttonClicked (Button* buttonThatWasClicked)
 		if(whichPlugin.runModalLoop())
 		{
 			FileChooser phil(L"Import preset",
-							 File::nonexistent,
+							 File(),
 							 L"*.fxp");
 
 			if(phil.browseForFileToOpen())
 			{
 				String pluginName = whichPlugin.getComboBoxComponent(L"plugins")->getText();
-				File presetDir = File::getSpecialLocation(File::userApplicationDataDirectory).getChildFile(L"Pedalboard2").getChildFile(L"presets");
+				File presetDir = JuceHelperStuff::getAppDataFolder(false).getChildFile("presets");
 				File pluginDir = presetDir.getChildFile(pluginName);
 				File srcPreset = phil.getResult();
 
@@ -260,11 +260,11 @@ void UserPresetWindow::buttonClicked (Button* buttonThatWasClicked)
 		if(selected)
 		{
 			FileChooser phil(L"Export preset",
-							 File::nonexistent,
+							 File(),
 							 L"*.fxp");
 
 			if(phil.browseForFileToSave(true))
-				selected->getFile().copyFileTo(phil.getResult().withFileExtension(L"fxp"));
+				selected->getFile().copyFileTo(phil.getResult().withFileExtension("fxp"));
 		}
 
         //[/UserButtonCode_exportButton]
@@ -290,7 +290,7 @@ void UserPresetWindow::buttonClicked (Button* buttonThatWasClicked)
 			{
 				File newFile = selected->getFile().getParentDirectory();
 
-				newFile = newFile.getChildFile(win.getTextEditorContents(L"presetName")).withFileExtension(L"fxp");
+				newFile = newFile.getChildFile(win.getTextEditorContents("presetName")).withFileExtension("fxp");
 
 				selected->getFile().moveFileTo(newFile);
 

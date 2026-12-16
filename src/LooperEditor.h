@@ -43,9 +43,9 @@ class LooperEditor  : public AudioProcessorEditor,
                       public FilenameComponentListener,
                       public Timer,
                       public ChangeListener,
-                      public ButtonListener,
-                      public LabelListener,
-                      public SliderListener
+                      public Button::Listener,
+                      public Label::Listener,
+                      public Slider::Listener
 {
 public:
     //==============================================================================

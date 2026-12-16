@@ -44,7 +44,7 @@ PresetBar::PresetBar (PluginComponent *comp)
     addAndMakeVisible (presetsComboBox = new ComboBox (L"presetsComboBox"));
     presetsComboBox->setEditableText (true);
     presetsComboBox->setJustificationType (Justification::centredLeft);
-    presetsComboBox->setTextWhenNothingSelected (String::empty);
+    presetsComboBox->setTextWhenNothingSelected (String());
     presetsComboBox->setTextWhenNoChoicesAvailable (L"(no choices)");
     presetsComboBox->addListener (this);
 
@@ -216,7 +216,7 @@ void PresetBar::buttonClicked(Button *button)
 	if(button == importButton)
 	{
 		FileChooser dlg(L"Select an .fxp file to import...",
-						File::nonexistent,
+						File(),
 						L"*.fxp");
 
 		if(dlg.browseForFileToOpen())
@@ -259,7 +259,7 @@ void PresetBar::fillOutComboBox()
 	for(i=0;i<proc->getNumPrograms();++i,++j)
 	{
 		String tempstr = proc->getProgramName(i);
-		if(tempstr == String::empty)
+		if(tempstr == String())
 			tempstr = L" ";
 		presetsComboBox->addItem(tempstr, j);
 	}
@@ -275,15 +275,11 @@ void PresetBar::fillOutComboBox()
 Drawable *PresetBar::loadSVGFromMemory(const void *dataToInitialiseFrom,
 								       size_t sizeInBytes)
 {
-	Drawable *retval = 0;
-
 	MemoryBlock memBlock(dataToInitialiseFrom, sizeInBytes);
 	XmlDocument doc(memBlock.toString());
-	ScopedPointer<XmlElement> svgData(doc.getDocumentElement());
+	auto svgData = doc.getDocumentElement();
 
-	retval = Drawable::createFromSVG(*svgData);
-
-	return retval;
+  return svgData ? Drawable::createFromSVG(*svgData).release() : nullptr;
 }
 
 //[/MiscUserCode]

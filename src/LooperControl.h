@@ -43,7 +43,7 @@ class LooperControl  : public Component,
                        public FilenameComponentListener,
                        public Timer,
                        public ChangeListener,
-                       public ButtonListener
+                       public Button::Listener
 {
 public:
     //==============================================================================

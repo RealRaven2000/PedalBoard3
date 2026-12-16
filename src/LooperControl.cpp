@@ -51,7 +51,7 @@ LooperControl::LooperControl (LooperProcessor *proc, AudioThumbnail *thumbnail)
     addAndMakeVisible (fileDisplay = new WaveformDisplay (thumbnail, false));
     fileDisplay->setName (L"fileDisplay");
 
-    addAndMakeVisible (filename = new FilenameComponent ("filename", File::nonexistent, true, false, true, "*.wav;*.aif", "", "<no file loaded>"));
+    addAndMakeVisible (filename = new FilenameComponent ("filename", File(), true, false, true, "*.wav;*.aif", "", "<no file loaded>"));
     filename->setName (L"filename");
 
     addAndMakeVisible (syncButton = new ToggleButton (L"syncButton"));
@@ -118,7 +118,7 @@ LooperControl::LooperControl (LooperProcessor *proc, AudioThumbnail *thumbnail)
 	rtzButton->setTooltip(L"Return to the start of the audio file");
 
 	const File& soundFile = processor->getFile();
-	if(soundFile != File::nonexistent)
+	if(soundFile != File())
 	{
 		filename->setCurrentFile(soundFile, true, dontSendNotification);
 		fileDisplay->setFile(soundFile);
@@ -240,7 +240,7 @@ void LooperControl::buttonClicked (Button* buttonThatWasClicked)
 
 		if(recording)
 		{
-			//fileDisplay->setFile(File::nonexistent);
+			//fileDisplay->setFile(File());
 			if(playing)
 			{
 				playPauseButton->setImages(playImage);
@@ -306,7 +306,7 @@ void LooperControl::changeListenerCallback(ChangeBroadcaster *source)
 			playPauseButton->setEnabled(false);
 
 			if(!recording)
-				fileDisplay->setFile(File::nonexistent);
+				fileDisplay->setFile(File());
 			recordButton->setImages(stopImage);
 			recording = true;
 		}
@@ -342,7 +342,7 @@ void LooperControl::setWaveformBackground(const Colour& col)
 //------------------------------------------------------------------------------
 void LooperControl::clearDisplay()
 {
-	fileDisplay->setFile(File::nonexistent);
+	fileDisplay->setFile(File());
 }
 
 //[/MiscUserCode]
@@ -368,7 +368,7 @@ BEGIN_JUCER_METADATA
                     params="thumbnail, false"/>
   <GENERICCOMPONENT name="filename" id="f1e80797e31ff742" memberName="filename" virtualName=""
                     explicitFocusOrder="0" pos="0 0 84M 24" class="FilenameComponent"
-                    params="&quot;filename&quot;, File::nonexistent, true, false, true, &quot;*.wav;*.aif&quot;, &quot;&quot;, &quot;&lt;no file loaded&gt;&quot;"/>
+                    params="&quot;filename&quot;, File(), true, false, true, &quot;*.wav;*.aif&quot;, &quot;&quot;, &quot;&lt;no file loaded&gt;&quot;"/>
   <TOGGLEBUTTON name="syncButton" id="b0788f5602fb3d7f" memberName="syncButton"
                 virtualName="" explicitFocusOrder="0" pos="0 23R 168 24" tooltip="Sync file playback to the main transport"
                 buttonText="Sync to main transport" connectedEdges="0" needsCallback="1"

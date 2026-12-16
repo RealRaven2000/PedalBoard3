@@ -164,7 +164,7 @@ public:
         desc.lastFileModTime = module->file.getLastModificationTime();
         desc.pluginFormatName = "LADSPA";
         desc.category = getCategory();
-        desc.manufacturerName = ptrPlug ? String (ptrPlug->Maker) : String::empty;
+        desc.manufacturerName = ptrPlug ? String (ptrPlug->Maker) : String();
         desc.version = getVersion();
         desc.numInputChannels = getNumInputChannels();
         desc.numOutputChannels = getNumOutputChannels();
@@ -439,7 +439,7 @@ void LADSPAPluginInstance::processBlock (AudioSampleBuffer& buffer,
         const int maxChans = jmax (inputs.size (), outputs.size ());
 
         for (i = 0; i < maxChans; ++i)
-            channels[i] = buffer.getSampleData (i);
+            channels[i] = buffer.getWritePointer (i);
         channels [maxChans] = 0;
 
         _clearfp();
@@ -467,7 +467,7 @@ void LADSPAPluginInstance::processBlock (AudioSampleBuffer& buffer,
             float* outs [64];
 
             for (i = outputs.size (); --i >= 0;)
-                outs[i] = tempBuffer.getSampleData (i);
+                outs[i] = tempBuffer.getWritePointer (i);
             outs [outputs.size ()] = 0;
 
             for (i = 0; i < outputs.size (); i++)
@@ -610,7 +610,7 @@ const String LADSPAPluginInstance::getParameterName (int index)
         return String (ptrPlug->PortNames [parameters [index]]).trim();
     }
 
-    return String::empty;
+    return String();
 }
 
 const String LADSPAPluginInstance::getParameterText (int index)
@@ -627,7 +627,7 @@ const String LADSPAPluginInstance::getParameterText (int index)
             return String (normalParameters [index], 4);
     }
 
-    return String::empty;
+    return String();
 }
 
 bool LADSPAPluginInstance::isParameterAutomatable (int index) const
@@ -749,7 +749,7 @@ const String LADSPAPluginInstance::getProgramName (int index)
     return programNames [index];
 #endif
 
-    return String::empty;
+    return String();
 }
 
 void LADSPAPluginInstance::changeProgramName (int index, const String& newName)
@@ -775,7 +775,7 @@ const String LADSPAPluginInstance::getInputChannelName (const int index) const
         return String (ptrPlug->PortNames [inputs [index]]).trim();
     }
 
-    return String::empty;
+    return String();
 }
 
 bool LADSPAPluginInstance::isInputChannelStereoPair (int index) const
@@ -793,7 +793,7 @@ const String LADSPAPluginInstance::getOutputChannelName (const int index) const
         return String (ptrPlug->PortNames [outputs [index]]).trim();
     }
 
-    return String::empty;
+    return String();
 }
 
 bool LADSPAPluginInstance::isOutputChannelStereoPair (int index) const

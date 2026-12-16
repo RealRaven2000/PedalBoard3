@@ -50,7 +50,7 @@ FilePlayerControl::FilePlayerControl (FilePlayerProcessor *proc)
     addAndMakeVisible (fileDisplay = new WaveformDisplay());
     fileDisplay->setName (L"fileDisplay");
 
-    addAndMakeVisible (filename = new FilenameComponent ("filename", File::nonexistent, true, false, false, "*.wav;*.aif", "", "<no file loaded>"));
+    addAndMakeVisible (filename = new FilenameComponent ("filename", File(), true, false, false, "*.wav;*.aif", "", "<no file loaded>"));
     filename->setName (L"filename");
 
     addAndMakeVisible (syncButton = new ToggleButton (L"syncButton"));
@@ -100,7 +100,7 @@ FilePlayerControl::FilePlayerControl (FilePlayerProcessor *proc)
 	rtzButton->setTooltip(L"Return to the start of the audio file");
 
 	const File& soundFile = processor->getFile();
-	if(soundFile != File::nonexistent)
+	if(soundFile != File())
 	{
 		filename->setCurrentFile(soundFile, true, dontSendNotification);
 		fileDisplay->setFile(soundFile);
@@ -292,7 +292,7 @@ BEGIN_JUCER_METADATA
                     params=""/>
   <GENERICCOMPONENT name="filename" id="f1e80797e31ff742" memberName="filename" virtualName=""
                     explicitFocusOrder="0" pos="0 0 58M 24" class="FilenameComponent"
-                    params="&quot;filename&quot;, File::nonexistent, true, false, false, &quot;*.wav;*.aif&quot;, &quot;&quot;, &quot;&lt;no file loaded&gt;&quot;"/>
+                    params="&quot;filename&quot;, File(), true, false, false, &quot;*.wav;*.aif&quot;, &quot;&quot;, &quot;&lt;no file loaded&gt;&quot;"/>
   <TOGGLEBUTTON name="syncButton" id="b0788f5602fb3d7f" memberName="syncButton"
                 virtualName="" explicitFocusOrder="0" pos="0 23R 168 24" tooltip="Sync file playback to the main transport"
                 buttonText="Sync to main transport" connectedEdges="0" needsCallback="1"

@@ -126,7 +126,7 @@ void WaveformDisplay::setFile(const File& file)
 {
 	AudioThumbnailCacheSingleton::getInstance().clear();
 	thumbnail->setSource(new FileInputSource(file));
-	if(file == File::nonexistent)
+	if(file == File())
 		thumbnail->reset(2, 44100.0);
 	readPointer = 0.0f;
 }

@@ -48,8 +48,11 @@ void showNonModalDialog(const String& dialogTitle,
 						bool useBottomRightCornerResizer = false,
 						bool stayOnTop = false);
 	
-///	To get around the fact that the current version of JUCE has File::userApplicationDataDirectory pointing to the wrong place on OSX.
-File getAppDataFolder();
+/// Returns the optional profile folder selected for this process.
+File getProfileFolderOverride();
+
+/// Returns the profile folder, preserving the legacy macOS paths when no override is set.
+File getAppDataFolder(bool useApplicationSupport = true);
 
 };
 

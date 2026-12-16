@@ -23,7 +23,7 @@
 #include "../JuceLibraryCode/JuceHeader.h"
 
 ///	LookAndFeel class implementing some different buttons.
-class BranchesLAF : public LookAndFeel
+class BranchesLAF : public LookAndFeel_V2
 {
   public:
 	///	Constructor.

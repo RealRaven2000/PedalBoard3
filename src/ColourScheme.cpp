@@ -57,11 +57,11 @@ void ColourScheme::loadPreset(const String& name)
 
 	if(presetFile.existsAsFile())
 	{
-		ScopedPointer<XmlElement> rootXml(XmlDocument::parse(presetFile));
+		auto rootXml = XmlDocument::parse(presetFile);
 
 		if(rootXml)
 		{
-			if(rootXml->hasTagName(L"Pedalboard2ColourScheme"))
+			if(rootXml->hasTagName("Pedalboard2ColourScheme"))
 			{
 				forEachXmlChildElement(*rootXml, colour)
 				{
@@ -70,8 +70,8 @@ void ColourScheme::loadPreset(const String& name)
 						String colName;
 						String tempstr;
 
-						colName = colour->getStringAttribute(L"name", L"NoName");
-						tempstr = colour->getStringAttribute(L"value", L"FFFFFFFF");
+						colName = colour->getStringAttribute("name", "NoName");
+						tempstr = colour->getStringAttribute("value", "FFFFFFFF");
 						if(colName != L"NoName")
 							colours[colName] = Colour(tempstr.getHexValue32());
 					}
@@ -87,7 +87,7 @@ void ColourScheme::savePreset(const String& name)
 {
 	String filename;
 	map<String, Colour>::iterator it;
-	XmlElement rootXml(L"Pedalboard2ColourScheme");
+	XmlElement rootXml("Pedalboard2ColourScheme");
 	File settingsDir = JuceHelperStuff::getAppDataFolder();
 
 	filename << name << L".colourscheme";
@@ -96,16 +96,16 @@ void ColourScheme::savePreset(const String& name)
 
 	for(it=colours.begin();it!=colours.end();++it)
 	{
-		XmlElement *colour = new XmlElement(L"Colour");
+		XmlElement *colour = new XmlElement("Colour");
 
-		colour->setAttribute(L"name", it->first);
-		colour->setAttribute(L"value", it->second.toString());
+		colour->setAttribute("name", it->first);
+		colour->setAttribute("value", it->second.toString());
 
 		rootXml.addChildElement(colour);
 	}
 
 	presetName = name;
-	rootXml.writeToFile(presetFile, L"");
+	rootXml.writeToFile(presetFile, "");
 }
 
 //------------------------------------------------------------------------------
@@ -121,11 +121,11 @@ bool ColourScheme::doesColoursMatchPreset(const String& name)
 
 	if(presetFile.existsAsFile())
 	{
-		ScopedPointer<XmlElement> rootXml(XmlDocument::parse(presetFile));
+		auto rootXml = XmlDocument::parse(presetFile);
 
 		if(rootXml)
 		{
-			if(rootXml->hasTagName(L"Pedalboard2ColourScheme"))
+			if(rootXml->hasTagName("Pedalboard2ColourScheme"))
 			{
 				forEachXmlChildElement(*rootXml, colour)
 				{
@@ -134,8 +134,8 @@ bool ColourScheme::doesColoursMatchPreset(const String& name)
 						String colName;
 						String value;
 
-						colName = colour->getStringAttribute(L"name", L"NoName");
-						value = colour->getStringAttribute(L"value", L"FFFFFFFF");
+						colName = colour->getStringAttribute("name", "NoName");
+						value = colour->getStringAttribute("value", "FFFFFFFF");
 
 						if(colours[colName] != Colour(value.getHexValue32()))
 						{
@@ -157,7 +157,7 @@ bool ColourScheme::doesColoursMatchPreset(const String& name)
 //------------------------------------------------------------------------------
 ColourScheme::ColourScheme()
 {
-	File defaultFile = JuceHelperStuff::getAppDataFolder().getChildFile(L"default.colourscheme");
+	File defaultFile = JuceHelperStuff::getAppDataFolder().getChildFile("default.colourscheme");
 
 	if(defaultFile.existsAsFile())
 		loadPreset(L"default");

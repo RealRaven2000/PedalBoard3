@@ -54,7 +54,7 @@ MappingsDialog::MappingsDialog (MidiMappingManager *manager, OscMappingManager *
       midiChannelLabel (0),
       midiChannelComboBox (0)
 {
-    addAndMakeVisible (mappingsList = new ListBox (String::empty, this));
+    addAndMakeVisible (mappingsList = new ListBox (String(), this));
     mappingsList->setName (L"mappingsList");
 
     addAndMakeVisible (addMidiButton = new TextButton (L"addMidiButton"));
@@ -88,7 +88,7 @@ MappingsDialog::MappingsDialog (MidiMappingManager *manager, OscMappingManager *
     oscMidiAddress->setScrollbarsShown (true);
     oscMidiAddress->setCaretVisible (true);
     oscMidiAddress->setPopupMenuEnabled (true);
-    oscMidiAddress->setText (String::empty);
+    oscMidiAddress->setText (String());
 
     addAndMakeVisible (oscHintLabel = new Label (L"oscHintLabel",
                                                  L"(leave blank if you don\'t want to receive MIDI over OSC)"));
@@ -239,7 +239,7 @@ void MappingsDialog::buttonClicked (Button* buttonThatWasClicked)
 
 		MidiMapping *mapping = new MidiMapping(midiManager,
 											   pluginField->getFilterGraph(),
-											   pluginNode->nodeId,
+											   pluginNode->nodeID.uid,
 											   0,
 											   0,
 											   false,
@@ -260,7 +260,7 @@ void MappingsDialog::buttonClicked (Button* buttonThatWasClicked)
 
 		OscMapping *mapping = new OscMapping(oscManager,
 											 pluginField->getFilterGraph(),
-											 pluginNode->nodeId,
+											 pluginNode->nodeID.uid,
 											 0,
 											 "",
 											 0);
@@ -618,7 +618,7 @@ BEGIN_JUCER_METADATA
   <BACKGROUND backgroundColour="ffeeece1"/>
   <GENERICCOMPONENT name="mappingsList" id="b8ea3400fe029128" memberName="mappingsList"
                     virtualName="" explicitFocusOrder="0" pos="8 40 16M 79M" class="ListBox"
-                    params="String::empty, this"/>
+                    params="String(), this"/>
   <TEXTBUTTON name="addMidiButton" id="606b2b58df7c2434" memberName="addMidiButton"
               virtualName="" explicitFocusOrder="0" pos="8 31R 80 24" buttonText="add MIDI"
               connectedEdges="0" needsCallback="1" radioGroupId="0"/>

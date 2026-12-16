@@ -84,7 +84,7 @@ dragY(0)
 	addAndMakeVisible(titleLabel);
 
 	if((pluginName != "Audio Input") &&
-	   (pluginName != "Midi Input") &&
+	   (!pluginName.equalsIgnoreCase("MIDI Input")) &&
 	   (pluginName != "Audio Output") &&
 	   (pluginName != "OSC Input"))
 	{
@@ -278,22 +278,19 @@ void PluginComponent::buttonClicked(Button *button)
 {
 	if((button == editButton) && !pluginWindow)
 	{
-		AudioProcessorEditor *editor;
+    auto* processor = node->getProcessor();
+    auto* plugin = dynamic_cast<AudioPluginInstance*>(processor);
+    if (auto* bypassable = dynamic_cast<BypassableInstance*>(processor))
+      plugin = bypassable->getPlugin();
 
-		editor = node->getProcessor()->createEditorIfNeeded();
+    const bool isVst3 = plugin != nullptr && plugin->getPluginDescription().pluginFormatName == "VST3";
+    auto* editor = isVst3 ? plugin->createEditorIfNeeded() : processor->createEditorIfNeeded();
+    const bool useNativeContent = isVst3 && editor != nullptr;
+    if (editor == nullptr)
+      editor = new NiallsGenericEditor(processor);
 
-		//Create generic ui.
-		if(!editor)
-			editor = new NiallsGenericEditor(node->getProcessor());
-
-		if(editor)
-		{
-			editor->setName(node->getProcessor()->getName());
-			pluginWindow = new PluginEditorWindow(editor, this);
-		}
-
-		if(pluginWindow)
-			node->properties.set("windowOpen", true);
+    editor->setName(processor->getName());
+    setWindow(new PluginEditorWindow(editor, this, useNativeContent));
 	}
 	else if(button == mappingsButton)
 		openMappingsWindow();
@@ -328,7 +325,7 @@ void PluginComponent::labelTextChanged(Label *label)
 
 	pluginName = label->getText();
 
-	parent->updateProcessorName(node->nodeId, pluginName);
+	parent->updateProcessorName(node->nodeID.uid, pluginName);
 
 	//Reset the Component's size/layout.
 	determineSize(true);
@@ -400,7 +397,7 @@ void PluginComponent::openMappingsWindow()
 	MappingsDialog dlg(parent->getMidiManager(),
 					   parent->getOscManager(),
 					   node,
-					   parent->getMappingsForPlugin(node->nodeId),
+					   parent->getMappingsForPlugin(node->nodeID.uid),
 					   parent);
 
 	tempstr << node->getProcessor()->getName() << " Mappings";
@@ -472,7 +469,7 @@ void PluginComponent::determineSize(bool onlyUpdateWidth)
 
 	//Add on space for the close button if necessary.
 	if((pluginName != "Audio Input") &&
-	   (pluginName != "Midi Input") &&
+	   (!pluginName.equalsIgnoreCase("MIDI Input")) &&
 	   (pluginName != "Audio Output") &&
 	   (pluginName != "OSC Input"))
 	{
@@ -627,7 +624,7 @@ void PluginComponent::determineSize(bool onlyUpdateWidth)
 		h *= 13;
 
 		if((pluginName != "Audio Input") &&
-		   (pluginName != "Midi Input") &&
+		   (!pluginName.equalsIgnoreCase("MIDI Input")) &&
 		   (pluginName != "Audio Output") &&
 		   (pluginName != "OSC Input"))
 		{
@@ -661,7 +658,7 @@ void PluginComponent::createPins()
 	int y;
 	PluginPinComponent *pin;
 	AudioProcessor *plugin = node->getProcessor();
-	const uint32 uid = node->nodeId;
+	const uint32 uid = node->nodeID.uid;
 
 	y = 25;
 	for(i=0;i<plugin->getNumInputChannels();++i)
@@ -794,8 +791,8 @@ void PluginPinComponent::mouseUp(const MouseEvent& e)
 
 //------------------------------------------------------------------------------
 //------------------------------------------------------------------------------
-PluginEditorWindow::PluginEditorWindow(AudioProcessorEditor *editor,
-									   PluginComponent *c):
+PluginEditorWindow::PluginEditorWindow(AudioProcessorEditor* editor,
+                                       PluginComponent* c, bool useNativeContent):
 DocumentWindow(c->getUserName(),
 			   ColourScheme::getInstance().colours[L"Window Background"],
 			   DocumentWindow::minimiseButton|DocumentWindow::maximiseButton|DocumentWindow::closeButton),
@@ -805,13 +802,18 @@ component(c)
 
 	centreWithSize(400, 300);
 	
-	setResizeLimits(396, 32, 10000, 10000);
+  if (!useNativeContent)
+    setResizeLimits(396, 32, 10000, 10000);
 	setUsingNativeTitleBar(true);
+  if (useNativeContent)
+    setContentOwned(editor, true);
+  else
     setContentOwned(new EditorWrapper(editor, c), true);
 	setAlwaysOnTop(PropertiesSingleton::getInstance().getUserSettings()->getBoolValue("WindowsOnTop", false));
 	//setDropShadowEnabled(false);
 	//Fix for my favourite synth being unable to handle being resizable :(
-	if((c->getNode()->getProcessor()->getName() != "VAZPlusVSTi") &&
+	if((!useNativeContent || editor->isResizable()) &&
+     (c->getNode()->getProcessor()->getName() != "VAZPlusVSTi") &&
 	   !PropertiesSingleton::getInstance().getUserSettings()->getBoolValue("fixedSizeWindows", true))
 	{
 /*#ifdef __APPLE__

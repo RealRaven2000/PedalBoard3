@@ -25,6 +25,7 @@
 //[Headers]     -- You can add your own extra header files here --
 
 #include "ColourScheme.h"
+#include "JuceHelperStuff.h"
 
 #include "../JuceLibraryCode/JuceHeader.h"
 
@@ -41,7 +42,7 @@
                                                                     //[/Comments]
 */
 class UserPresetWindow  : public Component,
-                          public ButtonListener
+                          public Button::Listener
 {
 public:
     //==========================================================================
@@ -186,7 +187,7 @@ private:
 		void itemOpennessChanged(bool isNowOpen)
 		{
 			int i;
-			File presetDir = File::getSpecialLocation(File::userApplicationDataDirectory).getChildFile(L"Pedalboard2").getChildFile(L"presets");
+			File presetDir = JuceHelperStuff::getAppDataFolder(false).getChildFile("presets");
 			Array<File> pluginDirs;
 
 			clearSubItems();

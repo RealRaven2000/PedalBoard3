@@ -109,7 +109,7 @@ AudioPluginInstance* InternalPluginFormat::createInstanceFromDescription (const 
     {
         return new AudioProcessorGraph::AudioGraphIOProcessor (AudioProcessorGraph::AudioGraphIOProcessor::audioInputNode);
     }
-    else if (desc.name == midiInDesc.name)
+    else if (desc.name.equalsIgnoreCase(midiInDesc.name))
     {
         return new AudioProcessorGraph::AudioGraphIOProcessor (AudioProcessorGraph::AudioGraphIOProcessor::midiInputNode);
     }
@@ -151,6 +151,14 @@ AudioPluginInstance* InternalPluginFormat::createInstanceFromDescription (const 
     }
 
     return 0;
+}
+
+void InternalPluginFormat::createPluginInstance(const PluginDescription& description, double, int,
+                                                PluginCreationCallback callback)
+{
+  std::unique_ptr<AudioPluginInstance> instance(createInstanceFromDescription(description));
+  const String error = instance ? String() : "Unknown internal plugin";
+  callback(std::move(instance), error);
 }
 
 const PluginDescription* InternalPluginFormat::getDescriptionFor (const InternalFilterType type)

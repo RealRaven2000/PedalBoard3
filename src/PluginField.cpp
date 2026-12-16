@@ -90,11 +90,11 @@ displayDoubleClickMessage(true)
 
 			for(i=0;i<signalPath->getNumFilters();++i)
 			{
-				if(signalPath->getNode(i)->getProcessor()->getName() == "Midi Input")
-					midiInput = signalPath->getNode(i)->nodeId;
+				if(signalPath->getNode(i)->getProcessor()->getName().equalsIgnoreCase("MIDI Input"))
+					midiInput = signalPath->getNode(i)->nodeID.uid;
 				else if(signalPath->getNode(i)->getProcessor()->getName() == "Midi Interceptor")
 				{
-					midiInterceptor = signalPath->getNode(i)->nodeId;
+					midiInterceptor = signalPath->getNode(i)->nodeID.uid;
 					dynamic_cast<MidiInterceptor *>(signalPath->getNode(i)->getProcessor())->setManager(&midiManager);
 				}
 			}
@@ -434,7 +434,7 @@ void PluginField::enableMidiInput(bool val)
 			//Delete filter.
 			for(i=(signalPath->getNumFilters()-1);i>=0;--i)
 			{
-				if(signalPath->getNode(i)->getProcessor()->getName() == "Midi Input")
+				if(signalPath->getNode(i)->getProcessor()->getName().equalsIgnoreCase("MIDI Input"))
 				{
 					tempNode = signalPath->getNode(i);
 					deleteFilter(tempNode);
@@ -490,11 +490,11 @@ void PluginField::enableMidiInput(bool val)
 
 				for(i=0;i<signalPath->getNumFilters();++i)
 				{
-					if(signalPath->getNode(i)->getProcessor()->getName() == "Midi Input")
-						midiInput = signalPath->getNode(i)->nodeId;
+					if(signalPath->getNode(i)->getProcessor()->getName().equalsIgnoreCase("MIDI Input"))
+						midiInput = signalPath->getNode(i)->nodeID.uid;
 					else if(signalPath->getNode(i)->getProcessor()->getName() == "Midi Interceptor")
 					{
-						midiInterceptor = signalPath->getNode(i)->nodeId;
+						midiInterceptor = signalPath->getNode(i)->nodeID.uid;
 						dynamic_cast<MidiInterceptor *>(signalPath->getNode(i)->getProcessor())->setManager(&midiManager);
 					}
 				}
@@ -624,7 +624,7 @@ void PluginField::deleteFilter(AudioProcessorGraph::Node *node)
 {
 	int i;
 	PluginConnection *connection;
-	const uint32 uid = node->nodeId;
+	const uint32 uid = node->nodeID.uid;
 	multimap<uint32, Mapping *>::iterator it;
 	String pluginName = node->getProcessor()->getName();
 
@@ -837,7 +837,7 @@ void PluginField::deleteConnection()
 
 					//It's a Midi connection, so delete any associated Midi
 					//mappings for the destination plugin.
-					if(tempstr == "Midi Input")
+					if(tempstr.equalsIgnoreCase("MIDI Input"))
 					{
 						multimap<uint32, Mapping *>::iterator it;
 
@@ -886,7 +886,6 @@ void PluginField::deleteConnection()
 void PluginField::enableMidiForNode(AudioProcessorGraph::Node *node, bool val)
 {
 	int i;
-	bool connection = false;
 	AudioProcessorGraph::Node *midiInput = 0;
 
 	//Find the Midi Input node.
@@ -894,37 +893,32 @@ void PluginField::enableMidiForNode(AudioProcessorGraph::Node *node, bool val)
 	{
 		midiInput = signalPath->getNode(i);
 
-		if(midiInput->getProcessor()->getName() == "Midi Input")
+		if(midiInput->getProcessor()->getName().equalsIgnoreCase("MIDI Input"))
 			break;
 	}
 	//Just in case.
 	if(midiInput)
 	{
-		if(midiInput->getProcessor()->getName() != "Midi Input")
+		if(!midiInput->getProcessor()->getName().equalsIgnoreCase("MIDI Input"))
 			return;
 	}
 	else
 		return;
 
-	//Check if there's a connection.
-	connection = (signalPath->getConnectionBetween(midiInput->nodeId,
-												   AudioProcessorGraph::midiChannelIndex,
-												   node->nodeId,
-												   AudioProcessorGraph::midiChannelIndex) != 0);
 	if(val)
 	{
 		//If there's a connection, remove it.
-		signalPath->removeConnection(midiInput->nodeId,
+		signalPath->removeConnection(midiInput->nodeID.uid,
 									 AudioProcessorGraph::midiChannelIndex,
-									 node->nodeId,
+									 node->nodeID.uid,
 									 AudioProcessorGraph::midiChannelIndex);
 	}
 	else
 	{
 		//If there's not a connection, add it.
-		signalPath->addConnection(midiInput->nodeId,
+		signalPath->addConnection(midiInput->nodeID.uid,
 								  AudioProcessorGraph::midiChannelIndex,
-								  node->nodeId,
+								  node->nodeID.uid,
 								  AudioProcessorGraph::midiChannelIndex);
 	}
 }
@@ -940,7 +934,7 @@ bool PluginField::getMidiEnabledForNode(AudioProcessorGraph::Node *node) const
 	{
 		midiInput = signalPath->getNode(i);
 
-		if(midiInput->getProcessor()->getName() == "Midi Input")
+		if(midiInput->getProcessor()->getName().equalsIgnoreCase("MIDI Input"))
 			break;
 		else
 			midiInput = 0;
@@ -949,10 +943,10 @@ bool PluginField::getMidiEnabledForNode(AudioProcessorGraph::Node *node) const
 	if(!midiInput)
 		return false;
 	else
-		return signalPath->getConnectionBetween(midiInput->nodeId,
+		return signalPath->hasConnection(midiInput->nodeID.uid,
 												AudioProcessorGraph::midiChannelIndex,
-												node->nodeId,
-												AudioProcessorGraph::midiChannelIndex) != 0;
+												node->nodeID.uid,
+												AudioProcessorGraph::midiChannelIndex);
 }
 
 //------------------------------------------------------------------------------
@@ -1032,7 +1026,7 @@ XmlElement *PluginField::getXml() const
 	}
 
 	//Set the patch tempo.
-	retval->setAttribute(L"tempo", tempo);
+	retval->setAttribute("tempo", tempo);
 
 	//Add FilterGraph.
 	retval->addChildElement(signalPath->createXml(oscManager));
@@ -1096,7 +1090,7 @@ void PluginField::loadFromXml(XmlElement *patch)
 	clearMappings();
 	if(patch)
 	{
-		tempo = patch->getDoubleAttribute(L"tempo", 120.0);
+		tempo = patch->getDoubleAttribute("tempo", 120.0);
 
 		signalPath->clear(false, false, false);
 		signalPath->restoreFromXml(*(patch->getChildByName("FILTERGRAPH")),
@@ -1128,7 +1122,7 @@ void PluginField::loadFromXml(XmlElement *patch)
 
 						if(pluginComp)
 						{
-							if(pluginComp->getNode()->nodeId == id)
+							if(pluginComp->getNode()->nodeID.uid == id)
 							{
 								pluginComp->setUserName(name);
 								userNames[id] = name;
@@ -1158,12 +1152,12 @@ void PluginField::loadFromXml(XmlElement *patch)
 			NodeAndId n;
 
 			n.node = signalPath->getNode(i);
-			n.id = n.node->nodeId;
+			n.id = n.node->nodeID.uid;
 			tempNodes.add(n);
 		}
 
 		//Add the audio/midi connections.
-		for(i=0;i<signalPath->getNumConnections();++i)
+		for (const auto& connection : signalPath->getConnections())
 		{
 			AudioProcessorGraph::Node *sourceNode = 0;
 			AudioProcessorGraph::Node *destNode = 0;
@@ -1171,14 +1165,13 @@ void PluginField::loadFromXml(XmlElement *patch)
 			PluginComponent *destComp = 0;
 			PluginPinComponent *sourcePin;
 			PluginPinComponent *destPin;
-			const AudioProcessorGraph::Connection *connection = signalPath->getConnection(i);
 
 			//Fill out sourceNode and destNode.
 			for(j=0;j<tempNodes.size();++j)
 			{
-				if(tempNodes[j].id == connection->sourceNodeId)
+				if(tempNodes[j].id == connection.source.nodeID.uid)
 					sourceNode = tempNodes[j].node;
-				else if(tempNodes[j].id == connection->destNodeId)
+				else if(tempNodes[j].id == connection.destination.nodeID.uid)
 					destNode = tempNodes[j].node;
 			}
 
@@ -1210,18 +1203,18 @@ void PluginField::loadFromXml(XmlElement *patch)
 				continue;
 			}
 
-			if((connection->sourceChannelIndex == connection->destChannelIndex) &&
-			   (connection->sourceChannelIndex == AudioProcessorGraph::midiChannelIndex))
+			if((connection.source.channelIndex == connection.destination.channelIndex) &&
+			   (connection.source.channelIndex == AudioProcessorGraph::midiChannelIndex))
 			{
 				sourcePin = sourceComp->getParamPin(0);
 				destPin = destComp->getParamPin(0);
 
-				paramConnections.add(connection->destNodeId);
+				paramConnections.add(connection.destination.nodeID.uid);
 			}
 			else
 			{
-				sourcePin = sourceComp->getOutputPin(connection->sourceChannelIndex);
-				destPin = destComp->getInputPin(connection->destChannelIndex);
+				sourcePin = sourceComp->getOutputPin(connection.source.channelIndex);
+				destPin = destComp->getInputPin(connection.destination.channelIndex);
 			}
 
 			if(!sourcePin || !destPin)
@@ -1296,7 +1289,7 @@ void PluginField::loadFromXml(XmlElement *patch)
 			{
 				String tempstr = comp->getNode()->getProcessor()->getName();
 
-				if(tempstr == "Midi Input")
+				if(tempstr.equalsIgnoreCase("MIDI Input"))
 					midiInput = comp->getParamPin(0);
 				else if(tempstr == "OSC Input")
 					oscInput = comp->getParamPin(0);
@@ -1327,7 +1320,7 @@ void PluginField::loadFromXml(XmlElement *patch)
 
 							if(comp)
 							{
-								if(comp->getNode()->nodeId == uid)
+								if(comp->getNode()->nodeID.uid == uid)
 								{
 									PluginPinComponent *paramInput = 0;
 
@@ -1376,7 +1369,7 @@ void PluginField::loadFromXml(XmlElement *patch)
 
 							if(comp)
 							{
-								if(comp->getNode()->nodeId == uid)
+								if(comp->getNode()->nodeID.uid == uid)
 								{
 									PluginPinComponent *paramInput = 0;
 
@@ -1481,11 +1474,11 @@ void PluginField::clear()
 
 			for(i=0;i<signalPath->getNumFilters();++i)
 			{
-				if(signalPath->getNode(i)->getProcessor()->getName() == "Midi Input")
-					midiInput = signalPath->getNode(i)->nodeId;
+				if(signalPath->getNode(i)->getProcessor()->getName().equalsIgnoreCase("MIDI Input"))
+					midiInput = signalPath->getNode(i)->nodeID.uid;
 				else if(signalPath->getNode(i)->getProcessor()->getName() == "Midi Interceptor")
 				{
-					midiInterceptor = signalPath->getNode(i)->nodeId;
+					midiInterceptor = signalPath->getNode(i)->nodeID.uid;
 					dynamic_cast<MidiInterceptor *>(signalPath->getNode(i)->getProcessor())->setManager(&midiManager);
 				}
 			}

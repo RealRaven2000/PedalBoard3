@@ -56,7 +56,7 @@ MetronomeControl::MetronomeControl (MetronomeProcessor *proc, bool editors)
     addAndMakeVisible (playPauseButton = new DrawableButton ("playPauseButton", DrawableButton::ImageOnButtonBackground));
     playPauseButton->setName (L"playPauseButton");
 
-    addAndMakeVisible (accentFile = new FilenameComponent ("accentFile", File::nonexistent, true, false, false, "*.wav;*.aif", "", "<no file loaded>"));
+    addAndMakeVisible (accentFile = new FilenameComponent ("accentFile", File(), true, false, false, "*.wav;*.aif", "", "<no file loaded>"));
     accentFile->setName (L"accentFile");
 
     addAndMakeVisible (accentLabel = new Label (L"accentLabel",
@@ -67,7 +67,7 @@ MetronomeControl::MetronomeControl (MetronomeProcessor *proc, bool editors)
     accentLabel->setColour (TextEditor::textColourId, Colours::black);
     accentLabel->setColour (TextEditor::backgroundColourId, Colour (0x0));
 
-    addAndMakeVisible (clickFile = new FilenameComponent ("clickFile", File::nonexistent, true, false, false, "*.wav;*.aif", "", "<no file loaded>"));
+    addAndMakeVisible (clickFile = new FilenameComponent ("clickFile", File(), true, false, false, "*.wav;*.aif", "", "<no file loaded>"));
     clickFile->setName (L"clickFile");
 
     addAndMakeVisible (clickLabel = new Label (L"clickLabel",
@@ -333,15 +333,11 @@ void MetronomeControl::changeListenerCallback(ChangeBroadcaster *source)
 Drawable *MetronomeControl::loadSVGFromMemory(const void *dataToInitialiseFrom,
 											  size_t sizeInBytes)
 {
-	Drawable *retval = 0;
-
 	MemoryBlock memBlock(dataToInitialiseFrom, sizeInBytes);
 	XmlDocument doc(memBlock.toString());
-	ScopedPointer<XmlElement> svgData(doc.getDocumentElement());
+	auto svgData = doc.getDocumentElement();
 
-	retval = Drawable::createFromSVG(*svgData);
-
-	return retval;
+  return svgData ? Drawable::createFromSVG(*svgData).release() : nullptr;
 }
 
 //[/MiscUserCode]
@@ -370,7 +366,7 @@ BEGIN_JUCER_METADATA
                     params="&quot;playPauseButton&quot;, DrawableButton::ImageOnButtonBackground"/>
   <GENERICCOMPONENT name="accentFile" id="f1e80797e31ff742" memberName="accentFile"
                     virtualName="" explicitFocusOrder="0" pos="56 24 58M 24" class="FilenameComponent"
-                    params="&quot;accentFile&quot;, File::nonexistent, true, false, false, &quot;*.wav;*.aif&quot;, &quot;&quot;, &quot;&lt;no file loaded&gt;&quot;"/>
+                    params="&quot;accentFile&quot;, File(), true, false, false, &quot;*.wav;*.aif&quot;, &quot;&quot;, &quot;&lt;no file loaded&gt;&quot;"/>
   <LABEL name="accentLabel" id="9472b17c180344c3" memberName="accentLabel"
          virtualName="" explicitFocusOrder="0" pos="0 24 64 24" edTextCol="ff000000"
          edBkgCol="0" labelText="Accent:" editableSingleClick="0" editableDoubleClick="0"
@@ -378,7 +374,7 @@ BEGIN_JUCER_METADATA
          bold="0" italic="0" justification="33"/>
   <GENERICCOMPONENT name="clickFile" id="ac1e462a1246a2f2" memberName="clickFile"
                     virtualName="" explicitFocusOrder="0" pos="56 0 84M 24" class="FilenameComponent"
-                    params="&quot;clickFile&quot;, File::nonexistent, true, false, false, &quot;*.wav;*.aif&quot;, &quot;&quot;, &quot;&lt;no file loaded&gt;&quot;"/>
+                    params="&quot;clickFile&quot;, File(), true, false, false, &quot;*.wav;*.aif&quot;, &quot;&quot;, &quot;&lt;no file loaded&gt;&quot;"/>
   <LABEL name="clickLabel" id="e6e80ff93426bdf4" memberName="clickLabel"
          virtualName="" explicitFocusOrder="0" pos="0 0 48 24" edTextCol="ff000000"
          edBkgCol="0" labelText="Click:" editableSingleClick="0" editableDoubleClick="0"

@@ -38,7 +38,7 @@
 */
 class LogDisplay  : public Component,
                     public ChangeListener,
-                    public ButtonListener
+                    public Button::Listener
 {
 public:
     //==============================================================================

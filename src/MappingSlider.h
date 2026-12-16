@@ -26,9 +26,9 @@
 class JUCE_API  MappingSlider  : public Component,
                           public SettableTooltipClient,
                           public AsyncUpdater,
-                          public ButtonListener,  // (can't use Button::Listener due to idiotic VC2005 bug)
-                          public LabelListener,
-                          public ValueListener
+                          public Button::Listener,
+                          public Label::Listener,
+                          public Value::Listener
 {
 public:
     //==============================================================================
@@ -37,7 +37,7 @@ public:
         When created, you'll need to set up the slider's style and range with setMappingSliderStyle(),
         setRange(), etc.
     */
-    explicit MappingSlider (const String& componentName = String::empty);
+    explicit MappingSlider (const String& componentName = String());
 
     /** Destructor. */
     ~MappingSlider();

@@ -43,7 +43,7 @@ class WaveformDisplayLite;
 class AudioRecorderControl  : public Component,
                               public FilenameComponentListener,
                               public ChangeListener,
-                              public ButtonListener
+                              public Button::Listener
 {
 public:
     //==============================================================================

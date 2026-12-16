@@ -25,7 +25,7 @@ using namespace std;
 
 //------------------------------------------------------------------------------
 BranchesLAF::BranchesLAF():
-LookAndFeel()
+LookAndFeel_V2()
 {
 	/*setColour(TextButton::buttonColourId, Colour(0xFFEEECE1));
 	setColour(TextButton::buttonOnColourId, Colour(0xFFEEECE1));
@@ -186,14 +186,15 @@ void BranchesLAF::drawButtonText(Graphics &g,
 {
 	int inc;
 
-	g.setFont (button.getFont());
+	const auto buttonFont = getTextButtonFont(button, button.getHeight());
+  g.setFont(buttonFont);
     g.setColour (ColourScheme::getInstance().colours[L"Text Colour"]
                        .withMultipliedAlpha (button.isEnabled() ? 1.0f : 0.5f));
 
     const int yIndent = jmin (4, button.proportionOfHeight (0.3f));
     const int cornerSize = jmin (button.getHeight(), button.getWidth()) / 2;
 
-    const int fontHeight = roundFloatToInt (button.getFont().getHeight() * 0.6f);
+    const int fontHeight = roundFloatToInt (buttonFont.getHeight() * 0.6f);
     const int leftIndent  = jmin (fontHeight, 2 + cornerSize / (button.isConnectedOnLeft() ? 4 : 2));
     const int rightIndent = jmin (fontHeight, 2 + cornerSize / (button.isConnectedOnRight() ? 4 : 2));
 
@@ -475,7 +476,7 @@ void BranchesLAF::drawScrollbarButton(Graphics &g,
 			break;
 	}
 	g.setColour(colours[L"Vector Colour"]);
-	g.strokePath(tri, 2.0f);
+	g.strokePath(tri, PathStrokeType(2.0f));
 }
 
 //------------------------------------------------------------------------------
@@ -766,7 +767,7 @@ void BranchesLAF::drawComboBox(Graphics& g,
 				   buttonY+(float)(buttonH/2)-(float)(buttonH/8)+inc);
 
         g.setColour(colours[L"Vector Colour"]);
-        g.strokePath(tri, 2.0f);
+        g.strokePath(tri, PathStrokeType(2.0f));
     }
 }
 
@@ -904,10 +905,7 @@ void BranchesLAF::drawLabel(Graphics& g, Label& label)
 		g.setColour(ColourScheme::getInstance().colours[L"Text Colour"]);
         g.setFont(label.getFont());
         g.drawFittedText(label.getText(),
-                         label.getHorizontalBorderSize(),
-                         label.getVerticalBorderSize(),
-                         label.getWidth() - 2 * label.getHorizontalBorderSize(),
-                         label.getHeight() - 2 * label.getVerticalBorderSize(),
+                         label.getBorderSize().subtractedFrom(label.getLocalBounds()),
                          label.getJustificationType(),
                          jmax(1, (int)(label.getHeight()/label.getFont().getHeight())),
                          label.getMinimumHorizontalScale());

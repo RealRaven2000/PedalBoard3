@@ -24,15 +24,11 @@
 Drawable *JuceHelperStuff::loadSVGFromMemory(const void *dataToInitialiseFrom,
 											 size_t sizeInBytes)
 {
-	Drawable *retval = 0;
-
 	MemoryBlock memBlock(dataToInitialiseFrom, sizeInBytes);
 	XmlDocument doc(memBlock.toString());
-	ScopedPointer<XmlElement> svgData(doc.getDocumentElement());
+	auto svgData = doc.getDocumentElement();
 
-	retval = Drawable::createFromSVG(*svgData);
-
-	return retval;
+  return svgData ? Drawable::createFromSVG(*svgData).release() : nullptr;
 }
 
 //------------------------------------------------------------------------------
@@ -118,16 +114,26 @@ void JuceHelperStuff::showNonModalDialog(const String& dialogTitle,
 }
 
 //------------------------------------------------------------------------------
-File JuceHelperStuff::getAppDataFolder()
+File JuceHelperStuff::getProfileFolderOverride()
 {
+  const auto path = SystemStats::getEnvironmentVariable("PEDALBOARD2_PROFILE_DIR", {});
+  return path.isEmpty() ? File() : File::getCurrentWorkingDirectory().getChildFile(path);
+}
+
+File JuceHelperStuff::getAppDataFolder(bool useApplicationSupport)
+{
+  const auto profileFolder = getProfileFolderOverride();
+  if (profileFolder != File())
+    return profileFolder;
+
 #ifdef __APPLE__
-	File retval = File::getSpecialLocation(File::userApplicationDataDirectory).getChildFile("Application Support").getChildFile("Pedalboard2");
-
-	if(!retval.exists())
-		retval.createDirectory();
-
-	return retval;
-#else
-	return File::getSpecialLocation(File::userApplicationDataDirectory).getChildFile("Pedalboard2");
+  if (useApplicationSupport)
+  {
+    const auto folder = File::getSpecialLocation(File::userApplicationDataDirectory)
+                          .getChildFile("Application Support").getChildFile("Pedalboard2");
+    folder.createDirectory();
+    return folder;
+  }
 #endif
+  return File::getSpecialLocation(File::userApplicationDataDirectory).getChildFile("Pedalboard2");
 }

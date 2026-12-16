@@ -99,7 +99,7 @@ PreferencesDialog::PreferencesDialog (MainPanel *panel, const String& port, cons
     oscMulticastEditor->setScrollbarsShown (true);
     oscMulticastEditor->setCaretVisible (true);
     oscMulticastEditor->setPopupMenuEnabled (true);
-    oscMulticastEditor->setText (String::empty);
+    oscMulticastEditor->setText (String());
 
     addAndMakeVisible (multicastHintLabel = new Label (L"multicastHintLabel",
                                                        L"(leave blank for a one-to-one connection)"));

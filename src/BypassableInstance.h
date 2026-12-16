@@ -65,7 +65,6 @@ class BypassableInstance : public AudioPluginInstance
 	///	Returns true if the channel's a stereo pair.
 	bool isOutputChannelStereoPair(int index) const {return plugin->isOutputChannelStereoPair(index);};
 	///	Returns true if the plugin has no tail.
-	bool silenceInProducesSilenceOut() const {return plugin->silenceInProducesSilenceOut();};
 	///	Returns the length of the plugin's tail.
 	double getTailLengthSeconds() const {return plugin->getTailLengthSeconds();};
 	///	Returns true if the plugin wants MIDI input.

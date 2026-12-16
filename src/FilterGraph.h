@@ -163,10 +163,9 @@ public:
     void getNodePosition (const int nodeId, double& x, double& y) const;
 
     //==============================================================================
-    int getNumConnections() const throw();
-    const AudioProcessorGraph::Connection* getConnection (const int index) const throw();
+  std::vector<AudioProcessorGraph::Connection> getConnections() const;
 
-    const AudioProcessorGraph::Connection* getConnectionBetween (uint32 sourceFilterUID, int sourceFilterChannel,
+    bool hasConnection (uint32 sourceFilterUID, int sourceFilterChannel,
                                                                  uint32 destFilterUID, int destFilterChannel) const throw();
 
     bool canConnect (uint32 sourceFilterUID, int sourceFilterChannel,
@@ -209,6 +208,8 @@ private:
     //friend class FilterGraphPlayer;
     //ReferenceCountedArray <FilterInGraph> filters;
     //OwnedArray <FilterConnection> connections;
+
+  std::unique_ptr<AudioPluginInstance> createGraphPlugin(const PluginDescription&, String& error);
 
     AudioProcessorGraph graph;
     AudioProcessorPlayer player;

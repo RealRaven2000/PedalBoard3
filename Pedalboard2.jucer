@@ -195,7 +195,8 @@
   </MAINGROUP>
   <JUCEOPTIONS JUCE_ASIO="enabled" JUCE_WASAPI="enabled" JUCE_DIRECTSOUND="enabled"
                JUCE_ALSA="enabled" JUCE_USE_FLAC="enabled" JUCE_USE_OGGVORBIS="enabled"
-               JUCE_PLUGINHOST_VST="enabled" JUCE_PLUGINHOST_AU="enabled"/>
+               JUCE_PLUGINHOST_VST="enabled" JUCE_PLUGINHOST_VST3="enabled"
+               JUCE_PLUGINHOST_AU="enabled"/>
   <MODULES>
     <MODULE id="juce_core" showAllCode="1"/>
     <MODULE id="juce_events" showAllCode="1"/>

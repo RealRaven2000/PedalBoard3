@@ -38,6 +38,19 @@ void App::initialise(const String& commandLine)
 {
 	bool useTrayIcon, startInTray;
 	PropertiesFile::Options opts;
+  const auto profileFolder = JuceHelperStuff::getProfileFolderOverride();
+  if (profileFolder != File())
+  {
+    const auto result = profileFolder.createDirectory();
+    if (result.failed())
+    {
+      AlertWindow::showMessageBox(AlertWindow::WarningIcon, "Cannot open Pedalboard2 profile",
+                                  profileFolder.getFullPathName() + "\n" + result.getErrorMessage());
+      setApplicationReturnValue(1);
+      quit();
+      return;
+    }
+  }
 
 	//Initialise our settings file.
 	opts.applicationName = L"Pedalboard2";
@@ -46,11 +59,15 @@ void App::initialise(const String& commandLine)
 #ifdef __APPLE__
 	opts.folderName = L"Pedalboard2";
 #endif
+  if (profileFolder != File())
+    opts.folderName = profileFolder.getFullPathName();
 	opts.commonToAllUsers = false;
 	opts.ignoreCaseOfKeyNames = false;
 	opts.millisecondsBeforeSaving = 1000;
 	opts.storageFormat = PropertiesFile::storeAsXML;
 	PropertiesSingleton::getInstance().setStorageParameters(opts);
+  if (profileFolder != File())
+    PropertiesSingleton::getInstance().getUserSettings()->setFallbackPropertySet(nullptr);
 
 #ifndef __APPLE__
 	useTrayIcon = PropertiesSingleton::getInstance().getUserSettings()->getBoolValue("useTrayIcon");
@@ -141,9 +158,9 @@ DocumentWindow(L"Pedalboard 2", Colours::black, DocumentWindow::allButtons)
 
 	//Load correct colour scheme.
 	{
-		String scheme = PropertiesSingleton::getInstance().getUserSettings()->getValue(L"colourScheme");
+		String scheme = PropertiesSingleton::getInstance().getUserSettings()->getValue("colourScheme");
 
-		if(scheme != String::empty)
+		if(scheme != String())
 			ColourScheme::getInstance().loadPreset(scheme);
 	}
 
@@ -241,7 +258,7 @@ void StupidWindow::loadKeyMappings()
 
 	if(mappingsFile.existsAsFile())
 	{
-		ScopedPointer<XmlElement> rootXml(XmlDocument::parse(mappingsFile));
+		auto rootXml = XmlDocument::parse(mappingsFile);
 
 		if(rootXml)
 		{
@@ -286,7 +303,7 @@ void StupidWindow::saveKeyMappings()
 {
 	int i;
 	File mappingsFile = JuceHelperStuff::getAppDataFolder().getChildFile("AppMappings.xml");
-	XmlElement *mappingsXml = commandManager.getKeyMappings()->createXml(false);
+	auto mappingsXml = commandManager.getKeyMappings()->createXml(false);
 	XmlElement rootXml("Pedalboard2AppMappings");
 	XmlElement *midiXml = new XmlElement("MidiMappings");
 	XmlElement *oscXml = new XmlElement("OscMappings");
@@ -294,7 +311,7 @@ void StupidWindow::saveKeyMappings()
 	OscMappingManager *oscManager = mainPanel->getOscMappingManager();
 
 	//Add the KeyPress mappings.
-	rootXml.addChildElement(mappingsXml);
+	rootXml.addChildElement(mappingsXml.release());
 
 	//Add the MIDI CC mappings.
 	for(i=0;i<midiManager->getNumAppMappings();++i)

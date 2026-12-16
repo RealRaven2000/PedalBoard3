@@ -43,7 +43,7 @@ MappingEntryMidi::MappingEntryMidi (MappingsDialog *dlg, int arrayIndex, int cc,
     addAndMakeVisible (ccComboBox = new ComboBox (L"ccComboBox"));
     ccComboBox->setEditableText (false);
     ccComboBox->setJustificationType (Justification::centredLeft);
-    ccComboBox->setTextWhenNothingSelected (String::empty);
+    ccComboBox->setTextWhenNothingSelected (String());
     ccComboBox->setTextWhenNoChoicesAvailable (L"(no choices)");
     ccComboBox->addItem (L"<< MIDI Learn >>", 1);
     ccComboBox->addItem (L"0: Bank Select", 2);
@@ -198,7 +198,7 @@ MappingEntryMidi::MappingEntryMidi (MappingsDialog *dlg, int arrayIndex, int cc,
     addAndMakeVisible (paramComboBox = new ComboBox (L"paramComboBox"));
     paramComboBox->setEditableText (false);
     paramComboBox->setJustificationType (Justification::centredLeft);
-    paramComboBox->setTextWhenNothingSelected (String::empty);
+    paramComboBox->setTextWhenNothingSelected (String());
     paramComboBox->setTextWhenNoChoicesAvailable (L"(no choices)");
     paramComboBox->addListener (this);
 

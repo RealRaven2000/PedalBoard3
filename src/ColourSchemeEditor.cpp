@@ -55,7 +55,7 @@ ColourSchemeEditor::ColourSchemeEditor ()
     addAndMakeVisible (presetSelector = new ComboBox (L"presetSelector"));
     presetSelector->setEditableText (true);
     presetSelector->setJustificationType (Justification::centredLeft);
-    presetSelector->setTextWhenNothingSelected (String::empty);
+    presetSelector->setTextWhenNothingSelected (String());
     presetSelector->setTextWhenNoChoicesAvailable (L"(no choices)");
     presetSelector->addListener (this);
 
@@ -148,7 +148,7 @@ ColourSchemeEditor::~ColourSchemeEditor()
 	}
 
 	//Save the selected preset to the properties file.
-	PropertiesSingleton::getInstance().getUserSettings()->setValue(L"colourScheme",
+	PropertiesSingleton::getInstance().getUserSettings()->setValue("colourScheme",
 																   presetSelector->getText());
 
     //[/Destructor_pre]
@@ -390,15 +390,11 @@ void ColourSchemeEditor::changeListenerCallback(ChangeBroadcaster *source)
 Drawable *ColourSchemeEditor::loadSVGFromMemory(const void *dataToInitialiseFrom,
 											    size_t sizeInBytes)
 {
-	Drawable *retval = 0;
-
 	MemoryBlock memBlock(dataToInitialiseFrom, sizeInBytes);
 	XmlDocument doc(memBlock.toString());
-	ScopedPointer<XmlElement> svgData(doc.getDocumentElement());
+	auto svgData = doc.getDocumentElement();
 
-	retval = Drawable::createFromSVG(*svgData);
-
-	return retval;
+  return svgData ? Drawable::createFromSVG(*svgData).release() : nullptr;
 }
 
 //[/MiscUserCode]

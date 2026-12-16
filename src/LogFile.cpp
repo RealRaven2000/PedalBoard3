@@ -18,6 +18,7 @@
 //	----------------------------------------------------------------------------
 
 #include "LogFile.h"
+#include "JuceHelperStuff.h"
 
 //------------------------------------------------------------------------------
 void LogFile::start()
@@ -35,7 +36,7 @@ void LogFile::start()
 		tempstr << String(timmy.getHours()).paddedLeft('0', 2) << ".";
 		tempstr << String(timmy.getMinutes()).paddedLeft('0', 2) << ".";
 		tempstr << String(timmy.getSeconds()).paddedLeft('0', 2) << ".txt";
-		logFile = new FileOutputStream(File::getSpecialLocation(File::userApplicationDataDirectory).getChildFile("Pedalboard2").getChildFile(tempstr));
+		logFile = new FileOutputStream(JuceHelperStuff::getAppDataFolder(false).getChildFile(tempstr));
 
 		if(logFile->failedToOpen())
 		{
@@ -105,7 +106,7 @@ const String& LogFile::getLogContents(const StringArray& eventTypes,
 	std::map<int64, LogEvent>::iterator it;
 	Array<int> typesHash;
 
-	tempContents = String::empty;
+	tempContents = String();
 
 	for(i=0;i<eventTypes.size();++i)
 		typesHash.add(DefaultHashFunctions::generateHash(eventTypes[i], 4096));

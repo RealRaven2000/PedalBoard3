@@ -41,7 +41,7 @@ class ColourSchemeEditor  : public Component,
                             public Button::Listener,
                             public ChangeListener,
                             public ChangeBroadcaster,
-                            public ComboBoxListener
+                            public ComboBox::Listener
 {
 public:
     //==============================================================================

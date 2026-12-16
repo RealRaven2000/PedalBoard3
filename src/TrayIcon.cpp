@@ -24,8 +24,8 @@
 TrayIcon::TrayIcon(DocumentWindow *win):
 window(win)
 {
-	setIconImage(ImageCache::getFromMemory(Images::icon16_png,
-										   Images::icon16_pngSize));
+	const auto icon = ImageCache::getFromMemory(Images::icon16_png, Images::icon16_pngSize);
+  setIconImage(icon, icon);
 	setIconTooltip("Pedalboard 2");
 }
 
