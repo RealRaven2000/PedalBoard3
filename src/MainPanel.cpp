@@ -1123,16 +1123,14 @@ bool MainPanel::perform(const InvocationInfo &info)
 			break;
 		case HelpAbout:
 			{
-				AboutPage dlg(String(sock.getIpAddress().c_str()));
-
-				dlg.setSize(400, 250);
+				AboutPage dlg;
 
 				JuceHelperStuff::showModalDialog(L"About",
 												 &dlg,
 												 0,
 												 ColourScheme::getInstance().colours[L"Window Background"],
 												 true,
-												 true);
+												 false);
 			}
 			break;
 		case HelpDocumentation:
