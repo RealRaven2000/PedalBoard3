@@ -274,6 +274,14 @@ public:
     /** Deletes the given connection. */
     bool removeConnection (const Connection&);
 
+    /** Validates a group of connections against the resulting topology. */
+    bool canReplaceConnections (const std::vector<Connection>& removed,
+                                const std::vector<Connection>& added) const;
+
+    /** Commits a validated edit with a single rendering sequence update. */
+    bool replaceConnections (const std::vector<Connection>& removed,
+                             const std::vector<Connection>& added);
+
     /** Removes all connections from the specified node. */
     bool disconnectNode (NodeID);
 

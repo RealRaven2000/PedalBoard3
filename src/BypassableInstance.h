@@ -114,6 +114,7 @@ class BypassableInstance : public AudioPluginInstance
 	///	Returns platform-specific data about the plugin.
 	void *getPlatformSpecificData() {return plugin->getPlatformSpecificData();};
   private:
+	static BusesProperties copyBusLayout(const AudioPluginInstance&);
 	///	The plugin instance we're wrapping.
 	AudioPluginInstance *plugin;
 

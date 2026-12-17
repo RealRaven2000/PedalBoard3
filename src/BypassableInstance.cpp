@@ -20,8 +20,21 @@
 
 #include "BypassableInstance.h"
 
+auto BypassableInstance::copyBusLayout(const AudioPluginInstance& plugin) -> BusesProperties
+{
+  BusesProperties layout;
+  for (const auto input : { true, false })
+    for (int index = 0; index < plugin.getBusCount(input); ++index)
+    {
+      const auto* bus = plugin.getBus(input, index);
+      layout.addBus(input, bus->getName(), bus->getLastEnabledLayout(), bus->isEnabled());
+    }
+  return layout;
+}
+
 //------------------------------------------------------------------------------
 BypassableInstance::BypassableInstance(AudioPluginInstance *plug):
+AudioPluginInstance(copyBusLayout(*plug)),
 plugin(plug),
 tempBuffer(2, 4096),
 bypass(false),
@@ -30,10 +43,7 @@ midiChannel(0)
 {
 	jassert(plugin);
 
-	setPlayConfigDetails(plugin->getNumInputChannels(),
-						 plugin->getNumOutputChannels(),
-						 plugin->getSampleRate(),
-						 plugin->getBlockSize());
+	setRateAndBufferSizeDetails(plugin->getSampleRate(), plugin->getBlockSize());
 }
 
 //------------------------------------------------------------------------------
@@ -62,10 +72,7 @@ void BypassableInstance::prepareToPlay(double sampleRate,
 	tempBuffer.setSize(numChannels, (estimatedSamplesPerBlock * 2));
 
 	plugin->setPlayHead(getPlayHead());
-	plugin->setPlayConfigDetails(plugin->getNumInputChannels(),
-								 plugin->getNumOutputChannels(),
-								 sampleRate,
-								 estimatedSamplesPerBlock);
+	plugin->setRateAndBufferSizeDetails(sampleRate, estimatedSamplesPerBlock);
 	plugin->prepareToPlay(sampleRate, estimatedSamplesPerBlock);
 }
 

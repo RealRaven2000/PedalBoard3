@@ -39,6 +39,20 @@ class PluginComponent : public Component,
 						public Label::Listener
 {
   public:
+	struct StereoPort
+	{
+		bool output;
+		int left, right;
+		bool main;
+	};
+	static constexpr int noRoutingHandle = -1;
+	static constexpr int insertHandle = -2;
+	const std::vector<StereoPort>& getStereoPorts() const { return stereoPorts; }
+	int getMainStereoPort(bool output) const;
+	int getRoutingHandleAt(Point<int>) const;
+	Point<int> getRoutingHandleCentre(int index) const;
+	bool hasInsertHandle() const;
+	void paintOverChildren(Graphics&) override;
 	///	Constructor.
 	PluginComponent(AudioProcessorGraph::Node *n);
 	///	Destructor.
@@ -59,6 +73,9 @@ class PluginComponent : public Component,
 	void mouseDrag(const MouseEvent& e);
 	///	Used to move the component about the PluginField.
 	void mouseUp(const MouseEvent& e);
+	void mouseEnter(const MouseEvent&) override;
+	void mouseMove(const MouseEvent&) override;
+	void mouseExit(const MouseEvent&) override;
 
 	///	Used to open the plugin's editor/delete the plugin.
 	void buttonClicked(Button *button);
@@ -124,6 +141,12 @@ class PluginComponent : public Component,
 	void determineSize(bool onlyUpdateWidth = false);
 	///	Helper method to create the necessary pins for the plugin.
 	void createPins();
+	void findStereoPorts();
+	int portTop() const { return hasInsertHandle() ? 43 : 25; }
+	std::vector<StereoPort> stereoPorts;
+	bool routingMouseDown = false;
+	bool unpatchMouseDown = false, insertHandleHovered = false;
+	int inputLabelWidth = 0, outputLabelWidth = 0;
 
 	///	The title label.
 	Label *titleLabel;
@@ -172,7 +195,7 @@ class PluginComponent : public Component,
 
 //------------------------------------------------------------------------------
 ///	Component representing an input or output pin for a plugin.
-class PluginPinComponent : public Component
+class PluginPinComponent : public Component, public SettableTooltipClient
 {
   public:
 	///	Constructor.
@@ -195,6 +218,9 @@ class PluginPinComponent : public Component
 	void mouseDrag(const MouseEvent& e);
 	///	Used to make a connection or delete the connection.
 	void mouseUp(const MouseEvent& e);
+	void mouseEnter(const MouseEvent&) override;
+	void mouseExit(const MouseEvent&) override;
+	bool hitTest(int x, int y) override;
 
 	///	Returns this pin's direction.
 	bool getDirection() const {return direction;};
@@ -284,6 +310,11 @@ class PluginConnection : public Component,
 
 	///	Used to select the connection (e.g. to delete it).
 	void mouseDown(const MouseEvent& e);
+	void mouseDrag(const MouseEvent&) override;
+	void mouseUp(const MouseEvent&) override;
+	void mouseMove(const MouseEvent&) override;
+	void mouseExit(const MouseEvent&) override;
+	AudioProcessorGraph::Connection getGraphConnection() const;
 	///	Used to ensure clicks only count when the mouse is over the actual curve.
 	bool hitTest(int x, int y);
 
@@ -311,13 +342,11 @@ class PluginConnection : public Component,
 
 	juce_UseDebuggingNewOperator
   private:
-	///	Helper method to help determine the component's size/bezier curve.
-	/*!
-		sX etc. are coordinates relative to the parent component.
-	 */
-	void getPoints(int& sX, int& sY, int& dX, int& dY);
 	///	Helper method to work out (and update) the component's bounds.
 	void updateBounds(int sX, int sY, int dX, int dY);
+	int grabEndAt(float distanceFromSource) const;
+	float distanceAlongCable(Point<float>) const;
+	void paintGrabGrip(Graphics&, Colour) const;
 
 	///	The source plugin pin.
 	PluginPinComponent *source;
@@ -326,6 +355,12 @@ class PluginConnection : public Component,
 
 	///	The bezier curve that the connection is drawn as.
 	Path drawnCurve;
+	Path centreLine;
+	float cableLength = 0.0f;
+	float hoverDistance = 0.0f;
+	bool sourceIsOnLeft = true;
+	bool mayReroute = false, rerouting = false, grabOutput = false, stereoGrab = false;
+	int hoverGrab = 0;
 
 	///	Whether the connection is selected or not.
 	bool selected;

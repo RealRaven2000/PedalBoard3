@@ -1150,6 +1150,70 @@ bool AudioProcessorGraph::removeConnection (const Connection& c)
     return false;
 }
 
+bool AudioProcessorGraph::canReplaceConnections (const std::vector<Connection>& removed,
+                                                 const std::vector<Connection>& added) const
+{
+    auto topology = getConnections();
+    for (const auto& connection : removed)
+    {
+        const auto position = std::find (topology.begin(), topology.end(), connection);
+        if (position == topology.end())
+            return false;
+
+        topology.erase (position);
+    }
+
+    for (const auto& connection : added)
+    {
+        if (! canConnect (connection) || std::find (topology.begin(), topology.end(), connection) != topology.end())
+            return false;
+
+        // Check the proposed topology, excluding routes that this edit removes.
+        std::vector<NodeID> reachable { connection.destination.nodeID };
+        for (size_t i = 0; i < reachable.size(); ++i)
+        {
+            const auto node = reachable[i];
+            if (node == connection.source.nodeID)
+                return false;
+
+            for (const auto& edge : topology)
+                if (edge.source.nodeID == node
+                    && std::find (reachable.begin(), reachable.end(), edge.destination.nodeID) == reachable.end())
+                    reachable.push_back (edge.destination.nodeID);
+        }
+
+        topology.push_back (connection);
+    }
+
+    return ! (removed.empty() && added.empty());
+}
+
+bool AudioProcessorGraph::replaceConnections (const std::vector<Connection>& removed,
+                                              const std::vector<Connection>& added)
+{
+    if (! canReplaceConnections (removed, added))
+        return false;
+
+    for (const auto& connection : removed)
+    {
+        auto* source = getNodeForId (connection.source.nodeID);
+        auto* dest = getNodeForId (connection.destination.nodeID);
+        source->outputs.removeAllInstancesOf ({ dest, connection.destination.channelIndex, connection.source.channelIndex });
+        dest->inputs.removeAllInstancesOf ({ source, connection.source.channelIndex, connection.destination.channelIndex });
+    }
+
+    for (const auto& connection : added)
+    {
+        auto* source = getNodeForId (connection.source.nodeID);
+        auto* dest = getNodeForId (connection.destination.nodeID);
+        source->outputs.add ({ dest, connection.destination.channelIndex, connection.source.channelIndex });
+        dest->inputs.add ({ source, connection.source.channelIndex, connection.destination.channelIndex });
+    }
+
+    topologyChanged();
+    return true;
+}
+
 bool AudioProcessorGraph::disconnectNode (NodeID nodeID)
 {
     if (auto* node = getNodeForId (nodeID))

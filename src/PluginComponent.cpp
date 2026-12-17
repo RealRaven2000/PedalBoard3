@@ -32,6 +32,19 @@
 
 using namespace std;
 
+namespace
+{
+  String compactPortName(String name)
+  {
+    const std::pair<String, String> abbreviations[] { { "Stereo", "ST" }, { "Left", "L" }, { "Right", "R" } };
+    for (const auto& abbreviation : abbreviations)
+      for (int position = name.indexOfWholeWordIgnoreCase(abbreviation.first); position >= 0;
+           position = name.indexOfWholeWordIgnoreCase(abbreviation.first))
+        name = name.replaceSection(position, abbreviation.first.length(), abbreviation.second);
+    return name;
+  }
+}
+
 //------------------------------------------------------------------------------
 //------------------------------------------------------------------------------
 class NiallsGenericEditor : public GenericAudioProcessorEditor
@@ -73,6 +86,7 @@ dragY(0)
 		proc = dynamic_cast<PedalboardProcessor *>(bypassable->getPlugin());
 
 	pluginName = node->getProcessor()->getName();
+	findStereoPorts();
 
 	determineSize();
 
@@ -137,7 +151,7 @@ dragY(0)
 		Point<int> compSize = proc->getSize();
 
 		tempint = (getWidth()/2)-(compSize.getX()/2);
-		comp->setTopLeftPosition(tempint, 24);
+		comp->setTopLeftPosition(tempint, portTop() - 1);
 		addAndMakeVisible(comp);
 	}
 
@@ -224,6 +238,22 @@ void PluginComponent::timerUpdate()
 //------------------------------------------------------------------------------
 void PluginComponent::mouseDown(const MouseEvent& e)
 {
+  const auto handle = getRoutingHandleAt(e.getPosition());
+  if (handle != noRoutingHandle)
+  {
+    if (e.mods.isLeftButtonDown())
+    {
+      auto* field = findParentComponentOfClass<PluginField>();
+      if (handle >= 0)
+      {
+        routingMouseDown = true;
+        field->beginStereoDrag(*this, handle);
+      }
+      else
+        unpatchMouseDown = field->canQuickUnpatch(*this);
+    }
+    return;
+  }
 	if(e.y < 21)
 	{
 		if(e.getNumberOfClicks() == 2)
@@ -242,6 +272,13 @@ void PluginComponent::mouseDown(const MouseEvent& e)
 //------------------------------------------------------------------------------
 void PluginComponent::mouseDrag(const MouseEvent& e)
 {
+	if (routingMouseDown)
+	{
+		auto* field = findParentComponentOfClass<PluginField>();
+		const auto event = e.getEventRelativeTo(field);
+		field->dragConnection(event.x, event.y);
+		return;
+	}
 	if(beingDragged)
 	{
 		MouseEvent eField = e.getEventRelativeTo(getParentComponent());
@@ -270,7 +307,44 @@ void PluginComponent::mouseDrag(const MouseEvent& e)
 //------------------------------------------------------------------------------
 void PluginComponent::mouseUp(const MouseEvent& e)
 {
+	if (unpatchMouseDown)
+	{
+		unpatchMouseDown = false;
+		if (!e.mouseWasDraggedSinceMouseDown() && getRoutingHandleAt(e.getPosition()) == insertHandle)
+			findParentComponentOfClass<PluginField>()->quickUnpatch(*this);
+	}
+	if (routingMouseDown)
+	{
+		routingMouseDown = false;
+		auto* field = findParentComponentOfClass<PluginField>();
+		const auto event = e.getEventRelativeTo(field);
+		field->releaseConnection(event.x, event.y);
+	}
 	beingDragged = false;
+}
+
+void PluginComponent::mouseEnter(const MouseEvent& e)
+{
+  mouseMove(e);
+}
+
+void PluginComponent::mouseMove(const MouseEvent& e)
+{
+  const bool hovered = getRoutingHandleAt(e.getPosition()) == insertHandle;
+  if (hovered != insertHandleHovered)
+  {
+    insertHandleHovered = hovered;
+    repaint();
+  }
+}
+
+void PluginComponent::mouseExit(const MouseEvent&)
+{
+  if (insertHandleHovered)
+  {
+    insertHandleHovered = false;
+    repaint();
+  }
 }
 
 //------------------------------------------------------------------------------
@@ -335,7 +409,7 @@ void PluginComponent::labelTextChanged(Label *label)
 	if(bypassButton)
 		bypassButton->setBounds(getWidth()-30, getHeight()-30, 20, 20);
 
-	y = 25;
+	y = portTop();
 	for(i=0;i<outputPins.size();++i)
 	{
 		Point<int> pinPos;
@@ -358,6 +432,7 @@ void PluginComponent::labelTextChanged(Label *label)
 			y += 12;
 		}
 	}
+	sendChangeMessage();
 }
 
 //------------------------------------------------------------------------------
@@ -484,7 +559,7 @@ void PluginComponent::determineSize(bool onlyUpdateWidth)
 	if(!proc)
 	{
 		//Determine plugin input channel name bounds.
-		y = 35.0f;
+		y = static_cast<float>(portTop() + 10);
 		tempFont.setHeight(12.0f);
 		tempFont.setStyleFlags(Font::plain);
 		for(i=0;i<plugin->getNumInputChannels();++i)
@@ -493,7 +568,7 @@ void PluginComponent::determineSize(bool onlyUpdateWidth)
 			{
 				GlyphArrangement *g = new GlyphArrangement;
 
-				g->addLineOfText(tempFont, plugin->getInputChannelName(i), 10.0f, y);
+				g->addLineOfText(tempFont, compactPortName(plugin->getInputChannelName(i)), 10.0f, y);
 				bounds = g->getBoundingBox(0, -1, true);
 
 				inputText.add(g);
@@ -544,7 +619,7 @@ void PluginComponent::determineSize(bool onlyUpdateWidth)
 		}
 
 		//Determine plugin output channel name bounds.
-		y = 35.0f;
+		y = static_cast<float>(portTop() + 10);
 		for(i=0;i<plugin->getNumOutputChannels();++i)
 		{
 			if(!ignorePinNames)
@@ -552,7 +627,7 @@ void PluginComponent::determineSize(bool onlyUpdateWidth)
 				GlyphArrangement *g = new GlyphArrangement;
 
 				g->addLineOfText(tempFont,
-								 plugin->getOutputChannelName(i),
+								 compactPortName(plugin->getOutputChannelName(i)),
 								 0.0f,//(inputWidth + 20.0f),
 								 y);
 				bounds = g->getBoundingBox(0, -1, true);
@@ -607,10 +682,16 @@ void PluginComponent::determineSize(bool onlyUpdateWidth)
 			++numOutputPins;
 		}
 
-		if(nameWidth > (inputWidth + outputWidth + 30.0f))
+		inputLabelWidth = roundToInt(inputWidth);
+		outputLabelWidth = roundToInt(outputWidth);
+		const auto handleSpace = 20 * (static_cast<int>(std::any_of(stereoPorts.begin(), stereoPorts.end(),
+			[](const StereoPort& port) { return !port.output; })) +
+			static_cast<int>(std::any_of(stereoPorts.begin(), stereoPorts.end(),
+			[](const StereoPort& port) { return port.output; })));
+		if(nameWidth > (inputWidth + outputWidth + 30.0f + handleSpace))
 			w = (int)(nameWidth + 12.0f);
 		else
-			w = (int)(inputWidth + outputWidth + 30.0f);
+			w = (int)(inputWidth + outputWidth + 30.0f + handleSpace);
 
 		//Shift output texts to where they should be.
 		{
@@ -645,6 +726,7 @@ void PluginComponent::determineSize(bool onlyUpdateWidth)
 		h = compSize.getY() + 52;
 	}
 
+	h += portTop() - 25;
 	if(onlyUpdateWidth)
 		setSize(w, getHeight());
 	else
@@ -652,6 +734,134 @@ void PluginComponent::determineSize(bool onlyUpdateWidth)
 }
 
 //------------------------------------------------------------------------------
+void PluginComponent::findStereoPorts()
+{
+  auto* processor = node->getProcessor();
+
+  for (const bool output : { false, true })
+  {
+    for (int index = 0; index < processor->getBusCount(!output); ++index)
+    {
+      const auto* bus = processor->getBus(!output, index);
+      if (bus->getCurrentLayout() == AudioChannelSet::stereo())
+        stereoPorts.push_back({ output, bus->getChannelIndexInProcessBlockBuffer(0),
+                                bus->getChannelIndexInProcessBlockBuffer(1), index == 0 });
+    }
+  }
+}
+
+int PluginComponent::getMainStereoPort(bool output) const
+{
+  for (size_t i = 0; i < stereoPorts.size(); ++i)
+    if (stereoPorts[i].output == output && stereoPorts[i].main)
+      return static_cast<int>(i);
+  return noRoutingHandle;
+}
+
+bool PluginComponent::hasInsertHandle() const
+{
+  return getMainStereoPort(false) >= 0 && getMainStereoPort(true) >= 0;
+}
+
+Point<int> PluginComponent::getRoutingHandleCentre(int index) const
+{
+  if (index == insertHandle)
+    return { getWidth() / 2, 26 };
+
+  const auto& port = stereoPorts[static_cast<size_t>(index)];
+  const auto x = port.output ? getWidth() - outputLabelWidth - 20 : inputLabelWidth + 20;
+  return { x, portTop() + 6 + (port.left + port.right) * 6 };
+}
+
+int PluginComponent::getRoutingHandleAt(Point<int> position) const
+{
+  if (hasInsertHandle() && getRoutingHandleCentre(insertHandle).getDistanceFrom(position) <= 8)
+    return insertHandle;
+  for (size_t i = 0; i < stereoPorts.size(); ++i)
+    if (getRoutingHandleCentre(static_cast<int>(i)).getDistanceFrom(position) <= 8)
+      return static_cast<int>(i);
+  return noRoutingHandle;
+}
+
+void PluginComponent::paintOverChildren(Graphics& g)
+{
+  auto* field = findParentComponentOfClass<PluginField>();
+  if (field == nullptr)
+    return;
+
+  using Highlight = PluginField::RoutingHighlight;
+  const auto drawHandle = [&](int index)
+  {
+    const auto state = field->getRoutingHighlight(*this, index);
+    const auto centre = getRoutingHandleCentre(index).toFloat();
+    const auto bounds = Rectangle<float>(14.0f, 14.0f).withCentre(centre);
+    if (index == insertHandle && field->canQuickUnpatch(*this))
+    {
+      const auto red = Colour(0xffb82538);
+      g.setColour(insertHandleHovered ? Colour(0xffed91b8) : Colour(0xfff7d5e4));
+      g.fillEllipse(bounds);
+      g.setColour(insertHandleHovered ? red : Colour(0xffc17fa0));
+      g.drawEllipse(bounds, 1.0f);
+      const auto x = centre.x, y = centre.y;
+      if (insertHandleHovered)
+      {
+        g.drawEllipse(bounds.expanded(2.0f), 1.2f);
+        g.drawLine(x - 2.5f, y - 2.5f, x + 2.5f, y + 2.5f, 1.2f);
+        g.drawLine(x - 2.5f, y + 2.5f, x + 2.5f, y - 2.5f, 1.2f);
+      }
+      else
+      {
+        g.setColour(Colour(0xff8d4b69));
+        g.drawHorizontalLine(roundToInt(y), x - 3.0f, x + 3.0f);
+        g.drawVerticalLine(roundToInt(x), y - 3.0f, y + 3.0f);
+      }
+      return;
+    }
+    const bool active = state == Highlight::available || state == Highlight::hovered;
+    const bool idle = state == Highlight::idle;
+    const auto accent = active && index == insertHandle ? PluginField::insertAccent()
+                                                       : ColourScheme::getInstance().colours[L"Audio Connection"];
+    const auto outline = accent.darker(0.65f);
+    g.setColour(idle ? Colours::lightgrey.withAlpha(0.45f)
+                     : (state == Highlight::hovered ? outline : accent.withAlpha(0.35f)));
+    g.fillEllipse(bounds);
+    g.setColour(idle ? Colours::grey : outline);
+    if (idle)
+    {
+      Path circle, dots;
+      circle.addEllipse(bounds);
+      const float dash[] { 1.0f, 1.4f };
+      PathStrokeType(1.0f).createDashedStroke(dots, circle, dash, 2);
+      g.fillPath(dots);
+    }
+    else
+    {
+      g.drawEllipse(bounds, 1.0f);
+      if (active)
+        g.drawEllipse(bounds.expanded(2.0f), 1.0f);
+    }
+
+    if (state == Highlight::hovered)
+      g.setColour(Colours::white);
+    const auto x = centre.x, y = centre.y;
+    if (index == insertHandle)
+    {
+      g.drawHorizontalLine(roundToInt(y), x - 3.0f, x + 3.0f);
+      g.drawVerticalLine(roundToInt(x), y - 3.0f, y + 3.0f);
+    }
+    else
+    {
+      g.drawHorizontalLine(roundToInt(y) - 1, x - 3.0f, x + 3.0f);
+      g.drawHorizontalLine(roundToInt(y) + 1, x - 3.0f, x + 3.0f);
+    }
+  };
+
+  for (size_t i = 0; i < stereoPorts.size(); ++i)
+    drawHandle(static_cast<int>(i));
+  if (hasInsertHandle())
+    drawHandle(insertHandle);
+}
+
 void PluginComponent::createPins()
 {
 	int i;
@@ -660,12 +870,13 @@ void PluginComponent::createPins()
 	AudioProcessor *plugin = node->getProcessor();
 	const uint32 uid = node->nodeID.uid;
 
-	y = 25;
+	y = portTop();
 	for(i=0;i<plugin->getNumInputChannels();++i)
 	{
 		Point<int> pinPos;
 
 		pin = new PluginPinComponent(false, uid, i, false);
+		pin->setTooltip(plugin->getInputChannelName(i));
 		pinPos.setXY(-5, y);
 		pin->setTopLeftPosition(pinPos.getX(), pinPos.getY());
 		addAndMakeVisible(pin);
@@ -692,12 +903,13 @@ void PluginComponent::createPins()
 		y += 12;
 	}
 
-	y = 25;
+	y = portTop();
 	for(i=0;i<plugin->getNumOutputChannels();++i)
 	{
 		Point<int> pinPos;
 
 		pin = new PluginPinComponent(true, uid, i, false);
+		pin->setTooltip(plugin->getOutputChannelName(i));
 		pinPos.setXY(getWidth()-5, y);
 		pin->setTopLeftPosition(pinPos.getX(), pinPos.getY());
 		addAndMakeVisible(pin);
@@ -746,20 +958,41 @@ void PluginPinComponent::paint(Graphics& g)
 	const float w = (float)getWidth()-2;
 	const float h = (float)getHeight()-2;
 
+	if(!parameterPin)
+	{
+		const auto accent = ColourScheme::getInstance().colours[L"Audio Connection"];
+		g.setColour(accent);
+		g.fillEllipse(1, 1, w, h);
+		g.setColour(accent.darker(0.65f));
+		g.drawEllipse(1, 1, w, h, 1.0f);
+		return;
+	}
+	g.setColour(ColourScheme::getInstance().colours[L"Parameter Connection"]);
+	g.fillEllipse(1, 1, w, h);
 	g.setColour(Colours::black);
 	g.drawEllipse(1, 1, w, h, 1.0f);
+}
 
-	if(!parameterPin)
-		g.setColour(ColourScheme::getInstance().colours[L"Audio Connection"]);
-	else
-		g.setColour(ColourScheme::getInstance().colours[L"Parameter Connection"]);
-	g.fillEllipse(1, 1, w, h);
+bool PluginPinComponent::hitTest(int x, int y)
+{
+  return parameterPin || Point<int>(x, y).getDistanceFrom(getLocalBounds().getCentre()) <= 6;
+}
+
+void PluginPinComponent::mouseEnter(const MouseEvent&)
+{
+  if (auto* field = findParentComponentOfClass<PluginField>())
+    field->repaint();
+}
+
+void PluginPinComponent::mouseExit(const MouseEvent& e)
+{
+  mouseEnter(e);
 }
 
 //------------------------------------------------------------------------------
 void PluginPinComponent::mouseDown(const MouseEvent& e)
 {
-	if(direction)
+	if(direction && e.mods.isLeftButtonDown())
 	{
 		PluginField *field = findParentComponentOfClass<PluginField>();
 
@@ -774,19 +1007,15 @@ void PluginPinComponent::mouseDrag(const MouseEvent& e)
 	MouseEvent e2 = e.getEventRelativeTo(field);
 
 	//field->dragConnection(e2.x+5, e2.y+6);
-	field->dragConnection(e2.x-5, e2.y);
+	field->dragConnection(e2.x, e2.y);
 }
 
 //------------------------------------------------------------------------------
 void PluginPinComponent::mouseUp(const MouseEvent& e)
 {
-	if(e.mods.testFlags(ModifierKeys::leftButtonModifier))
-	{
-		PluginField *field = findParentComponentOfClass<PluginField>();
-		MouseEvent e2 = e.getEventRelativeTo(field);
-
-		field->releaseConnection(e2.x, e2.y);
-	}
+	auto* field = findParentComponentOfClass<PluginField>();
+	const auto event = e.getEventRelativeTo(field);
+	field->releaseConnection(event.x, event.y);
 }
 
 //------------------------------------------------------------------------------
@@ -948,6 +1177,15 @@ PluginConnection::~PluginConnection()
 void PluginConnection::paint(Graphics& g)
 {
 	Colour tempCol;
+	if(!paramCon)
+		tempCol = ColourScheme::getInstance().colours[L"Audio Connection"];
+	else
+		tempCol = ColourScheme::getInstance().colours[L"Parameter Connection"];
+	const auto* field = findParentComponentOfClass<PluginField>();
+	const bool highlighted = field != nullptr && field->isCableHighlighted(*this);
+	const bool insertCable = highlighted && field->isInsertCable(*this);
+	if (insertCable)
+		tempCol = PluginField::insertAccent();
 
 	if(representsAllOutputs)
 	{
@@ -956,42 +1194,172 @@ void PluginConnection::paint(Graphics& g)
 	}
 	else
 	{
-		g.setColour(Colours::black);
-		g.strokePath(drawnCurve, PathStrokeType(1.0f));
+		g.setColour(highlighted ? tempCol.darker(0.85f) : Colours::black);
+		g.strokePath(drawnCurve, PathStrokeType(highlighted ? 2.5f : 1.0f));
 	}
 
-	if(!paramCon)
-		tempCol = ColourScheme::getInstance().colours[L"Audio Connection"];
-	else
-		tempCol = ColourScheme::getInstance().colours[L"Parameter Connection"];
-
-	if(selected)
+	if(highlighted)
+		g.setColour(insertCable ? tempCol : tempCol.darker(0.52f));
+	else if(selected)
 		g.setColour(tempCol.brighter(0.75f));
 	else
 		g.setColour(tempCol);
 	g.fillPath(drawnCurve);
+	if (hoverGrab != 0 && !paramCon && !rerouting)
+		paintGrabGrip(g, tempCol);
+}
+
+void PluginConnection::paintGrabGrip(Graphics& graphics, Colour cableColour) const
+{
+  const auto width = jlimit(6.0f, 25.0f, cableLength * 0.7f);
+  const auto height = cableLength < 16.0f ? 9.0f : 12.0f;
+  const auto margin = jmin(cableLength * 0.5f, width * 0.5f + 2.0f);
+  const auto distance = jlimit(margin, cableLength - margin, hoverDistance);
+  const auto centre = centreLine.getPointAlongPath(distance);
+  const auto tangent = centreLine.getPointAlongPath(jmin(cableLength, distance + 2.0f))
+                     - centreLine.getPointAlongPath(jmax(0.0f, distance - 2.0f));
+  const auto angle = std::atan2(tangent.y, tangent.x);
+  const auto fixedSide = hoverGrab < 0 ? 1.0f : -1.0f;
+  const auto shade = cableColour.darker(0.78f);
+  const auto marker = Rectangle<float>(-width * 0.5f, -height * 0.5f, width, height);
+
+  const Graphics::ScopedSaveState saved(graphics);
+  graphics.addTransform(AffineTransform::rotation(angle).translated(centre.x, centre.y));
+  graphics.setColour(cableColour.brighter(0.40f));
+  graphics.fillRoundedRectangle(marker, 2.8f);
+  graphics.setColour(shade);
+  graphics.drawRoundedRectangle(marker, 2.8f, 1.0f);
+
+  const bool showDirection = !isMouseButtonDown();
+  const auto ridgeCentre = showDirection && width < 21.0f ? -fixedSide * jmin(1.5f, width * 0.2f) : 0.0f;
+  const int ridges = width >= 21.0f ? 3 : (width >= 13.0f ? 2 : 1);
+  for (int ridge = 0; ridge < ridges; ++ridge)
+  {
+    const auto x = ridgeCentre + (ridge - (ridges - 1) * 0.5f) * 3.0f;
+    graphics.drawLine(x, -height * 0.22f, x, height * 0.22f, 1.0f);
+  }
+
+  if (showDirection)
+  {
+    const auto arrowTip = fixedSide * (width * 0.5f - jmin(2.0f, width * 0.23f));
+    const auto arrowBase = arrowTip - fixedSide * jmin(4.5f, width * 0.25f);
+    const auto arrowHalfHeight = jmin(2.7f, width * 0.28f);
+    Path arrow;
+    arrow.addTriangle(arrowBase, -arrowHalfHeight, arrowTip, 0.0f, arrowBase, arrowHalfHeight);
+    graphics.fillPath(arrow);
+  }
 }
 
 //------------------------------------------------------------------------------
 void PluginConnection::mouseDown(const MouseEvent& e)
 {
-	selected = !selected;
-	repaint();
+  if (!e.mods.isLeftButtonDown())
+    return;
+  auto* field = findParentComponentOfClass<PluginField>();
+  if (e.mods.isCtrlDown())
+  {
+    field->raiseCable(*this);
+    return;
+  }
+  stereoGrab = e.mods.isShiftDown();
+  const auto grab = grabEndAt(distanceAlongCable(e.position));
+  grabOutput = grab < 0;
+  mayReroute = grab != 0;
+  repaint();
+  if (!mayReroute)
+  {
+    selected = !selected;
+    repaint();
+  }
+}
+
+void PluginConnection::mouseMove(const MouseEvent& e)
+{
+  hoverDistance = distanceAlongCable(e.position);
+  hoverGrab = grabEndAt(hoverDistance);
+  repaint();
+}
+
+float PluginConnection::distanceAlongCable(Point<float> point) const
+{
+  Point<float> nearest;
+  return centreLine.getNearestPoint(point, nearest);
+}
+
+int PluginConnection::grabEndAt(float distanceFromSource) const
+{
+  if (paramCon || destination == nullptr || cableLength <= 0.0f)
+    return 0;
+
+  const auto midpoint = cableLength * 0.5f;
+  if (distanceFromSource == midpoint)
+    return sourceIsOnLeft ? -1 : 1;
+  return distanceFromSource < midpoint ? -1 : 1;
+}
+
+void PluginConnection::mouseExit(const MouseEvent&)
+{
+  hoverGrab = 0;
+  repaint();
+}
+
+void PluginConnection::mouseDrag(const MouseEvent& e)
+{
+  if (!mayReroute || !e.mouseWasDraggedSinceMouseDown())
+    return;
+  auto* field = findParentComponentOfClass<PluginField>();
+  if (!rerouting)
+  {
+    rerouting = field->beginCableDrag(*this, grabOutput, stereoGrab);
+    if (!rerouting)
+    {
+      mayReroute = false;
+      return;
+    }
+    hoverGrab = 0;
+    repaint();
+  }
+  const auto event = e.getEventRelativeTo(field);
+  field->dragConnection(event.x, event.y);
+}
+
+void PluginConnection::mouseUp(const MouseEvent& e)
+{
+  if (rerouting)
+  {
+    rerouting = mayReroute = false;
+    auto* field = findParentComponentOfClass<PluginField>();
+    const auto event = e.getEventRelativeTo(field);
+    field->releaseConnection(event.x, event.y);
+    return;
+  }
+  if (mayReroute)
+  {
+    mayReroute = false;
+    selected = !selected;
+    repaint();
+  }
+  mouseMove(e);
+}
+
+AudioProcessorGraph::Connection PluginConnection::getGraphConnection() const
+{
+  return { { AudioProcessorGraph::NodeID(source->getUid()), source->getChannel() },
+           { AudioProcessorGraph::NodeID(destination->getUid()), destination->getChannel() } };
 }
 
 //------------------------------------------------------------------------------
 bool PluginConnection::hitTest(int x, int y)
 {
-	bool retval = false;
+  if (destination == nullptr || !drawnCurve.contains(static_cast<float>(x), static_cast<float>(y)))
+    return false;
 
-	if(drawnCurve.contains((float)x, (float)y))
-	{
-		//Make sure clicking the source pin doesn't select this connection.
-		if(x > 10)
-			retval = true;
-	}
-
-	return retval;
+  const Point<int> pointer(x, y);
+  const auto from = getLocalPoint(source, source->getLocalBounds().getCentre());
+  const auto to = getLocalPoint(destination, destination->getLocalBounds().getCentre());
+  const auto clearance = jmin(7.0f, from.toFloat().getDistanceFrom(to.toFloat()) * 0.25f);
+  return pointer.toFloat().getDistanceFrom(from.toFloat()) > clearance
+      && pointer.toFloat().getDistanceFrom(to.toFloat()) > clearance;
 }
 
 //------------------------------------------------------------------------------
@@ -1043,10 +1411,7 @@ void PluginConnection::setDestination(PluginPinComponent *d)
 		sourcePoint = field->getLocalPoint(source->getParentComponent(), sourcePoint);
 		destPoint = field->getLocalPoint(destination->getParentComponent(), destPoint);
 
-		if(destPoint.getX() > sourcePoint.getX())
-			updateBounds(sourcePoint.getX(), sourcePoint.getY(), destPoint.getX(), destPoint.getY());
-		else
-			updateBounds(destPoint.getX(), destPoint.getY(), sourcePoint.getX(), sourcePoint.getY());
+		updateBounds(sourcePoint.getX(), sourcePoint.getY(), destPoint.getX(), destPoint.getY());
 	}
 }
 
@@ -1057,110 +1422,20 @@ void PluginConnection::setRepresentsAllOutputs(bool val)
 }
 
 //------------------------------------------------------------------------------
-void PluginConnection::getPoints(int& sX, int& sY, int& dX, int&dY)
-{
-	int tX, tY;
-
-	if(dY < sY)
-	{
-		if(sX < dX)
-		{
-			dX -= sX;
-			sX = 5;
-			dX += 5;
-
-			tX = dX;
-			dX = sX;
-			sX = tX;
-		}
-		else
-		{
-			sX -= dX;
-			dX = 5;
-			sX += 5;
-
-			tX = dX;
-			dX = sX;
-			sX = tX;
-		}
-
-		sY -= dY;
-		dY = 5;
-		sY += 5;
-
-		tY = dY;
-		dY = sY;
-		sY = tY;
-	}
-	else if(sX < dX)
-	{
-		dX -= sX;
-		sX = 5;
-		dX += 5;
-
-		dY -= sY;
-		sY = 5;
-		dY += 5;
-	}
-	else
-	{
-		sX -= dX;
-		dX = 5;
-		sX += 5;
-
-		tX = dX;
-		dX = sX;
-		sX = tX;
-
-		sY -= dY;
-		dY = 5;
-		sY += 5;
-
-		tY = dY;
-		dY = sY;
-		sY = tY;
-	}
-}
-
-//------------------------------------------------------------------------------
 void PluginConnection::updateBounds(int sX, int sY, int dX, int dY)
 {
-	int left, top, width, height;
+  const auto sourcePoint = Point<int>(sX, sY);
+  const auto destinationPoint = Point<int>(dX, dY);
+  const auto bounds = Rectangle<int>(sourcePoint, destinationPoint).expanded(16);
+  const auto start = (sourcePoint - bounds.getPosition()).toFloat();
+  const auto end = (destinationPoint - bounds.getPosition()).toFloat();
+  const auto centreX = (start.x + end.x) * 0.5f;
 
-	Path tempPath;
-	PathStrokeType drawnType(9.0f, PathStrokeType::mitered, PathStrokeType::rounded);
-
-	if(sX < dX)
-	{
-		left = sX;
-		width = dX - sX;
-	}
-	else
-	{
-		left = dX;
-		width = sX - dX;
-	}
-	if(sY < dY)
-	{
-		top = sY;
-		height = dY - sY;
-	}
-	else
-	{
-		top = dY;
-		height = sY - dY;
-	}
-
-	getPoints(sX, sY, dX, dY);
-
-	tempPath.startNewSubPath((float)sX, (float)sY);
-	tempPath.cubicTo(((float)width*0.5f)+jmin(sX, dX),
-					 (float)sY,
-					 ((float)width*0.5f)+jmin(sX, dX),
-					 (float)dY,
-					 (float)dX,
-					 (float)dY);
-	drawnType.createStrokedPath(drawnCurve, tempPath);
-
-	setBounds(left-5, top-5, width+10, height+10);
+  centreLine.clear();
+  centreLine.startNewSubPath(start);
+  centreLine.cubicTo(centreX, start.y, centreX, end.y, end.x, end.y);
+  cableLength = centreLine.getLength();
+  sourceIsOnLeft = sX <= dX;
+  PathStrokeType(9.0f, PathStrokeType::mitered, PathStrokeType::rounded).createStrokedPath(drawnCurve, centreLine);
+  setBounds(bounds);
 }
