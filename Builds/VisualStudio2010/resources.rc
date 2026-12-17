@@ -1,24 +1,32 @@
 #undef  WIN32_LEAN_AND_MEAN
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
+#include "../../src/BuildVersion.h"
 
 VS_VERSION_INFO VERSIONINFO
-FILEVERSION  2,09,0,0
+FILEVERSION PEDALBOARD_WINDOWS_VERSION
+PRODUCTVERSION PEDALBOARD_WINDOWS_VERSION
+FILEFLAGSMASK VS_FFI_FILEFLAGSMASK
+#if PEDALBOARD_PREVIEW_BUILD
+FILEFLAGS VS_FF_PRERELEASE
+#else
+FILEFLAGS 0
+#endif
 BEGIN
   BLOCK "StringFileInfo"
   BEGIN
     BLOCK "040904E4"
     BEGIN
-      VALUE "FileDescription",  "Pedalboard2\0"
-      VALUE "FileVersion",  "2.09\0"
-      VALUE "ProductName",  "Pedalboard2\0"
-      VALUE "ProductVersion",  "2.09\0"
+      VALUE "FileDescription", "PedalBoard3\0"
+      VALUE "FileVersion", PEDALBOARD_WINDOWS_VERSION_TEXT "\0"
+      VALUE "ProductName", "PedalBoard3\0"
+      VALUE "ProductVersion", PEDALBOARD_PRODUCT_VERSION_TEXT "\0"
     END
   END
 
   BLOCK "VarFileInfo"
   BEGIN
-    VALUE "Translation", 0x409, 65001
+    VALUE "Translation", 0x409, 1252
   END
 END
 

@@ -39,8 +39,8 @@
 namespace ProjectInfo
 {
     const char* const  projectName    = "Pedalboard2";
-    const char* const  versionString  = "2.09";
-    const int          versionNumber  = 0x20900;
+    const char* const  versionString  = "3.0.0";
+    const int          versionNumber  = 0x30000;
 }
 
 #endif   // __APPHEADERFILE_3UJXL4W__

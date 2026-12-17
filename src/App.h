@@ -21,6 +21,7 @@
 #define APP_H_
 
 #include "BranchesLAF.h"
+#include "BuildVersion.h"
 
 #include "../JuceLibraryCode/JuceHeader.h"
 
@@ -45,7 +46,7 @@ class App : public JUCEApplication
 	///	Returns the name of the application (duh...).
 	const String getApplicationName() {return L"Pedalboard 2";};
 	///	Returns the current version.
-	const String getApplicationVersion() {return L"2.13";};
+  const String getApplicationVersion() override { return PEDALBOARD_PRODUCT_VERSION_TEXT; }
 	///	Whether or not we want to allow more than one instance to run.
 	bool moreThanOneInstanceAllowed() {return true;};
 	///	Not used right now?
