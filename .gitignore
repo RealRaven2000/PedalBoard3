@@ -8,6 +8,11 @@
 # Local VS Code settings
 /.vscode/settings.json
 
+# Local issue drafts, mockups, and notes
+/docs/issues/_planned/
+/docs/mockups/
+/docs/notes/
+
 # Temporary files
 *.tmp
 *.temp
