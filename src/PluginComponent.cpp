@@ -34,6 +34,20 @@ using namespace std;
 
 namespace
 {
+  constexpr int stereoHandleInset = 18;
+  constexpr int stereoLabelSpace = 20;
+
+  void drawInsertGlyph(Graphics& g, Rectangle<float> bounds)
+  {
+    static const Path glyph = []
+    {
+      const auto svg = XmlDocument::parse(String(Vectors::pedalboard3_insert_glyph_svg));
+      const auto* path = svg != nullptr ? svg->getChildByName("path") : nullptr;
+      return path != nullptr ? Drawable::parseSVGPath(path->getStringAttribute("d")) : Path {};
+    }();
+    g.fillPath(glyph, AffineTransform::translation(bounds.getX(), bounds.getY()));
+  }
+
   String compactPortName(String name)
   {
     const std::pair<String, String> abbreviations[] { { "Stereo", "ST" }, { "Left", "L" }, { "Right", "R" } };
@@ -147,12 +161,12 @@ dragY(0)
 	if(proc)
 	{
 		int tempint;
-		Component *comp = proc->getControls();
+		processorControls = proc->getControls();
 		Point<int> compSize = proc->getSize();
 
 		tempint = (getWidth()/2)-(compSize.getX()/2);
-		comp->setTopLeftPosition(tempint, portTop() - 1);
-		addAndMakeVisible(comp);
+		processorControls->setTopLeftPosition(tempint, portTop() - 1);
+		addAndMakeVisible(processorControls);
 	}
 
 	createPins();
@@ -408,6 +422,8 @@ void PluginComponent::labelTextChanged(Label *label)
 		deleteButton->setBounds(getWidth()-17, 5, 12, 12);
 	if(bypassButton)
 		bypassButton->setBounds(getWidth()-30, getHeight()-30, 20, 20);
+  if (processorControls != nullptr)
+    processorControls->setTopLeftPosition((getWidth() - processorControls->getWidth()) / 2, portTop() - 1);
 
 	y = portTop();
 	for(i=0;i<outputPins.size();++i)
@@ -556,6 +572,11 @@ void PluginComponent::determineSize(bool onlyUpdateWidth)
 	inputText.clear();
 	outputText.clear();
 
+  const auto inputHandleSpace = std::any_of(stereoPorts.begin(), stereoPorts.end(),
+    [](const StereoPort& port) { return !port.output; }) ? stereoLabelSpace : 0;
+  const auto outputHandleSpace = std::any_of(stereoPorts.begin(), stereoPorts.end(),
+    [](const StereoPort& port) { return port.output; }) ? stereoLabelSpace : 0;
+
 	if(!proc)
 	{
 		//Determine plugin input channel name bounds.
@@ -591,7 +612,7 @@ void PluginComponent::determineSize(bool onlyUpdateWidth)
 					inputWidth = bounds.getWidth();
 			}
 
-			y += 13.0f;
+			y += 12.0f;
 			++numInputPins;
 		}
 
@@ -614,7 +635,7 @@ void PluginComponent::determineSize(bool onlyUpdateWidth)
 					inputWidth = bounds.getWidth();
 			}
 
-			y += 13.0f;
+			y += 12.0f;
 			++numInputPins;
 		}
 
@@ -655,7 +676,7 @@ void PluginComponent::determineSize(bool onlyUpdateWidth)
 					outputWidth = bounds.getWidth();
 			}
 
-			y += 13.0f;
+			y += 12.0f;
 			++numOutputPins;
 		}
 
@@ -678,28 +699,27 @@ void PluginComponent::determineSize(bool onlyUpdateWidth)
 					outputWidth = bounds.getWidth();
 			}
 
-			y += 13.0f;
+			y += 12.0f;
 			++numOutputPins;
 		}
 
-		inputLabelWidth = roundToInt(inputWidth);
-		outputLabelWidth = roundToInt(outputWidth);
-		const auto handleSpace = 20 * (static_cast<int>(std::any_of(stereoPorts.begin(), stereoPorts.end(),
-			[](const StereoPort& port) { return !port.output; })) +
-			static_cast<int>(std::any_of(stereoPorts.begin(), stereoPorts.end(),
-			[](const StereoPort& port) { return port.output; })));
+		const auto handleSpace = inputHandleSpace + outputHandleSpace;
 		if(nameWidth > (inputWidth + outputWidth + 30.0f + handleSpace))
 			w = (int)(nameWidth + 12.0f);
 		else
 			w = (int)(inputWidth + outputWidth + 30.0f + handleSpace);
 
-		//Shift output texts to where they should be.
-		{
-			x = (w - outputWidth - 10.0f);
+    // Reserve room beside the edge pins for the grouped stereo connectors.
+    for (auto* text : inputText)
+      text->moveRangeOfGlyphs(0, -1, static_cast<float>(inputHandleSpace), 0.0f);
 
-			for(i=0;i<outputText.size();++i)
-				outputText[i]->moveRangeOfGlyphs(0, -1, x, 0.0f);
-		}
+    for (auto* text : outputText)
+    {
+      const auto labelRight = outputHandleSpace != 0
+        ? text->getBoundingBox(0, -1, true).getRight() : outputWidth;
+      x = w - labelRight - 10.0f - outputHandleSpace;
+      text->moveRangeOfGlyphs(0, -1, x, 0.0f);
+    }
 
 		h = jmax(numInputPins, numOutputPins);
 		h *= 13;
@@ -718,10 +738,11 @@ void PluginComponent::determineSize(bool onlyUpdateWidth)
 	{
 		Point<int> compSize = proc->getSize();
 
-		if(nameWidth > (compSize.getX() + 24.0f))
+		const auto controlsWidth = compSize.getX() + 24.0f + 2 * jmax(inputHandleSpace, outputHandleSpace);
+		if(nameWidth > controlsWidth)
 			w = (int)(nameWidth + 20.0f);
 		else
-			w = (int)(compSize.getX() + 24.0f);
+			w = static_cast<int>(controlsWidth);
 		
 		h = compSize.getY() + 52;
 	}
@@ -769,7 +790,7 @@ Point<int> PluginComponent::getRoutingHandleCentre(int index) const
     return { getWidth() / 2, 26 };
 
   const auto& port = stereoPorts[static_cast<size_t>(index)];
-  const auto x = port.output ? getWidth() - outputLabelWidth - 20 : inputLabelWidth + 20;
+  const auto x = port.output ? getWidth() - stereoHandleInset : stereoHandleInset;
   return { x, portTop() + 6 + (port.left + port.right) * 6 };
 }
 
@@ -812,8 +833,7 @@ void PluginComponent::paintOverChildren(Graphics& g)
       else
       {
         g.setColour(Colour(0xff8d4b69));
-        g.drawHorizontalLine(roundToInt(y), x - 3.0f, x + 3.0f);
-        g.drawVerticalLine(roundToInt(x), y - 3.0f, y + 3.0f);
+        drawInsertGlyph(g, bounds);
       }
       return;
     }
@@ -823,7 +843,8 @@ void PluginComponent::paintOverChildren(Graphics& g)
                                                        : ColourScheme::getInstance().colours[L"Audio Connection"];
     const auto outline = accent.darker(0.65f);
     g.setColour(idle ? Colours::lightgrey.withAlpha(0.45f)
-                     : (state == Highlight::hovered ? outline : accent.withAlpha(0.35f)));
+                     : (state == Highlight::hovered
+                          ? (index == insertHandle ? accent : outline) : accent.withAlpha(0.35f)));
     g.fillEllipse(bounds);
     g.setColour(idle ? Colours::grey : outline);
     if (idle)
@@ -846,8 +867,9 @@ void PluginComponent::paintOverChildren(Graphics& g)
     const auto x = centre.x, y = centre.y;
     if (index == insertHandle)
     {
-      g.drawHorizontalLine(roundToInt(y), x - 3.0f, x + 3.0f);
-      g.drawVerticalLine(roundToInt(x), y - 3.0f, y + 3.0f);
+      if (idle)
+        g.setColour(Colour(0xff707070));
+      drawInsertGlyph(g, bounds);
     }
     else
     {

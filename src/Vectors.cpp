@@ -1210,3 +1210,8 @@ static const unsigned char temp18[] = {60,63,120,109,108,32,118,101,114,115,105,
   105,100,61,34,114,101,99,116,51,55,54,55,34,32,47,62,10,32,32,60,47,103,62,10,60,47,115,118,103,62,10,0,0};
 const char* Vectors::stopbutton_svg = (const char*)temp18;
 
+const char* Vectors::pedalboard3_insert_glyph_svg =
+  "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"14\" height=\"14\" viewBox=\"0 0 14 14\">"
+  "<path fill=\"#707070\" d=\"M6.25 4H7.75V8.5H10V10H4V8.5H6.25Z\"/>"
+  "</svg>";
+

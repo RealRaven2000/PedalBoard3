@@ -146,7 +146,7 @@ class PluginComponent : public Component,
 	std::vector<StereoPort> stereoPorts;
 	bool routingMouseDown = false;
 	bool unpatchMouseDown = false, insertHandleHovered = false;
-	int inputLabelWidth = 0, outputLabelWidth = 0;
+  Component* processorControls = nullptr;
 
 	///	The title label.
 	Label *titleLabel;

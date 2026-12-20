@@ -42,6 +42,8 @@ namespace Vectors
     extern const char*  outputtoggle2_svg;
     const int           outputtoggle2_svgSize = 2375;
 
+    extern const char* pedalboard3_insert_glyph_svg;
+
     extern const char*  pausebutton_svg;
     const int           pausebutton_svgSize = 2159;
 
