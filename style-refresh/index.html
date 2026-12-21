@@ -1,0 +1,457 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>PedalBoard3 – Flat controls preview</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; padding: 18px; background: #e8e9eb; color: #242424;
+      font: 14px/1.35 'Segoe UI', Arial, sans-serif;
+    }
+    main { max-width: 1206px; margin: auto; }
+    .tools {
+      display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
+      margin-bottom: 12px;
+    }
+    .tools button {
+      border: 1px solid #b8bcc0; border-radius: 5px; background: #fff;
+      padding: 7px 12px; font: inherit; color: inherit; cursor: pointer;
+    }
+    .tools button:hover { background: #f4f4f4; }
+    .hint { margin-left: auto; color: #555; font-size: 13px; }
+    .window {
+      border: 1px solid #52717b; box-shadow: 0 6px 22px #0002;
+      background: #96c2d2; overflow: hidden;
+    }
+    .title {
+      height: 36px; display: flex; align-items: center; padding: 0 12px;
+      color: #fff; background: #477a06; font-size: 14px;
+    }
+    .title span { margin-left: auto; letter-spacing: 12px; font-size: 16px; }
+    .menu {
+      height: 30px; display: flex; align-items: center; gap: 22px;
+      padding: 0 12px; font-size: 16px; color: #000;
+      background: linear-gradient(#c0dce5, #9ac0cf);
+      border-bottom: 1px solid #779da9;
+    }
+    .viewport {
+      height: 464px; width: 100%; overflow: auto; background: #ffda84;
+    }
+    .viewport::-webkit-scrollbar { width: 11px; height: 11px; }
+    .viewport::-webkit-scrollbar-track { background: #e1bd6e; }
+    .viewport::-webkit-scrollbar-thumb {
+      background: #87754f; border: 2px solid #e1bd6e; border-radius: 8px;
+    }
+    .viewport::-webkit-scrollbar-thumb:hover { background: #645338; }
+    .viewport::-webkit-scrollbar-corner { background: #e1bd6e; }
+    #board { position: relative; overflow: clip; }
+    #wires { position: absolute; inset: 0; pointer-events: none; }
+    .plugin {
+      position: absolute; border: 1px solid #383244; border-radius: 6px;
+      background: #fff; box-shadow: inset 0 0 0 4px #aaa5fa;
+      user-select: none; color: #15151c;
+    }
+    .plugin-title {
+      display: flex; align-items: center; gap: 5px; height: 24px;
+      padding: 0 7px; background: #aaa5fa; border-radius: 5px 5px 0 0;
+      font-size: 15px; font-weight: 700; cursor: grab; touch-action: none;
+      white-space: nowrap;
+    }
+    .plugin-title:active { cursor: grabbing; }
+    .star { color: #f8cc46; -webkit-text-stroke: .6px #826023; font-size: 18px; }
+    .close { margin-left: auto; color: #ffffffa6; font-size: 18px; }
+    .ports { position: absolute; top: 40px; left: 12px; right: 12px; }
+    .port-text { position: absolute; font-size: 13px; line-height: 15px; }
+    .input-text { left: 25px; }
+    .output-text { right: 25px; text-align: right; }
+    .simple .input-text { left: 20px; }
+    .simple .output-text { right: 20px; }
+    .simple .ports { top: 31px; }
+    .meter .ports { top: 32px; }
+    .meter .input-text { left: 0; }
+    .meter .output-text { right: 0; }
+    .pin {
+      position: absolute; width: 12px; height: 12px; top: var(--y);
+      background: var(--pin, #61cba0); border: 1px solid #466a57;
+      border-radius: 50%; transform: translateY(-50%);
+    }
+    .pin.in { left: -6px; }
+    .pin.out { right: -6px; }
+    .pin.param { background: #e6b789; border-color: #9c7658; }
+    .pair {
+      position: absolute; width: 18px; height: 18px; border-radius: 50%;
+      background: #dcf4e3; border: 1px solid #68aa89; color: #387957;
+      top: 45px; display: grid; place-items: center; font-weight: 600;
+      font-size: 13px;
+    }
+    .pair.in { left: 12px; } .pair.out { right: 12px; }
+    .simple .pair { top: 35px; }
+    .insert {
+      position: absolute; top: 23px; left: 50%; transform: translateX(-50%);
+      width: 18px; height: 18px; border-radius: 50%; background: #f5d5e4;
+      color: #9f576d; border: 1px solid #c483a1; font-weight: bold;
+      text-align: center; line-height: 16px;
+    }
+    .extra {
+      position: absolute; bottom: 42px; left: 12px; right: 12px;
+      display: flex; justify-content: space-between; font-size: 13px;
+    }
+    .controls {
+      position: absolute; bottom: 8px; left: 10px; right: 10px;
+      display: flex; align-items: center; gap: 6px;
+    }
+    .control {
+      width: 28px; height: 28px; display: grid; place-items: center;
+      padding: 2px; border: 0; border-radius: 4px; background: transparent;
+      color: #46454c; cursor: pointer;
+    }
+    .control:hover { background: #e8e6f4; color: #15151c; }
+    .control:active { background: #d7d2ef; }
+    .control:focus-visible { outline: 2px solid #6559b9; outline-offset: 1px; }
+    .edit { font: 700 24px/1 Arial, sans-serif; color: #34333a; }
+    .edit span { transform: translateY(-2px); }
+    .control svg { width: 15.36px; height: 15.36px; }
+    .midi svg { width: 18.432px; height: 18.432px; }
+    .bypass { margin-left: auto; position: relative; }
+    .bypass .block { fill: #f5f4f7; }
+    .bypass[aria-pressed="true"] { color: #715917; }
+    .bypass[aria-pressed="true"]::before {
+      content: ''; position: absolute; width: 20px; height: 20px;
+      border-radius: 3px; background: #ffe66a;
+    }
+    .bypass svg { position: relative; }
+    .bypass[aria-pressed="true"] .block { fill: #ffdb39; }
+    .bypass[aria-pressed="true"]:hover::before { background: #ffdb39; }
+    .transport {
+      --transport-bg: #96c2d2;
+      --transport-ink: #142c35;
+      height: 46px; padding: 0 12px; display: flex; align-items: center;
+      gap: 9px; background: var(--transport-bg); color: var(--transport-ink);
+      font-size: 15px;
+      border-top: 1px solid #8aadb9;
+    }
+    .transport .value {
+      background: #fff; border: 1px solid #aeb9be; padding: 3px 5px;
+      color: #141414; font: inherit;
+    }
+    .transport .patch {
+      width: 184px; appearance: none; padding-right: 24px;
+      background: #fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='m3 6 5 5 5-5' fill='none' stroke='%23434d51' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") no-repeat right 5px center / 14px;
+    }
+    .transport .tempo { width: 55px; padding: 3px 2px; font-weight: 700;
+      text-align: center; }
+    .transport-buttons { display: flex; align-items: center; gap: 4px; }
+    .transport-button {
+      width: 32px; height: 32px; border: 2px solid transparent;
+      border-radius: 0; background: transparent; color: inherit;
+      display: grid; place-items: center; cursor: pointer; padding: 3px;
+    }
+    .transport-button:hover, .transport-button:focus-visible {
+      border-color: currentColor;
+      background: color-mix(in srgb, var(--transport-bg) 80%, white);
+      outline: none;
+    }
+    .transport-button:active { background: #7eacbf; }
+    .transport-button svg { width: 20px; height: 20px; }
+    #play[aria-pressed="false"] .pause-icon,
+    #play[aria-pressed="true"] .play-icon { display: none; }
+    .transport .meter-bar {
+      --meter-fill: color-mix(in srgb, var(--transport-ink) 72%,
+        var(--transport-bg));
+      height: 25px; width: 165px; border: 1px solid var(--meter-fill);
+      background: linear-gradient(90deg, var(--meter-fill) 24%,
+        transparent 24%);
+    }
+    .spacer { flex: 1; }
+    #status { color: #565656; margin: 10px 0 0; min-height: 20px; }
+    @media (max-width: 700px) {
+      body { padding: 8px; }
+      .hint { margin-left: 0; }
+      .transport .patch { width: 80px; }
+      .transport .meter-bar { width: 50px; }
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <div class="tools">
+      <button id="reset">Reset layout</button>
+      <button id="fit">Fit example</button>
+      <span class="hint">Drag plugin titles. Click bypass to toggle its yellow
+        indicator.</span>
+    </div>
+    <div class="window">
+      <div class="title">PedalBoard 3 <span aria-hidden="true">− □ ×</span></div>
+      <div class="menu">File <span>Edit</span><span>Options</span><span>Help</span></div>
+      <div class="viewport" id="viewport" aria-label="Scrollable pedalboard">
+        <div id="board">
+          <svg id="wires" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"></svg>
+        </div>
+      </div>
+      <div class="transport">
+        Patch: <select class="value patch" aria-label="Patch">
+          <option>1 - &lt;untitled&gt;</option>
+        </select>
+        <span>−</span><span>+</span> Tempo:
+        <input class="value tempo" aria-label="Tempo in BPM" type="text"
+            inputmode="decimal" value="120.00">
+        <div class="transport-buttons">
+          <button class="transport-button" id="return-zero"
+              title="Return to zero" aria-label="Return to zero">
+            <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+              <path d="M4 5h2.5v14H4z M19 5v14L8 12z"/>
+            </svg>
+          </button>
+          <button class="transport-button" id="play" title="Play"
+              aria-label="Play" aria-pressed="false">
+            <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+              <path class="play-icon" d="M7 4v16l13-8z"/>
+              <path class="pause-icon" d="M6 4h4v16H6z M14 4h4v16h-4z"/>
+            </svg>
+          </button>
+        </div>
+        <span class="spacer"></span>
+        CPU Usage: <span class="meter-bar" role="meter" aria-label="CPU usage"
+            aria-valuemin="0" aria-valuemax="100" aria-valuenow="24"></span>
+      </div>
+    </div>
+    <p id="status" aria-live="polite">Scrollbars appear only at the edges of
+      plugin boxes. Use Fit example to see them disappear.</p>
+  </main>
+  <script>
+    const board = document.querySelector('#board');
+    const viewport = document.querySelector('#viewport');
+    const wires = document.querySelector('#wires');
+    const status = document.querySelector('#status');
+    const initial = [
+      { id: 'input', title: 'Audio Input', x: 14, y: 13, w: 114, h: 74,
+        output: ['L', 'R'], simple: true },
+      { id: 'midi', title: 'MIDI Input', x: 14, y: 150, w: 109, h: 58,
+        output: ['param'], simple: true, parameter: true },
+      { id: 'osc', title: 'OSC Input', x: 14, y: 269, w: 101, h: 58,
+        output: ['param'], simple: true, parameter: true },
+      { id: 'eq', title: 'Pro-Q 4', x: 274, y: 12, w: 206, h: 170,
+        input: ['ST In', 'ST In'], output: ['ST Out', 'ST Out'], extraIn: 2 },
+      { id: 'comp', title: 'Pro-C 2', x: 603, y: 18, w: 206, h: 170,
+        input: ['ST In', 'ST In'], output: ['ST Out', 'ST Out'], extraIn: 2,
+        bypassed: true },
+      { id: 'amek', title: 'AMEK EQ 200', x: 905, y: 18, w: 169, h: 145,
+        input: ['ST In', 'ST In'], output: ['ST Out', 'ST Out'] },
+      { id: 'balance', title: 'Tonal Balance Control 2', x: 278, y: 230,
+        w: 254, h: 145, input: ['ST In', 'ST In'], output: ['ST Out', 'ST Out'] },
+      { id: 'meter', title: 'Youlean Loudness Meter 2', x: 608, y: 249,
+        w: 275, h: 148, input: ['Input', 'Input'], output: ['Output', 'Output'],
+        extraIn: 22, extraOut: 22, meter: true },
+      { id: 'arc', title: 'ARC 4', x: 1220, y: 20, w: 168, h: 145,
+        input: ['Input', 'Input'], output: ['Output', 'Output'] },
+      { id: 'output', title: 'Audio Output', x: 1450, y: 180, w: 125, h: 74,
+        input: ['L', 'R'], simple: true }
+    ];
+    const routes = [
+      ['input', 'eq'], ['eq', 'comp'], ['comp', 'amek'], ['amek', 'arc'],
+      ['arc', 'output'], ['input', 'balance', '#f9ec3b'],
+      ['balance', 'meter', '#f9ec3b']
+    ];
+    const midiIcon = `<svg viewBox="0 0 24 24" fill="none"
+        stroke="currentColor" stroke-width="1.7" aria-hidden="true">
+      <circle cx="12" cy="12" r="9.3"/>
+      <path d="M10 3v2.2h4V3" stroke-linejoin="round"/>
+      <g fill="currentColor" stroke="none">
+        <circle cx="6.8" cy="10.3" r="1.35"/>
+        <circle cx="8.5" cy="14.5" r="1.35"/>
+        <circle cx="12" cy="16.3" r="1.35"/>
+        <circle cx="15.5" cy="14.5" r="1.35"/>
+        <circle cx="17.2" cy="10.3" r="1.35"/>
+      </g>
+    </svg>`;
+    const bypassIcon = `<svg viewBox="0 0 24 24" fill="none"
+        stroke="currentColor" stroke-width="1.75" stroke-linecap="round"
+        stroke-linejoin="round" aria-hidden="true">
+      <path d="M2 14h4 M18 14h4"/>
+      <rect class="block" x="6" y="10" width="12" height="9" rx="1"/>
+      <path d="M2 10V5h20v5"/>
+    </svg>`;
+    let nodes = [];
+    let drag = null;
+    const ns = 'http://www.w3.org/2000/svg';
+    const nodeById = id => nodes.find(node => node.id === id);
+    const pinY = node => node.simple || node.meter ? 38 : 46;
+    function pin(node, direction, index, parameter = false) {
+      const el = document.createElement('span');
+      el.className = `pin ${direction}${parameter ? ' param' : ''}`;
+      el.style.setProperty('--y', `${pinY(node) + index * 15}px`);
+      const yellow = node.id === 'balance' ||
+        (node.id === 'meter' && direction === 'in');
+      if (yellow && !parameter) el.style.setProperty('--pin', '#f9ec3b');
+      return el;
+    }
+    function position(node) {
+      node.element.style.left = `${node.x}px`;
+      node.element.style.top = `${node.y}px`;
+    }
+    function paintNode(node) {
+      const el = document.createElement('div');
+      el.className = `plugin${node.simple ? ' simple' : ''}` +
+        `${node.meter ? ' meter' : ''}`;
+      el.style.width = `${node.w}px`;
+      el.style.height = `${node.h}px`;
+      node.element = el;
+      const title = document.createElement('div');
+      title.className = 'plugin-title';
+      title.innerHTML = `${node.simple ? '' : '<span class="star">★</span>'}` +
+        `${node.title}${node.simple ? '' : '<span class="close">×</span>'}`;
+      el.append(title);
+      title.addEventListener('pointerdown', event => {
+        if (event.button !== 0) return;
+        drag = { node, title, offsetX: event.clientX - el.getBoundingClientRect().left,
+          offsetY: event.clientY - el.getBoundingClientRect().top };
+        title.setPointerCapture(event.pointerId);
+        el.style.zIndex = '2';
+      });
+      title.addEventListener('pointermove', event => {
+        if (drag?.title !== title) return;
+        const bounds = viewport.getBoundingClientRect();
+        node.x = Math.max(0, Math.round(event.clientX - bounds.left +
+          viewport.scrollLeft - drag.offsetX));
+        node.y = Math.max(0, Math.round(event.clientY - bounds.top +
+          viewport.scrollTop - drag.offsetY));
+        position(node);
+        redraw();
+      });
+      title.addEventListener('lostpointercapture', () => {
+        drag = null;
+        el.style.zIndex = '';
+      });
+      const ports = document.createElement('div');
+      ports.className = 'ports';
+      const inputs = node.input || [], outputs = node.output || [];
+      ports.innerHTML = `<span class="port-text input-text">${inputs.join('<br>')}` +
+        `${!node.simple ? '<br>param' : ''}</span>` +
+        `<span class="port-text output-text">${outputs.join('<br>')}</span>`;
+      el.append(ports);
+      for (const [direction, names] of [['in', inputs], ['out', outputs]]) {
+        names.forEach((name, i) => el.append(pin(node, direction, i,
+          name === 'param')));
+        if (names.length === 2 && !node.meter) {
+          const pair = document.createElement('span');
+          pair.className = `pair ${direction}`;
+          pair.textContent = '=';
+          el.append(pair);
+        }
+      }
+      if (!node.simple) {
+        el.append(pin(node, 'in', 2, true));
+        if (!node.meter) {
+          const insert = document.createElement('span');
+          insert.className = 'insert';
+          insert.textContent = '⊥';
+          el.append(insert);
+        }
+        if (node.extraIn || node.extraOut) {
+          const extra = document.createElement('div');
+          extra.className = 'extra';
+          extra.innerHTML = `<span>${node.extraIn ? `In +${node.extraIn}` : ''}</span>` +
+            `<span>${node.extraOut ? `Out +${node.extraOut}` : ''}</span>`;
+          el.append(extra);
+        }
+        const controls = document.createElement('div');
+        controls.className = 'controls';
+        controls.innerHTML = `<button class="control edit" title="Open plugin editor"
+          aria-label="Open ${node.title} editor"><span>e</span></button>
+          <button class="control midi" title="Open mappings editor"
+          aria-label="Open ${node.title} mappings">${midiIcon}</button>
+          <button class="control bypass" title="Bypass plugin"
+          aria-label="Bypass ${node.title}" aria-pressed="${!!node.bypassed}">
+          ${bypassIcon}</button>`;
+        controls.querySelector('.edit').onclick = () => {
+          status.textContent = `Editor: ${node.title}`;
+        };
+        controls.querySelector('.midi').onclick = () => {
+          status.textContent = `MIDI mappings: ${node.title}`;
+        };
+        const bypass = controls.querySelector('.bypass');
+        bypass.onclick = () => {
+          node.bypassed = !node.bypassed;
+          bypass.setAttribute('aria-pressed', node.bypassed);
+          status.textContent = `${node.title}: ${node.bypassed ? 'Bypassed' : 'Active'}`;
+        };
+        el.append(controls);
+      }
+      position(node);
+      board.append(el);
+    }
+    function drawCables() {
+      wires.replaceChildren();
+      for (const [fromId, toId, colour = '#61cba0'] of routes) {
+        const from = nodeById(fromId), to = nodeById(toId);
+        for (let channel = 0; channel < 2; channel++) {
+          const x1 = from.x + from.w, x2 = to.x;
+          const y1 = from.y + pinY(from) + channel * 15;
+          const y2 = to.y + pinY(to) + channel * 15;
+          const lead = Math.min(115, Math.max(26, (x2 - x1) * .48));
+          const d = `M${x1} ${y1} C${x1 + lead} ${y1},` +
+            `${x2 - lead} ${y2},${x2} ${y2}`;
+          for (const [stroke, width] of [['#526650', 12], [colour, 10.5]]) {
+            const path = document.createElementNS(ns, 'path');
+            path.setAttribute('d', d);
+            path.setAttribute('stroke', stroke);
+            path.setAttribute('stroke-width', width);
+            path.setAttribute('fill', 'none');
+            path.setAttribute('stroke-linecap', 'round');
+            wires.append(path);
+          }
+        }
+      }
+    }
+    // The viewport's scroll range depends solely on the plugin rectangles.
+    // Cable artwork is clipped by the board and cannot enlarge the canvas.
+    function redraw() {
+      const right = Math.max(...nodes.map(node => node.x + node.w));
+      const bottom = Math.max(...nodes.map(node => node.y + node.h));
+      const width = Math.max(viewport.clientWidth, right);
+      const height = Math.max(viewport.clientHeight, bottom);
+      board.style.width = `${width}px`;
+      board.style.height = `${height}px`;
+      wires.setAttribute('width', width);
+      wires.setAttribute('height', height);
+      drawCables();
+    }
+    function reset() {
+      board.querySelectorAll('.plugin').forEach(el => el.remove());
+      nodes = initial.map(node => ({ ...node,
+        h: node.simple || node.meter ? node.h : node.h - 14 }));
+      nodes.forEach(paintNode);
+      viewport.scrollTo(0, 0);
+      redraw();
+      status.textContent = 'Original example restored.';
+    }
+    document.querySelector('#reset').onclick = reset;
+    document.querySelector('#fit').onclick = () => {
+      const arc = nodeById('arc'), output = nodeById('output');
+      arc.x = 905; arc.y = 220;
+      output.x = 1040; output.y = 375;
+      position(arc); position(output);
+      viewport.scrollTo(0, 0);
+      redraw();
+      status.textContent = 'All plugin rectangles fit at full window width.';
+    };
+    const play = document.querySelector('#play');
+    play.onclick = () => {
+      const playing = play.getAttribute('aria-pressed') !== 'true';
+      play.setAttribute('aria-pressed', playing);
+      play.title = playing ? 'Pause' : 'Play';
+      play.setAttribute('aria-label', play.title);
+      status.textContent = playing ? 'Transport playing' : 'Transport paused';
+    };
+    document.querySelector('#return-zero').onclick = () => {
+      status.textContent = 'Transport returned to zero';
+    };
+    reset();
+    new ResizeObserver(redraw).observe(viewport);
+    status.textContent = 'Scrollbars follow the plugin bounds. Use Fit example ' +
+      'to see them disappear.';
+  </script>
+</body>
+</html>
