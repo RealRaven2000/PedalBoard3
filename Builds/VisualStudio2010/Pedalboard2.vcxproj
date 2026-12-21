@@ -273,6 +273,7 @@
     <ClCompile Include="..\..\src\PedalboardProcessors.cpp" />
     <ClCompile Include="..\..\src\PluginComponent.cpp" />
     <ClCompile Include="..\..\src\PluginField.cpp" />
+    <ClCompile Include="..\..\src\PluginSelector.cpp" />
     <ClCompile Include="..\..\src\PreferencesDialog.cpp" />
     <ClCompile Include="..\..\src\PresetBar.cpp" />
     <ClCompile Include="..\..\src\PresetManager.cpp" />
@@ -1384,6 +1385,7 @@
     <ClInclude Include="..\..\src\PedalboardProcessors.h" />
     <ClInclude Include="..\..\src\PluginComponent.h" />
     <ClInclude Include="..\..\src\PluginField.h" />
+    <ClInclude Include="..\..\src\PluginSelector.h" />
     <ClInclude Include="..\..\src\PreferencesDialog.h" />
     <ClInclude Include="..\..\src\PresetBar.h" />
     <ClInclude Include="..\..\src\PresetManager.h" />

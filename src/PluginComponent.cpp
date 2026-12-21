@@ -23,6 +23,7 @@
 #include "BypassableInstance.h"
 #include "JuceHelperStuff.h"
 #include "PluginComponent.h"
+#include "PluginSelector.h"
 #include "MappingsDialog.h"
 #include "ColourScheme.h"
 #include "PluginField.h"
@@ -97,7 +98,16 @@ dragY(0)
 	PedalboardProcessor *proc = 0;
 
 	if(bypassable)
+	{
 		proc = dynamic_cast<PedalboardProcessor *>(bypassable->getPlugin());
+    favoriteVariantId = node->properties["pluginFavoriteIdentifier"].toString();
+    if (favoriteVariantId.isEmpty())
+    {
+      const auto description = bypassable->getPlugin()->getPluginDescription();
+      PropertiesSingleton::normalizeFavoritePluginVariants({ description });
+      favoriteVariantId = PropertiesSingleton::getFavoriteVariantIdentifier(description);
+    }
+	}
 
 	pluginName = node->getProcessor()->getName();
 	findStereoPorts();
@@ -156,6 +166,9 @@ dragY(0)
 		deleteButton->setBounds(getWidth()-17, 5, 12, 12);
 		deleteButton->addListener(this);
 		addAndMakeVisible(deleteButton);
+
+    if (favoriteVariantId.isNotEmpty())
+      refreshFavorite(PropertiesSingleton::getFavoritePluginVariants());
 	}
 
 	if(proc)
@@ -220,6 +233,8 @@ void PluginComponent::paint(Graphics& g)
 						   16.0f,
 						   5.0f);
 	g.fillRect(1.0f, 16.0f, (float)getWidth()-2.0f, 5.0f);
+  if (isFavorite)
+    drawFavoriteStarIndicator(g, Rectangle<float>(3.0f, 1.0f, 19.0f, 19.0f));
 
 	//Draw the plugin name.
 	g.setColour(colours[L"Text Colour"]);
@@ -247,6 +262,18 @@ void PluginComponent::timerUpdate()
 
 	if(bypassable)
 		bypassButton->setToggleState(bypassable->getBypass(), false);
+}
+
+void PluginComponent::refreshFavorite(const StringArray& favorites)
+{
+  const bool favorite = favoriteVariantId.isNotEmpty() && favorites.contains(favoriteVariantId);
+  if (favorite == isFavorite) return;
+  isFavorite = favorite;
+  if (isFavorite)
+    titleLabel->setBounds(23, 0, getWidth() - 40, 20);
+  else
+    titleLabel->setBounds(5, 0, getWidth() - 17, 20);
+  repaint(0, 0, getWidth(), 21);
 }
 
 //------------------------------------------------------------------------------
@@ -417,7 +444,10 @@ void PluginComponent::labelTextChanged(Label *label)
 
 	//Reset the Component's size/layout.
 	determineSize(true);
-	titleLabel->setBounds(5, 0, getWidth()-17, 20);
+	if (isFavorite)
+    titleLabel->setBounds(23, 0, getWidth() - 40, 20);
+  else
+    titleLabel->setBounds(5, 0, getWidth()-17, 20);
 	if(deleteButton)
 		deleteButton->setBounds(getWidth()-17, 5, 12, 12);
 	if(bypassButton)
@@ -568,6 +598,7 @@ void PluginComponent::determineSize(bool onlyUpdateWidth)
 	}
 	else
 		nameWidth += 4.0f;
+  if (favoriteVariantId.isNotEmpty()) nameWidth += 19.0f;
 
 	inputText.clear();
 	outputText.clear();

@@ -28,6 +28,32 @@ PropertiesSingleton PropertiesSingleton::singletonInstance;
 namespace
 {
   constexpr auto pluginVariantBlacklistKey = "pluginVariantBlacklist";
+  constexpr auto pluginVariantFavoritesKey = "pluginVariantFavorites";
+
+  StringArray readPluginVariants(const char* key)
+  {
+    StringArray ids;
+    if (auto xml = PropertiesSingleton::getInstance().getUserSettings()->getXmlValue(key))
+      forEachXmlChildElementWithTagName(*xml, entry, "PLUGIN")
+        ids.addIfNotAlreadyThere(entry->getStringAttribute("id"));
+    return ids;
+  }
+
+  void savePluginVariants(const char* key, const char* tag, const StringArray& ids)
+  {
+    auto& properties = PropertiesSingleton::getInstance();
+    auto* settings = properties.getUserSettings();
+    if (ids.isEmpty())
+      settings->removeValue(key);
+    else
+    {
+      XmlElement xml(tag);
+      for (const auto& id : ids)
+        xml.createNewChildElement("PLUGIN")->setAttribute("id", id);
+      settings->setValue(key, &xml);
+    }
+    properties.saveIfNeeded();
+  }
 }
 
 //------------------------------------------------------------------------------
@@ -38,13 +64,7 @@ ApplicationProperties& PropertiesSingleton::getInstance()
 
 StringArray PropertiesSingleton::getBlacklistedPluginVariants()
 {
-  StringArray pluginIds;
-  if (auto blacklist = getInstance().getUserSettings()->getXmlValue(pluginVariantBlacklistKey))
-  {
-    forEachXmlChildElementWithTagName(*blacklist, entry, "PLUGIN")
-      pluginIds.addIfNotAlreadyThere(entry->getStringAttribute("id"));
-  }
-  return pluginIds;
+  return readPluginVariants(pluginVariantBlacklistKey);
 }
 
 StringArray PropertiesSingleton::setPluginVariantsBlacklisted(const StringArray& pluginIds,
@@ -59,19 +79,58 @@ StringArray PropertiesSingleton::setPluginVariantsBlacklisted(const StringArray&
       blacklistIds.removeString(pluginId);
   }
 
-  auto& properties = getInstance();
-  auto* settings = properties.getUserSettings();
-  if (blacklistIds.isEmpty())
-    settings->removeValue(pluginVariantBlacklistKey);
-  else
-  {
-    XmlElement blacklist("PLUGINVARIANTBLACKLIST");
-    for (const auto& id : blacklistIds)
-      blacklist.createNewChildElement("PLUGIN")->setAttribute("id", id);
-    settings->setValue(pluginVariantBlacklistKey, &blacklist);
-  }
-  properties.saveIfNeeded();
+  savePluginVariants(pluginVariantBlacklistKey, "PLUGINVARIANTBLACKLIST", blacklistIds);
   return blacklistIds;
+}
+
+StringArray PropertiesSingleton::getFavoritePluginVariants()
+{
+  return readPluginVariants(pluginVariantFavoritesKey);
+}
+
+String PropertiesSingleton::getFavoriteVariantIdentifier(const PluginDescription& plugin)
+{
+  // Windows may scan the same file with different path casing. Preserve the
+  // format, plug-in name and UID, while normalizing only absolute file paths.
+  #if JUCE_WINDOWS
+  if (File::isAbsolutePath(plugin.fileOrIdentifier))
+  {
+    auto normalized = plugin;
+    normalized.fileOrIdentifier = plugin.fileOrIdentifier.toLowerCase();
+    return normalized.createIdentifierString();
+  }
+  #endif
+  return plugin.createIdentifierString();
+}
+
+bool PropertiesSingleton::normalizeFavoritePluginVariants(const Array<PluginDescription>& plugins)
+{
+  const auto original = getFavoritePluginVariants();
+  if (original.isEmpty()) return false;
+  auto favorites = original;
+  for (const auto& plugin : plugins)
+  {
+    const auto oldId = plugin.createIdentifierString();
+    if (!original.contains(oldId)) continue;
+    const auto newId = getFavoriteVariantIdentifier(plugin);
+    if (newId == oldId) continue;
+    favorites.removeString(oldId);
+    favorites.addIfNotAlreadyThere(newId);
+  }
+  if (favorites == original) return false;
+  savePluginVariants(pluginVariantFavoritesKey, "PLUGINVARIANTFAVORITES", favorites);
+  return true;
+}
+
+StringArray PropertiesSingleton::setPluginVariantFavorite(const String& pluginId, bool favorite)
+{
+  auto ids = getFavoritePluginVariants();
+  if (favorite)
+    ids.addIfNotAlreadyThere(pluginId);
+  else
+    ids.removeString(pluginId);
+  savePluginVariants(pluginVariantFavoritesKey, "PLUGINVARIANTFAVORITES", ids);
+  return ids;
 }
 
 //------------------------------------------------------------------------------

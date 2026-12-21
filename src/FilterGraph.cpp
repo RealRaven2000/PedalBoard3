@@ -150,6 +150,8 @@ void FilterGraph::addFilter (const PluginDescription* desc, double x, double y)
         {
             node->properties.set ("x", x);
             node->properties.set ("y", y);
+            PropertiesSingleton::normalizeFavoritePluginVariants({ *desc });
+            node->properties.set ("pluginFavoriteIdentifier", PropertiesSingleton::getFavoriteVariantIdentifier(*desc));
             changed();
         }
         else
@@ -445,6 +447,8 @@ void FilterGraph::createNodeFromXml(const XmlElement& xml,
     return;
 
   auto* bypassable = dynamic_cast<BypassableInstance*>(node->getProcessor());
+  PropertiesSingleton::normalizeFavoritePluginVariants({ pd });
+  node->properties.set("pluginFavoriteIdentifier", PropertiesSingleton::getFavoriteVariantIdentifier(pd));
 
     const XmlElement* const state = xml.getChildByName ("STATE");
 

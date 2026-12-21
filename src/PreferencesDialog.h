@@ -79,6 +79,7 @@ private:
 	String currentPort;
 	///	The current multicast address to listen on.
 	String currentMulticast;
+  ToggleButton selectorStatusButton { "Show plug-in selector status bar" };
 
     //[/UserVariables]
 

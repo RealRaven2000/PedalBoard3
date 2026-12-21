@@ -20,6 +20,7 @@
 #include "PluginField.h"
 #include "FilterGraph.h"
 #include "PluginComponent.h"
+#include "PluginSelector.h"
 #include "Mapping.h"
 #include "LogFile.h"
 #include "InternalFilters.h"
@@ -70,6 +71,7 @@ displayDoubleClickMessage(true)
 	}
 
 	//Setup gui.
+  PropertiesSingleton::normalizeFavoritePluginVariants(pluginList->getTypes());
 	for(i=0;i<signalPath->getNumFilters();++i)
 		addFilter(i);
 
@@ -113,6 +115,7 @@ displayDoubleClickMessage(true)
 //------------------------------------------------------------------------------
 PluginField::~PluginField()
 {
+  dismissPluginSelector();
 	int i;
 	multimap<uint32, Mapping *>::iterator it;
 
@@ -162,31 +165,75 @@ void PluginField::mouseDown(const MouseEvent& e)
       addConnection(pin, e.mods.isShiftDown() && !pin->getParameterPin());
     return;
   }
-  if (e.getNumberOfClicks() != 2)
+  if (e.getNumberOfClicks() != 2 || !e.mods.isLeftButtonDown())
     return;
 
   auto plugins = pluginList->getTypes();
+  if (PropertiesSingleton::normalizeFavoritePluginVariants(plugins)) refreshPluginFavorites();
   const auto blacklist = PropertiesSingleton::getBlacklistedPluginVariants();
   plugins.removeIf([&blacklist](const PluginDescription& plugin)
   {
     return blacklist.contains(plugin.createIdentifierString());
   });
 
-  PopupMenu menu;
-  KnownPluginList::addToMenu(menu, plugins, KnownPluginList::sortAlphabetically);
-  const auto selectedIndex = KnownPluginList::getIndexChosenByMenu(plugins, menu.show());
-  if (selectedIndex < 0)
-    return;
-
-  const auto previousFilterCount = signalPath->getNumFilters();
-  signalPath->addFilter(&plugins.getReference(selectedIndex), e.x, e.y);
-
-  if (signalPath->getNumFilters() > previousFilterCount)
+  dismissPluginSelector();
+  class PendingNode : public Component
   {
-    addFilter(signalPath->getNumFilters() - 1);
-    sendChangeMessage();
-    clearDoubleClickMessage();
-  }
+  public:
+    void paint(Graphics& g) override
+    {
+      auto bounds = getLocalBounds().toFloat().reduced(1.0f);
+      Path silhouette;
+      silhouette.addRoundedRectangle(bounds, 5.0f);
+      silhouette.startNewSubPath(bounds.getX(), 20.0f);
+      silhouette.lineTo(bounds.getRight(), 20.0f);
+      Path outline;
+      const float dashes[] = { 5.0f, 3.0f };
+      PathStrokeType(1.5f).createDashedStroke(outline, silhouette, dashes, 2);
+      g.setColour(Colour(0xff777777));
+      g.fillPath(outline);
+    }
+  };
+  auto* placeholder = new PendingNode;
+  placeholder->setInterceptsMouseClicks(false, false);
+  placeholder->setBounds(e.x, e.y, 150, 76);
+  addAndMakeVisible(placeholder);
+  placeholder->toFront(false);
+  pendingPluginNode = placeholder;
+  Component::SafePointer<Component> pending(placeholder);
+  Component::SafePointer<PluginField> field(this);
+  const auto position = e.getPosition();
+  activePluginSelector = &launchPluginSelector(std::move(plugins), localAreaToGlobal(placeholder->getBounds()),
+    [field, pending, position](const PluginDescription& plugin) mutable
+    {
+      if (field == nullptr || pending == nullptr) return;
+      delete pending.getComponent();
+      if (PropertiesSingleton::getBlacklistedPluginVariants().contains(plugin.createIdentifierString()))
+        return;
+      const auto previousCount = field->signalPath->getNumFilters();
+      field->signalPath->addFilter(&plugin, position.x, position.y);
+      if (field->signalPath->getNumFilters() > previousCount)
+      {
+        field->addFilter(field->signalPath->getNumFilters() - 1);
+        field->clearDoubleClickMessage();
+      }
+    },
+    [pending] { if (pending != nullptr) delete pending.getComponent(); },
+    [field]() mutable { if (field != nullptr) field->refreshPluginFavorites(); });
+}
+
+void PluginField::dismissPluginSelector()
+{
+  if (activePluginSelector != nullptr) activePluginSelector->dismiss();
+  activePluginSelector = nullptr;
+  if (pendingPluginNode != nullptr) delete pendingPluginNode.getComponent();
+}
+
+void PluginField::refreshPluginFavorites()
+{
+  const auto favorites = PropertiesSingleton::getFavoritePluginVariants();
+  for (auto* child : getChildren())
+    if (auto* plugin = dynamic_cast<PluginComponent*>(child)) plugin->refreshFavorite(favorites);
 }
 
 void PluginField::mouseDrag(const MouseEvent& e)
@@ -1465,6 +1512,7 @@ struct NodeAndId
 //------------------------------------------------------------------------------
 void PluginField::loadFromXml(XmlElement *patch)
 {
+  dismissPluginSelector();
 	int i, j;
 	Array<uint32> paramConnections;
 
@@ -1816,6 +1864,7 @@ void PluginField::loadFromXml(XmlElement *patch)
 //------------------------------------------------------------------------------
 void PluginField::clear()
 {
+  dismissPluginSelector();
 	cancelRoutingDrag();
 	int i;
 

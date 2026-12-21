@@ -1,0 +1,858 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Pedalboard plug-in chooser prototype</title>
+  <style>
+    :root {
+      font: 14px/1.3 "Segoe UI", Arial, sans-serif;
+      color: #292b24;
+      --panel: #f7f3e9;
+      --line: #c9c4b8;
+      --accent: #667841;
+      --star: #986d14;
+      --favorite-fill: #ffda44;
+      --favorite-outline: #70500e;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; overflow: hidden; background: #e4d9b8; }
+    button, input { font: inherit; color: inherit; }
+    button { cursor: pointer; }
+    button:focus-visible, input:focus-visible {
+      outline: 2px solid #536c2b;
+      outline-offset: 2px;
+    }
+    .appbar {
+      height: 38px;
+      padding: 0 16px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      background: #e8e3d6;
+      border-bottom: 1px solid #b1aa96;
+      font-weight: 600;
+    }
+    .app-icon {
+      display: grid;
+      place-items: center;
+      width: 23px;
+      height: 23px;
+      border-radius: 5px;
+      background: var(--accent);
+      color: white;
+      font-size: 17px;
+    }
+    #prototype-options {
+      margin-left: auto;
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 12px;
+      font-weight: 400;
+      white-space: nowrap;
+    }
+    #prototype-options input { accent-color: var(--accent); }
+    #board {
+      position: absolute;
+      inset: 38px 0 0;
+      background-color: #e6dbb9;
+      background-image: radial-gradient(#8b826c44 0.7px, transparent 0.7px);
+      background-size: 16px 16px;
+      overflow: hidden;
+    }
+    .board-hint {
+      position: absolute;
+      bottom: 12px;
+      left: 16px;
+      color: #565044;
+      font-size: 13px;
+      pointer-events: none;
+    }
+    .processor {
+      position: absolute;
+      width: 160px;
+      min-height: 73px;
+      border: 1px solid #8e8674;
+      border-radius: 6px;
+      background: #f8f6ef;
+      box-shadow: 0 2px 3px #4c443323;
+      overflow: hidden;
+    }
+    .processor strong {
+      display: block;
+      padding: 5px 9px;
+      background: #c5c6e2;
+      border-bottom: 1px solid #aaaac7;
+      font-weight: 600;
+    }
+    .processor span { display: block; padding: 9px; font-size: 12px; }
+    .node-title {
+      display: flex;
+      align-items: flex-start;
+      background: #c5c6e2;
+      border-bottom: 1px solid #aaaac7;
+    }
+    .node-title strong {
+      flex: 1;
+      min-width: 0;
+      padding: 5px 6px 5px 9px;
+      background: transparent;
+      border: 0;
+      overflow-wrap: anywhere;
+    }
+    .processor .node-favorite {
+      flex: 0 0 25px;
+      height: 28px;
+      display: grid;
+      place-items: center;
+      padding: 0;
+      pointer-events: none;
+    }
+    .processor .node-favorite[hidden] { display: none; }
+    .node-favorite:not([hidden]) + strong { padding-left: 0; }
+    .favorite-glyph {
+      display: block;
+      width: 16px;
+      height: 16px;
+      fill: none;
+      stroke: currentColor;
+      stroke-width: 1.8;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+      pointer-events: none;
+    }
+    [aria-pressed="true"] > .favorite-glyph,
+    .node-favorite > .favorite-glyph {
+      fill: var(--favorite-fill);
+      stroke: var(--favorite-outline);
+      stroke-width: 1.8;
+    }
+    .input-node { left: 24px; top: 50px; }
+    .output-node { right: 24px; top: 50px; }
+    #chooser {
+      position: fixed;
+      z-index: 3;
+      display: grid;
+      grid-template-rows: auto minmax(0, 1fr) auto;
+      width: min(1000px, calc(100vw - 24px));
+      height: min(calc(100vh - 24px), max(420px, calc((100vh - 24px) * 0.75)));
+      border: 1px solid #989487;
+      border-radius: 7px;
+      background: var(--panel);
+      box-shadow: 0 8px 26px #38352d50, 0 1px 5px #38352d35;
+      overflow: hidden;
+    }
+    #chooser[hidden] { display: none; }
+    .header {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 5px 8px;
+      border-bottom: 1px solid var(--line);
+      background: #ede8dc;
+    }
+    .chooser-icon {
+      flex: 0 0 24px;
+      width: 24px;
+      height: 24px;
+      background: #657841;
+      border-radius: 4px;
+      color: white;
+    }
+    .search-wrap {
+      position: relative;
+      display: flex;
+      align-items: center;
+      flex: 1;
+      min-width: 0;
+    }
+    .search-icon {
+      position: absolute;
+      left: 11px;
+      width: 12px;
+      height: 12px;
+      border: 1.8px solid #727665;
+      border-radius: 50%;
+      pointer-events: none;
+    }
+    .search-icon::after {
+      content: "";
+      position: absolute;
+      top: 9px;
+      left: 8px;
+      width: 6px;
+      height: 1.8px;
+      background: #727665;
+      transform: rotate(45deg);
+      transform-origin: left center;
+    }
+    #search {
+      width: 100%;
+      height: 28px;
+      padding: 2px 8px 2px 33px;
+      border: 1px solid #aaa696;
+      background: #fffdf8;
+      border-radius: 4px;
+    }
+    #search:focus {
+      border: 2px solid #634204;
+      outline: none;
+      padding: 1px 7px 1px 32px;
+    }
+    #grouping {
+      position: relative;
+      flex: 0 0 55px;
+      width: 55px;
+      height: 28px;
+      padding: 2px;
+      border: 1px solid #a9a495;
+      border-radius: 14px;
+      background: #d3d0c5;
+    }
+    .thumb {
+      display: grid;
+      place-items: center;
+      width: 25px;
+      height: 22px;
+      border-radius: 11px;
+      color: white;
+      background: var(--accent);
+      font-size: 12px;
+      font-weight: 700;
+      box-shadow: 0 1px 2px #3b432d55;
+      transition: transform 120ms ease;
+    }
+    #grouping[aria-checked="true"] .thumb { transform: translateX(24px); }
+    #favorites {
+      height: 28px;
+      width: 28px;
+      flex-shrink: 0;
+      display: grid;
+      place-items: center;
+      padding: 0;
+      border: 1px solid #aaa696;
+      border-radius: 4px;
+      background: #f7f3e9;
+      font-size: 21px;
+      line-height: 1;
+      color: #716b5c;
+    }
+    #favorites[aria-pressed="true"] {
+      color: #634204;
+      border: 2px solid #634204;
+      background: #ffda80;
+    }
+    #favorites .favorite-glyph { width: 20px; height: 20px; }
+    #results {
+      overflow: auto;
+      padding: 5px 8px;
+      scrollbar-color: #b0ab9c transparent;
+      scrollbar-width: thin;
+      scrollbar-gutter: stable;
+    }
+    .group-heading {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      min-height: 29px;
+      text-align: left;
+      padding: 4px 10px;
+      border: 0;
+      border-bottom: 1px solid #d5d0c4;
+      background: transparent;
+      font-weight: 600;
+    }
+    .group-heading[aria-expanded="true"] { background: #d4dfbc; }
+    .group-heading:hover { background: #e3e7d4; }
+    .group-heading.nested { padding-left: 29px; font-weight: 500; }
+    .chevron {
+      width: 7px;
+      height: 7px;
+      flex-shrink: 0;
+      border-right: 1.8px solid #55594b;
+      border-bottom: 1.8px solid #55594b;
+      transform: rotate(-45deg);
+    }
+    [aria-expanded="true"] > .chevron { transform: rotate(45deg); }
+    .group-count {
+      margin-left: auto;
+      color: #696c60;
+      font-size: 12px;
+      font-weight: 400;
+      font-variant-numeric: tabular-nums;
+    }
+    .plugin-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr));
+      padding: 5px 12px 9px 25px;
+      gap: 1px 10px;
+      border-bottom: 1px solid #d5d0c4;
+    }
+    .plugin-grid.nested { padding-left: 43px; }
+    .plugin {
+      min-width: 0;
+      min-height: 27px;
+      display: flex;
+      align-items: stretch;
+      border-radius: 3px;
+    }
+    .plugin:hover { background: #e8e7d8; }
+    .plugin-star, .plugin-name {
+      border: 0;
+      background: transparent;
+    }
+    .plugin-star {
+      flex: 0 0 20px;
+      height: 20px;
+      align-self: center;
+      display: grid;
+      place-items: center;
+      transform: translateY(-2px);
+      margin: 0 3px;
+      padding: 0;
+      color: #8d887a;
+      border: 2px solid transparent;
+      border-radius: 3px;
+      font-size: 18px;
+      line-height: 1;
+    }
+    .plugin-star[aria-pressed="true"] {
+      color: var(--star);
+    }
+    .plugin-star:hover, .plugin-star:focus-visible {
+      color: #726b5b;
+      border-color: #b1aa9b;
+      outline: none;
+    }
+    .plugin-star[aria-pressed="true"]:hover,
+    .plugin-star[aria-pressed="true"]:focus-visible {
+      color: #634204;
+      background: #ffda80;
+      border-color: #634204;
+    }
+    .plugin-name {
+      min-width: 0;
+      padding: 4px 4px;
+      flex: 1;
+      text-align: left;
+      overflow-wrap: anywhere;
+    }
+    .empty {
+      display: grid;
+      place-items: center;
+      height: 100%;
+      color: #6b695e;
+      text-align: center;
+      padding: 20px;
+    }
+    .footer {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 6px 9px;
+      background: #ede8dc;
+      border-top: 1px solid var(--line);
+    }
+    .footer[hidden] { display: none; }
+    .tree-actions { display: flex; gap: 5px; }
+    .tree-actions button {
+      padding: 3px 8px;
+      border: 1px solid #b9b3a5;
+      border-radius: 3px;
+      background: #f7f3e9;
+      font-size: 12px;
+    }
+    .tree-actions button:hover { background: #e0e5d1; }
+    #count { font-size: 12px; color: #646457; text-align: right; }
+    .pending-node {
+      position: absolute;
+      width: 150px;
+      height: 76px;
+      border: 2px dashed #777777;
+      border-radius: 6px;
+      pointer-events: none;
+    }
+    .pending-node::after {
+      content: "";
+      position: absolute;
+      top: 18px;
+      left: 0;
+      right: 0;
+      border-top: 1px dashed #777777;
+    }
+    @media (max-width: 620px) {
+      .plugin-grid, .plugin-grid.nested { padding-left: 10px; }
+      .group-heading.nested { padding-left: 21px; }
+      .output-node { display: none; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .thumb { transition: none; }
+    }
+  </style>
+</head>
+<body>
+  <svg width="0" height="0" aria-hidden="true" style="position: absolute">
+    <symbol id="favorite-star" viewBox="0 0 24 24">
+      <path d="M12 2.5 L14.9 8.7 L21.7 9.5 L16.7 14.1 L18 20.8
+        L12 17.4 L6 20.8 L7.3 14.1 L2.3 9.5 L9.1 8.7 Z"/>
+    </symbol>
+  </svg>
+  <div class="appbar">
+    <span class="app-icon" aria-hidden="true">∿</span> Pedalboard
+    <label id="prototype-options">
+      <input id="status-option" type="checkbox"> Show chooser status bar
+    </label>
+  </div>
+  <main id="board" aria-label="Mock pedalboard">
+    <div class="processor input-node">
+      <strong>Audio Input</strong><span>ST Out ●</span>
+    </div>
+    <div class="processor output-node">
+      <strong>Audio Output</strong><span>● ST In</span>
+    </div>
+    <div class="board-hint">Double-click empty canvas to add a plug-in</div>
+  </main>
+  <section id="chooser" role="dialog" aria-label="Add plug-in" hidden>
+    <div class="header">
+      <svg class="chooser-icon" viewBox="0 0 24 24" aria-hidden="true">
+        <path d="M3 12 H7 L10 5 L13 18 L16 9 L19 12 H21" fill="none"
+          stroke="currentColor" stroke-width="1.6" stroke-linecap="round"
+          stroke-linejoin="round"/>
+      </svg>
+      <label class="search-wrap">
+        <span class="search-icon" aria-hidden="true"></span>
+        <input id="search" type="search" aria-label="Search plug-ins"
+          placeholder="Search plug-ins" autocomplete="off" spellcheck="false">
+      </label>
+      <button id="grouping" type="button" role="switch" aria-checked="false"
+        aria-label="Group by category" title="Manufacturer / Category">
+        <span class="thumb" aria-hidden="true">M</span>
+      </button>
+      <button id="favorites" type="button" aria-pressed="false"
+        aria-label="Favorites only" title="Favorites only (*)"></button>
+    </div>
+    <div id="results" aria-label="Plug-in results"></div>
+    <div class="footer" id="status-bar" hidden>
+      <div class="tree-actions">
+        <button id="expand" type="button">Expand all</button>
+        <button id="collapse" type="button">Collapse all</button>
+      </div>
+      <div id="count" role="status"></div>
+    </div>
+  </section>
+  <script>
+    // Sample catalog for exercising the chooser; every variant has its own ID.
+    const catalog = [];
+    const add = (manufacturer, category, names) => {
+      for (const name of names) {
+        catalog.push({ manufacturer, category, name,
+          id: `${manufacturer}|${name}` });
+      }
+    };
+    add("FabFilter", "EQ", ["Pro-Q 3", "Pro-Q 4"]);
+    add("FabFilter", "Dynamics", ["Pro-C 2", "Pro-L 2", "Pro-MB"]);
+    add("FabFilter", "Reverb", ["Pro-R 2"]);
+    add("iZotope", "Dynamics", ["Neutron 4 Compressor", "Ozone 11 Dynamics"]);
+    add("iZotope", "EQ", ["Neutron 4 Equalizer", "Ozone 11 Equalizer"]);
+    add("iZotope", "Restoration", ["RX 10 De-click", "RX 10 De-noise"]);
+    add("Steinberg", "Delay", ["MonoDelay", "StereoDelay", "PingPongDelay"]);
+    add("Steinberg", "Dynamics", ["Compressor", "Gate", "Limiter"]);
+    add("Steinberg", "Reverb", ["RoomWorks", "RoomWorks SE"]);
+    add("Valhalla DSP", "Reverb", ["VintageVerb", "Room", "Plate", "Supermassive"]);
+    add("Valhalla DSP", "Delay", ["ValhallaDelay"]);
+    add("Waves", "Analyzer", ["PAZ Analyzer Stereo", "WLM Meter Stereo"]);
+    add("Waves", "Bass", ["Bass Rider Live Mono", "Bass Rider Live Stereo",
+      "Bass Rider Mono", "Bass Rider Stereo", "CLA Bass Mono/Stereo",
+      "CLA Bass Stereo", "EKramer BA Mono", "EKramer BA Stereo",
+      "JJP-Bass Mono", "JJP-Bass Mono/Stereo", "JJP-Bass Stereo",
+      "MaxxBass Mono", "MaxxBass Stereo", "RBass Mono", "RBass Stereo"]);
+    add("Waves", "Channel Strip", ["CLA MixHub Stereo", "SSLChannel Stereo",
+      "Scheps Omni Channel 2 Stereo", "SSL EV2 Channel Stereo"]);
+    add("Waves", "Delay", ["H-Delay Stereo", "SuperTap 2-Taps Stereo",
+      "SuperTap 6-Taps Stereo"]);
+    add("Waves", "Dynamics", ["API-2500 Stereo", "CLA-2A Mono", "CLA-2A Stereo",
+      "CLA-76 Stereo", "C6 Stereo", "H-Comp Stereo", "RCompressor Stereo"]);
+    add("Waves", "EQ", ["API-550A Stereo", "API-550B Stereo", "API-560 Stereo",
+      "F6 Stereo", "H-EQ Stereo", "REQ 6 Stereo"]);
+    add("Waves", "Reverb", ["Abbey Road Chambers Stereo", "H-Reverb Stereo",
+      "H-Reverb long Stereo", "RVerb Stereo", "TrueVerb Stereo"]);
+    add("Waves", "Modulation", ["Doubler 2 Stereo", "MetaFlanger Stereo"]);
+    add("Waves", "Pitch Shift", ["SoundShifter Pitch Stereo", "UltraPitch Stereo"]);
+    add("Waves", "Other", ["LoAir Stereo", "Vitamin Stereo"]);
+
+    const readSetting = (key, fallback) => {
+      try { return JSON.parse(localStorage.getItem(key)) ?? fallback; }
+      catch { return fallback; }
+    };
+    const saveSetting = (key, value) => {
+      try { localStorage.setItem(key, JSON.stringify(value)); }
+      catch { /* The prototype still works with in-memory settings. */ }
+    };
+    const favoritesKey = "pedalboard-chooser-prototype-favorites";
+    const modeKey = "pedalboard-chooser-prototype-mode";
+    const statusKey = "pedalboard-chooser-prototype-status-bar";
+    const favorites = new Set(readSetting(favoritesKey, [
+      "Waves|Bass Rider Stereo", "Waves|RBass Stereo", "Waves|H-Reverb Stereo",
+      "FabFilter|Pro-Q 4", "Valhalla DSP|VintageVerb"
+    ]));
+    let mode = readSetting(modeKey, "M") === "C" ? "C" : "M";
+    const expanded = new Set();
+    const autoExpanded = new Set();
+    const manualCollapsed = new Set();
+    const filterCollapsed = new Set();
+    const chooser = document.querySelector("#chooser");
+    const board = document.querySelector("#board");
+    const search = document.querySelector("#search");
+    const grouping = document.querySelector("#grouping");
+    const favoriteSwitch = document.querySelector("#favorites");
+    const results = document.querySelector("#results");
+    const count = document.querySelector("#count");
+    const statusOption = document.querySelector("#status-option");
+    const statusBar = document.querySelector("#status-bar");
+    const prototypeOptions = document.querySelector("#prototype-options");
+    statusOption.checked = readSetting(statusKey, false) === true;
+    statusBar.hidden = !statusOption.checked;
+    let origin = { cursorX: 0, cursorY: 0, canvasX: 0, canvasY: 0 };
+    let pendingNode = null;
+
+    const tokens = () => search.value.trim().split(/\s+/).filter(Boolean);
+    const favoritesOnly = () => tokens().includes("*");
+    const filtering = () => tokens().length > 0;
+    const isExpanded = key => filtering()
+      ? !filterCollapsed.has(key) : expanded.has(key) || autoExpanded.has(key);
+    const compare = (a, b) => a.localeCompare(b, undefined, { sensitivity: "base" });
+    function matchingPlugins() {
+      const terms = tokens().filter(token => token !== "*")
+        .map(token => token.toLowerCase());
+      return catalog.filter(plugin => {
+        const label = `${plugin.name} ${plugin.manufacturer} ${plugin.category}`
+          .toLowerCase();
+        return (!favoritesOnly() || favorites.has(plugin.id)) &&
+          terms.every(term => label.includes(term));
+      });
+    }
+    function groupBy(plugins, field) {
+      const groups = new Map();
+      for (const plugin of plugins) {
+        const label = plugin[field];
+        if (!groups.has(label)) groups.set(label, []);
+        groups.get(label).push(plugin);
+      }
+      return [...groups].sort(([a], [b]) => compare(a, b));
+    }
+    function button(label, className) {
+      const element = document.createElement("button");
+      element.type = "button";
+      element.className = className;
+      element.textContent = label;
+      return element;
+    }
+    function updateStar(star) {
+      const starred = favorites.has(star.dataset.plugin);
+      star.setAttribute("aria-pressed", String(starred));
+    }
+    function starIcon() {
+      const svgNamespace = "http://www.w3.org/2000/svg";
+      const svg = document.createElementNS(svgNamespace, "svg");
+      svg.setAttribute("class", "favorite-glyph");
+      svg.setAttribute("viewBox", "0 0 24 24");
+      svg.setAttribute("aria-hidden", "true");
+      const use = document.createElementNS(svgNamespace, "use");
+      use.setAttribute("href", "#favorite-star");
+      svg.append(use);
+      return svg;
+    }
+    favoriteSwitch.append(starIcon());
+    function favoriteIndicator(plugin) {
+      const marker = document.createElement("span");
+      marker.className = "node-favorite";
+      marker.dataset.plugin = plugin.id;
+      marker.setAttribute("role", "img");
+      marker.setAttribute("aria-label", "Favorite plug-in");
+      marker.hidden = !favorites.has(plugin.id);
+      marker.append(starIcon());
+      return marker;
+    }
+    function favoriteButton(plugin) {
+      const star = button("", "plugin-star");
+      star.append(starIcon());
+      star.dataset.plugin = plugin.id;
+      star.setAttribute("aria-label", `Favorite ${plugin.name}`);
+      updateStar(star);
+      star.addEventListener("click", () => {
+        if (favorites.has(plugin.id)) favorites.delete(plugin.id);
+        else favorites.add(plugin.id);
+        saveSetting(favoritesKey, [...favorites]);
+        for (const marker of board.querySelectorAll(".node-favorite")) {
+          if (marker.dataset.plugin === plugin.id) marker.hidden = !favorites.has(plugin.id);
+        }
+        if (!chooser.hidden) {
+          render(null, plugin.id);
+        }
+      });
+      return star;
+    }
+    function appendHeading(parent, label, key, size, nested = false) {
+      const heading = button("", `group-heading${nested ? " nested" : ""}`);
+      heading.dataset.group = key;
+      heading.setAttribute("aria-expanded", String(isExpanded(key)));
+      const chevron = document.createElement("span");
+      chevron.className = "chevron";
+      const text = document.createElement("span");
+      text.textContent = label;
+      const number = document.createElement("span");
+      number.className = "group-count";
+      number.textContent = size;
+      heading.append(chevron, text, number);
+      heading.addEventListener("click", () => {
+        if (filtering()) {
+          if (filterCollapsed.has(key)) filterCollapsed.delete(key);
+          else filterCollapsed.add(key);
+        } else if (isExpanded(key)) {
+          expanded.delete(key);
+          autoExpanded.delete(key);
+          manualCollapsed.add(key);
+        } else {
+          expanded.add(key);
+          manualCollapsed.delete(key);
+        }
+        render(key);
+      });
+      parent.append(heading);
+      return isExpanded(key);
+    }
+    function appendGrid(parent, plugins, nested = false) {
+      const grid = document.createElement("div");
+      grid.className = `plugin-grid${nested ? " nested" : ""}`;
+      for (const plugin of [...plugins].sort((a, b) => compare(a.name, b.name))) {
+        const item = document.createElement("div");
+        item.className = "plugin";
+        const star = favoriteButton(plugin);
+        const name = button(plugin.name, "plugin-name");
+        name.title = `${plugin.manufacturer} · ${plugin.name}`;
+        name.addEventListener("click", () => selectPlugin(plugin));
+        item.append(star, name);
+        grid.append(item);
+      }
+      parent.append(grid);
+    }
+    function render(focusGroup = null, focusPlugin = null) {
+      const previousScroll = results.scrollTop;
+      grouping.setAttribute("aria-checked", String(mode === "C"));
+      grouping.querySelector(".thumb").textContent = mode;
+      favoriteSwitch.setAttribute("aria-pressed", String(favoritesOnly()));
+      const matches = matchingPlugins();
+      count.textContent = `${matches.length} plug-in${matches.length === 1 ? "" : "s"}`;
+      results.replaceChildren();
+      if (!matches.length) {
+        const empty = document.createElement("div");
+        empty.className = "empty";
+        empty.textContent = favoritesOnly()
+          ? "No favorites match. Turn off ★ to search all plug-ins."
+          : "No matching plug-ins.";
+        results.append(empty);
+      } else if (mode === "M") {
+        for (const [manufacturer, plugins] of groupBy(matches, "manufacturer")) {
+          const key = `M:${manufacturer}`;
+          if (!appendHeading(results, manufacturer, key, plugins.length)) continue;
+          for (const [category, entries] of groupBy(plugins, "category")) {
+            if (appendHeading(results, category, `${key}:${category}`,
+              entries.length, true)) appendGrid(results, entries, true);
+          }
+        }
+      } else {
+        for (const [category, plugins] of groupBy(matches, "category")) {
+          if (appendHeading(results, category, `C:${category}`, plugins.length)) {
+            appendGrid(results, plugins);
+          }
+        }
+      }
+      results.scrollTop = previousScroll;
+      const target = focusGroup
+        ? [...results.querySelectorAll("[data-group]")]
+          .find(element => element.dataset.group === focusGroup)
+        : focusPlugin && [...results.querySelectorAll("[data-plugin]")]
+          .find(element => element.dataset.plugin === focusPlugin);
+      if (target) target.focus({ preventScroll: true });
+      else if (focusPlugin) search.focus({ preventScroll: true });
+    }
+    function setAllGroups(open) {
+      for (const plugin of matchingPlugins()) {
+        const keys = mode === "M"
+          ? [`M:${plugin.manufacturer}`, `M:${plugin.manufacturer}:${plugin.category}`]
+          : [`C:${plugin.category}`];
+        for (const key of keys) {
+          if (filtering()) {
+            if (open) filterCollapsed.delete(key);
+            else filterCollapsed.add(key);
+          } else if (open) {
+            expanded.add(key);
+            manualCollapsed.delete(key);
+          } else {
+            expanded.delete(key);
+            autoExpanded.delete(key);
+            manualCollapsed.add(key);
+          }
+        }
+      }
+      render();
+    }
+    function fitExpandedGroups() {
+      autoExpanded.clear();
+      render();
+      if (filtering()) return;
+
+      // Try parent headings first. Retain an automatic expansion only when it
+      // fits in the existing results viewport, without creating scrolling.
+      const attempted = new Set();
+      while (results.scrollHeight <= results.clientHeight && results.clientHeight > 0) {
+        const candidates = [...results.querySelectorAll("[data-group]")]
+          .filter(heading => heading.getAttribute("aria-expanded") === "false" &&
+            !manualCollapsed.has(heading.dataset.group) &&
+            !attempted.has(heading.dataset.group));
+        const heading = candidates.find(item => !item.classList.contains("nested"))
+          ?? candidates[0];
+        if (!heading) break;
+        const key = heading.dataset.group;
+        attempted.add(key);
+        autoExpanded.add(key);
+        render();
+        if (results.scrollHeight > results.clientHeight) {
+          autoExpanded.delete(key);
+          render();
+        }
+      }
+    }
+    function resetFilterView() {
+      filterCollapsed.clear();
+      results.scrollTop = 0;
+      fitExpandedGroups();
+    }
+    search.addEventListener("input", resetFilterView);
+    grouping.addEventListener("click", () => {
+      mode = mode === "M" ? "C" : "M";
+      saveSetting(modeKey, mode);
+      resetFilterView();
+    });
+    favoriteSwitch.addEventListener("click", () => {
+      const terms = tokens().filter(token => token !== "*");
+      if (!favoritesOnly()) terms.unshift("*");
+      search.value = terms.join(" ");
+      resetFilterView();
+      search.focus();
+    });
+    document.querySelector("#expand").addEventListener("click", () => setAllGroups(true));
+    document.querySelector("#collapse").addEventListener("click", () => setAllGroups(false));
+    statusOption.addEventListener("change", () => {
+      statusBar.hidden = !statusOption.checked;
+      saveSetting(statusKey, statusOption.checked);
+      if (!chooser.hidden) fitExpandedGroups();
+    });
+
+    // Browser viewport stands in for the native monitor work area. Position is
+    // computed only on opening or viewport resize, never as results change.
+    function positionChooser() {
+      const margin = 12;
+      const offset = 8;
+      const availableHeight = Math.max(0, innerHeight - 2 * margin);
+      const preferredHeight = Math.max(420, Math.round(availableHeight * 0.75));
+      chooser.style.height = `${Math.min(availableHeight, preferredHeight)}px`;
+      const preferredWidth = Math.min(1000, innerWidth - 2 * margin);
+      const anchorRight = origin.cursorX + pendingNode.offsetWidth;
+      const roomRight = innerWidth - margin - anchorRight - offset;
+      const roomLeft = origin.cursorX - offset - margin;
+      const placeRight = roomRight >= preferredWidth ||
+        (roomLeft < preferredWidth && roomRight >= roomLeft);
+      chooser.style.width = `${Math.max(1, Math.min(preferredWidth,
+        placeRight ? roomRight : roomLeft))}px`;
+      const width = chooser.offsetWidth;
+      const height = chooser.offsetHeight;
+      let left = placeRight ? anchorRight + offset : origin.cursorX - width - offset;
+      left = Math.max(margin, Math.min(left, innerWidth - width - margin));
+      let top = origin.cursorY + offset;
+      if (top + height > innerHeight - margin) {
+        const bottom = Math.min(innerHeight - margin,
+          Math.max(origin.cursorY - offset, innerHeight - margin));
+        top = bottom - height;
+      }
+      top = Math.max(margin, top);
+      chooser.style.left = `${left}px`;
+      chooser.style.top = `${top}px`;
+    }
+    function openChooser(x, y) {
+      if (pendingNode) pendingNode.remove();
+      const bounds = board.getBoundingClientRect();
+      origin = { cursorX: x, cursorY: y, canvasX: x - bounds.left,
+        canvasY: y - bounds.top };
+      pendingNode = document.createElement("div");
+      pendingNode.className = "pending-node";
+      pendingNode.setAttribute("aria-label", "Pending plug-in");
+      pendingNode.style.left = `${origin.canvasX}px`;
+      pendingNode.style.top = `${origin.canvasY}px`;
+      board.append(pendingNode);
+      chooser.hidden = false;
+      search.value = "";
+      positionChooser();
+      resetFilterView();
+      search.focus({ preventScroll: true });
+    }
+    function closeChooser() {
+      chooser.hidden = true;
+      if (pendingNode) pendingNode.remove();
+      pendingNode = null;
+    }
+    function addProcessorNode(plugin, x, y) {
+      const node = document.createElement("div");
+      node.className = "processor";
+      const header = document.createElement("div");
+      header.className = "node-title";
+      const title = document.createElement("strong");
+      title.textContent = plugin.name;
+      header.append(favoriteIndicator(plugin), title);
+      const pins = document.createElement("span");
+      pins.textContent = "● ST In          ST Out ●";
+      node.append(header, pins);
+      node.style.left = `${x}px`;
+      node.style.top = `${y}px`;
+      board.append(node);
+    }
+    function selectPlugin(plugin) {
+      addProcessorNode(plugin, origin.canvasX, origin.canvasY);
+      closeChooser();
+    }
+    document.addEventListener("pointerdown", event => {
+      if (!chooser.hidden && !chooser.contains(event.target) &&
+          !prototypeOptions.contains(event.target)) closeChooser();
+    });
+    board.addEventListener("dblclick", event => {
+      if (event.target === board) openChooser(event.clientX, event.clientY);
+    });
+    document.addEventListener("keydown", event => {
+      if (chooser.hidden) return;
+      if (event.key === "Escape") {
+        event.preventDefault();
+        if (search.value) {
+          search.value = "";
+          resetFilterView();
+          search.focus();
+        } else closeChooser();
+      } else if (event.key === "Enter" && event.target === search) {
+        const matches = matchingPlugins();
+        if (matches.length === 1) selectPlugin(matches[0]);
+      }
+    });
+    window.addEventListener("resize", () => {
+      if (!chooser.hidden) {
+        positionChooser();
+        fitExpandedGroups();
+      }
+    });
+    addProcessorNode(catalog.find(plugin => plugin.id === "FabFilter|Pro-Q 4"), 24, 145);
+    addProcessorNode(catalog.find(plugin => plugin.id === "Waves|CLA-2A Stereo"), 24, 235);
+    openChooser(Math.min(220, innerWidth * 0.2), Math.min(115, innerHeight * 0.15));
+  </script>
+</body>
+</html>

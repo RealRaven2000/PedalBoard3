@@ -66,6 +66,7 @@ class PluginComponent : public Component,
 
 	///	Used to update the bypass button if it needs it.
 	void timerUpdate();
+  void refreshFavorite(const StringArray& favorites);
 
 	///	Used to move the component about the PluginField.
 	void mouseDown(const MouseEvent& e);
@@ -147,6 +148,8 @@ class PluginComponent : public Component,
 	bool routingMouseDown = false;
 	bool unpatchMouseDown = false, insertHandleHovered = false;
   Component* processorControls = nullptr;
+  bool isFavorite = false;
+  String favoriteVariantId;
 
 	///	The title label.
 	Label *titleLabel;

@@ -396,6 +396,9 @@
     <ClCompile Include="..\..\src\PluginField.cpp">
       <Filter>Pedalboard2\Source</Filter>
     </ClCompile>
+    <ClCompile Include="..\..\src\PluginSelector.cpp">
+      <Filter>Pedalboard2\Source</Filter>
+    </ClCompile>
     <ClCompile Include="..\..\src\PreferencesDialog.cpp">
       <Filter>Pedalboard2\Source</Filter>
     </ClCompile>
@@ -1633,6 +1636,9 @@
       <Filter>Pedalboard2\Source</Filter>
     </ClInclude>
     <ClInclude Include="..\..\src\PluginField.h">
+      <Filter>Pedalboard2\Source</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\src\PluginSelector.h">
       <Filter>Pedalboard2\Source</Filter>
     </ClInclude>
     <ClInclude Include="..\..\src\PreferencesDialog.h">

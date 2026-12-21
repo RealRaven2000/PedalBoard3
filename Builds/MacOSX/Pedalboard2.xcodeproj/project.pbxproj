@@ -32,6 +32,7 @@
 		622DBA4F08B91A0D15338490 /* WebKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 2FE697723A5290C9900C47B6 /* WebKit.framework */; };
 		673C808A8BEA7927FF36DC08 /* juce_gui_extra.mm in Sources */ = {isa = PBXBuildFile; fileRef = C6D9DDF57D5D38A809442B40 /* juce_gui_extra.mm */; };
 		6E0032C2F0E5DDF0F1848D49 /* PluginField.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 6361966C3F454683AEC02D76 /* PluginField.cpp */; };
+		470CE18A720A6B63DB381EC1 /* PluginSelector.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 470CE18A720A6B63DB381EC2 /* PluginSelector.cpp */; };
 		74720815999FA1F536ADB31C /* OSCMessage.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 567F5073D263F08E37686C8A /* OSCMessage.cpp */; };
 		76D7C34DAEDFD98DB0CD4C5F /* AudioRecorderControl.cpp in Sources */ = {isa = PBXBuildFile; fileRef = BC164A562E973544D82F8ABF /* AudioRecorderControl.cpp */; };
 		7FE5F8061DA1EF0FAAD0C9B6 /* DiscRecording.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 619D1A881979464544D68614 /* DiscRecording.framework */; };
@@ -352,6 +353,8 @@
 		6181C8AF5D6CC38B28791413 /* ApplicationMappingsEditor.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; name = ApplicationMappingsEditor.cpp; path = ../../src/ApplicationMappingsEditor.cpp; sourceTree = SOURCE_ROOT; };
 		619D1A881979464544D68614 /* DiscRecording.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = DiscRecording.framework; path = System/Library/Frameworks/DiscRecording.framework; sourceTree = SDKROOT; };
 		6361966C3F454683AEC02D76 /* PluginField.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; name = PluginField.cpp; path = ../../src/PluginField.cpp; sourceTree = SOURCE_ROOT; };
+		470CE18A720A6B63DB381EC2 /* PluginSelector.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; name = PluginSelector.cpp; path = ../../src/PluginSelector.cpp; sourceTree = SOURCE_ROOT; };
+		470CE18A720A6B63DB381EC3 /* PluginSelector.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; name = PluginSelector.h; path = ../../src/PluginSelector.h; sourceTree = SOURCE_ROOT; };
 		68BD1CE66C5D43CBCE3C9A8F /* QuartzCore.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = QuartzCore.framework; path = System/Library/Frameworks/QuartzCore.framework; sourceTree = SDKROOT; };
 		69B8C15F7717E2779BE498B0 /* IOKit.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = IOKit.framework; path = System/Library/Frameworks/IOKit.framework; sourceTree = SDKROOT; };
 		6BA0D53FB63D19682BD46BE0 /* OscMappingManager.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; name = OscMappingManager.h; path = ../../src/OscMappingManager.h; sourceTree = SOURCE_ROOT; };
@@ -657,6 +660,8 @@
 				5321896A1E5F11EE9DF65083 /* PluginComponent.h */,
 				6361966C3F454683AEC02D76 /* PluginField.cpp */,
 				CA0CE2DEAD02B33C22315B93 /* PluginField.h */,
+				470CE18A720A6B63DB381EC2 /* PluginSelector.cpp */,
+				470CE18A720A6B63DB381EC3 /* PluginSelector.h */,
 				820BD0239CAAD380488C7C1B /* PreferencesDialog.cpp */,
 				2DF06192240409BD705B90FD /* PreferencesDialog.h */,
 				D2B5193C157777360007B174 /* PresetBar.cpp */,
@@ -1002,6 +1007,7 @@
 				29D04FAD21F8ECE3A4A7BAFD /* PedalboardProcessors.cpp in Sources */,
 				46DEA196E1C97C9284741B65 /* PluginComponent.cpp in Sources */,
 				6E0032C2F0E5DDF0F1848D49 /* PluginField.cpp in Sources */,
+				470CE18A720A6B63DB381EC1 /* PluginSelector.cpp in Sources */,
 				D37220A507174096BA094A68 /* PreferencesDialog.cpp in Sources */,
 				5E675C90511CD079CC9DAF47 /* PropertiesSingleton.cpp in Sources */,
 				ED9536584EB5D8894E500CDC /* Vectors.cpp in Sources */,

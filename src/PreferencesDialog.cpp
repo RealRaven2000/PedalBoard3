@@ -218,6 +218,15 @@ PreferencesDialog::PreferencesDialog (MainPanel *panel, const String& port, cons
 	loopPatchesButton->setToggleState(PropertiesSingleton::getInstance().getUserSettings()->getBoolValue("LoopPatches", true), false);
 	windowsOnTopButton->setToggleState(PropertiesSingleton::getInstance().getUserSettings()->getBoolValue("WindowsOnTop", false), false);
 	ignorePinNamesButton->setToggleState(PropertiesSingleton::getInstance().getUserSettings()->getBoolValue("IgnorePinNames", false), false);
+  addAndMakeVisible(selectorStatusButton);
+  selectorStatusButton.setToggleState(PropertiesSingleton::getInstance().getUserSettings()
+    ->getBoolValue("PluginChooserStatusBar", false), dontSendNotification);
+  selectorStatusButton.onClick = [this]
+  {
+    auto& properties = PropertiesSingleton::getInstance();
+    properties.getUserSettings()->setValue("PluginChooserStatusBar", selectorStatusButton.getToggleState());
+    properties.saveIfNeeded();
+  };
 
 	fixedSizeButton->setToggleState(PropertiesSingleton::getInstance().getUserSettings()->getBoolValue("fixedSizeWindows", true), false);
 
@@ -345,6 +354,7 @@ void PreferencesDialog::resized()
     fixedSizeButton->setBounds (16, 472, 224, 24);
     pdlAudioSettingsButton->setBounds (16, 496, 224, 24);
     //[UserResized] Add your own custom resize handling here..
+    selectorStatusButton.setBounds(250, 400, 300, 24);
     //[/UserResized]
 }
 

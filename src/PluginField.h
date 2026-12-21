@@ -165,9 +165,13 @@ class PluginField : public Component,
 
 	///	Clears the 'double-click...' message.
 	void clearDoubleClickMessage();
+  void refreshPluginFavorites();
 
 	juce_UseDebuggingNewOperator
   private:
+  void dismissPluginSelector();
+  Component::SafePointer<CallOutBox> activePluginSelector;
+  Component::SafePointer<Component> pendingPluginNode;
 	///	Helper method. Clears mappings.
 	void clearMappings();
 	///	Helper method. Handles a single OSC bundle.

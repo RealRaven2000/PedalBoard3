@@ -146,6 +146,8 @@
       <FILE id="ngIjmH" name="PluginComponent.h" compile="0" resource="0"
             file="src/PluginComponent.h"/>
       <FILE id="vQ9CGu" name="PluginField.cpp" compile="1" resource="0" file="src/PluginField.cpp"/>
+      <FILE id="uJ3PcQ" name="PluginSelector.cpp" compile="1" resource="0" file="src/PluginSelector.cpp"/>
+      <FILE id="Zbn2Ls" name="PluginSelector.h" compile="0" resource="0" file="src/PluginSelector.h"/>
       <FILE id="DlXAiX" name="PluginField.h" compile="0" resource="0" file="src/PluginField.h"/>
       <FILE id="fo1dBP" name="PreferencesDialog.cpp" compile="1" resource="0"
             file="src/PreferencesDialog.cpp"/>
