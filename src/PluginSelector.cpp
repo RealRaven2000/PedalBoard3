@@ -13,6 +13,10 @@ namespace
   constexpr int groupHeight = 26;
   constexpr int rowHeight = 25;
   constexpr int statusHeight = 30;
+  constexpr int minimumSelectorWidth = 300;
+  constexpr int minimumSelectorHeight = 220;
+  constexpr auto selectorWidthKey = "PluginSelectorWidth";
+  constexpr auto selectorHeightKey = "PluginSelectorHeight";
   const Colour activeFill(0xffffda80);
   const Colour activeInk(0xff634204);
   const Colour favoriteFill(0xffffda44);
@@ -187,6 +191,223 @@ namespace
     int pluginCount;
   };
 
+  class SelectorCallOutBox final : public CallOutBox
+  {
+  public:
+    SelectorCallOutBox(Component& content, Rectangle<int> anchor)
+      : CallOutBox(content, anchor, nullptr), selectorContent(content) {}
+
+    void resizeTo(Rectangle<int> bounds)
+    {
+      const ScopedValueSetter<bool> resizing(manualResize, true);
+      const int border = 2 * getBorderSize();
+      selectorContent.setSize(jmax(1, bounds.getWidth() - border),
+                              jmax(1, bounds.getHeight() - border));
+      setBounds(bounds);
+    }
+
+    void childBoundsChanged(Component* child) override
+    {
+      // CallOutBox normally repositions itself around its anchor whenever its
+      // content changes size. A manual resize already has its final bounds.
+      if (!manualResize) CallOutBox::childBoundsChanged(child);
+    }
+
+  private:
+    Component& selectorContent;
+    bool manualResize = false;
+  };
+
+  // Use the same asynchronous ownership and foreground dismissal as JUCE's
+  // launchAsynchronously, with the resizable callout subclass above.
+  class SelectorCalloutSession final : public ModalComponentManager::Callback, private Timer
+  {
+  public:
+    SelectorCalloutSession(std::unique_ptr<Component> body, Rectangle<int> anchor)
+      : content(std::move(body)), box(*content, anchor)
+    {
+      box.setVisible(true);
+      box.enterModalState(true, this);
+      startTimer(200);
+    }
+
+    SelectorCallOutBox& getBox() { return box; }
+    void modalStateFinished(int) override {}
+
+  private:
+    void timerCallback() override
+    {
+      if (!Process::isForegroundProcess()) box.dismiss();
+    }
+
+    std::unique_ptr<Component> content;
+    SelectorCallOutBox box;
+  };
+
+  class SelectorResizeBorder final : public Component
+  {
+  public:
+    explicit SelectorResizeBorder(std::function<void()> finished)
+      : resizeFinished(std::move(finished))
+    {
+      setAlwaysOnTop(true);
+      setWantsKeyboardFocus(false);
+    }
+
+    ~SelectorResizeBorder() override
+    {
+      if (box != nullptr) box->removeMouseListener(this);
+    }
+
+    void attach(SelectorCallOutBox& target, Rectangle<int> allowedBounds)
+    {
+      box = &target;
+      limits = allowedBounds;
+      // The visible callout border lies just outside the selector content.
+      target.addMouseListener(this, false);
+    }
+
+    void setLimits(Rectangle<int> allowedBounds) { limits = allowedBounds; }
+
+    bool isDragging() const { return dragging; }
+
+    bool hitTest(int x, int y) override
+    {
+      return !getLocalBounds().reduced(3).contains(x, y);
+    }
+
+    void mouseEnter(const MouseEvent& e) override { updateZone(e); }
+    void mouseMove(const MouseEvent& e) override { updateZone(e); }
+
+    void mouseExit(const MouseEvent&) override
+    {
+      if (!dragging) setResizeCursor(MouseCursor::NormalCursor);
+    }
+
+    void mouseDown(const MouseEvent& e) override
+    {
+      if (box == nullptr || !e.mods.isLeftButtonDown()) return;
+      updateZone(e);
+      dragging = !zone.isDraggingWholeObject();
+      if (!dragging) return;
+      originalBounds = box->getBounds();
+      originalMouse = e.getScreenPosition();
+    }
+
+    void mouseDrag(const MouseEvent& e) override
+    {
+      if (!dragging || box == nullptr) return;
+      const auto delta = e.getScreenPosition() - originalMouse;
+      const int minWidth = jmin(minimumSelectorWidth, limits.getWidth());
+      const int minHeight = jmin(minimumSelectorHeight, limits.getHeight());
+      auto bounds = originalBounds;
+      if (zone.isDraggingLeftEdge())
+        bounds.setLeft(jlimit(limits.getX(), originalBounds.getRight() - minWidth,
+                              originalBounds.getX() + delta.x));
+      if (zone.isDraggingRightEdge())
+        bounds.setRight(jlimit(originalBounds.getX() + minWidth, limits.getRight(),
+                               originalBounds.getRight() + delta.x));
+      if (zone.isDraggingTopEdge())
+        bounds.setTop(jlimit(limits.getY(), originalBounds.getBottom() - minHeight,
+                             originalBounds.getY() + delta.y));
+      if (zone.isDraggingBottomEdge())
+        bounds.setBottom(jlimit(originalBounds.getY() + minHeight, limits.getBottom(),
+                                originalBounds.getBottom() + delta.y));
+      if (bounds == box->getBounds()) return;
+      box->resizeTo(bounds);
+    }
+
+    void mouseUp(const MouseEvent&) override
+    {
+      if (!dragging || box == nullptr) return;
+      dragging = false;
+      auto& properties = PropertiesSingleton::getInstance();
+      auto* settings = properties.getUserSettings();
+      if (box->getWidth() != originalBounds.getWidth())
+        settings->setValue(selectorWidthKey, box->getWidth());
+      if (box->getHeight() != originalBounds.getHeight())
+        settings->setValue(selectorHeightKey, box->getHeight());
+      properties.saveIfNeeded();
+      if (resizeFinished) resizeFinished();
+      setResizeCursor(MouseCursor::NormalCursor);
+    }
+
+  private:
+    void updateZone(const MouseEvent& e)
+    {
+      if (dragging || box == nullptr) return;
+      zone = ResizableBorderComponent::Zone::fromPositionOnBorder(box->getLocalBounds(),
+        BorderSize<int>(box->getBorderSize() + 3), e.getEventRelativeTo(box.getComponent()).getPosition());
+      setResizeCursor(zone.getMouseCursor());
+    }
+
+    void setResizeCursor(MouseCursor cursor)
+    {
+      setMouseCursor(cursor);
+      if (box != nullptr) box->setMouseCursor(cursor);
+    }
+
+    std::function<void()> resizeFinished;
+    Component::SafePointer<SelectorCallOutBox> box;
+    Rectangle<int> limits, originalBounds;
+    Point<int> originalMouse;
+    ResizableBorderComponent::Zone zone;
+    bool dragging = false;
+  };
+
+  class SelectorDragHandle final : public Component
+  {
+  public:
+    SelectorDragHandle()
+    {
+      setName("Move plug-in selector");
+      setMouseCursor(MouseCursor::DraggingHandCursor);
+      setWantsKeyboardFocus(false);
+    }
+
+    void attach(SelectorCallOutBox& target, Rectangle<int> available,
+                std::function<void()> movedCallback)
+    {
+      box = &target;
+      workArea = available;
+      moved = std::move(movedCallback);
+    }
+
+    void paint(Graphics& g) override
+    {
+      drawChooserIcon(g, getLocalBounds().toFloat());
+    }
+
+    void mouseDown(const MouseEvent& e) override
+    {
+      if (box == nullptr || !e.mods.isLeftButtonDown()) return;
+      dragging = true;
+      originalMouse = e.getScreenPosition();
+      originalPosition = box->getPosition();
+    }
+
+    void mouseDrag(const MouseEvent& e) override
+    {
+      if (!dragging || box == nullptr) return;
+      const auto desired = originalPosition + e.getScreenPosition() - originalMouse;
+      const Point<int> position(
+        jlimit(workArea.getX(), jmax(workArea.getX(), workArea.getRight() - box->getWidth()), desired.x),
+        jlimit(workArea.getY(), jmax(workArea.getY(), workArea.getBottom() - box->getHeight()), desired.y));
+      if (position == box->getPosition()) return;
+      box->setTopLeftPosition(position);
+      if (moved) moved();
+    }
+
+    void mouseUp(const MouseEvent&) override { dragging = false; }
+
+  private:
+    Component::SafePointer<SelectorCallOutBox> box;
+    Rectangle<int> workArea;
+    Point<int> originalMouse, originalPosition;
+    std::function<void()> moved;
+    bool dragging = false;
+  };
+
   class PluginSelector final : public Component
   {
   public:
@@ -256,6 +477,8 @@ namespace
       collapseAll.onClick = [this] { setAll(false); };
       countLabel.setJustificationType(Justification::centredRight);
       countLabel.setFont(Font(12.0f));
+      addAndMakeVisible(dragHandle);
+      addAndMakeVisible(resizeBorder);
       setWantsKeyboardFocus(true);
     }
 
@@ -267,11 +490,15 @@ namespace
 
     void focusSearch() { search.grabKeyboardFocus(); }
     LookAndFeel& getSelectorLookAndFeel() { return selectorLookAndFeel; }
+    void attachWindowControls(SelectorCallOutBox& box, Rectangle<int> limits, Rectangle<int> workArea)
+    {
+      resizeBorder.attach(box, limits);
+      dragHandle.attach(box, workArea, [this, workArea] { resizeBorder.setLimits(workArea); });
+    }
 
     void paint(Graphics& g) override
     {
       g.fillAll(panelColour());
-      drawChooserIcon(g, Rectangle<float>(5.0f, 7.0f, 24.0f, 24.0f));
       g.setColour(textColour().withAlpha(0.18f));
       g.drawHorizontalLine(headerHeight - 1, 0.0f, float(getWidth()));
       if (showStatus)
@@ -282,6 +509,7 @@ namespace
     {
       auto area = getLocalBounds();
       auto header = area.removeFromTop(headerHeight).reduced(5, 5);
+      dragHandle.setBounds(5, 7, 24, 24);
       header.removeFromLeft(30);
       favoriteFilter.setBounds(header.removeFromRight(28));
       header.removeFromRight(6);
@@ -297,7 +525,9 @@ namespace
         countLabel.setBounds(footer);
       }
       viewport.setBounds(area);
-      rebuild(true);
+      resizeBorder.setBounds(getLocalBounds());
+      if (resizeBorder.isDragging()) scheduleRebuild();
+      else rebuild(true);
     }
 
     bool keyPressed(const KeyPress& key) override
@@ -403,9 +633,9 @@ namespace
         if (isOpen(group)) fitGroups(group.children);
     }
 
-    void rebuild(bool fit)
+    void rebuild(bool fit, bool resetScroll = true)
     {
-      const auto scroll = fit ? 0 : viewport.getViewPositionY();
+      const auto scroll = fit && resetScroll ? 0 : viewport.getViewPositionY();
       buildGroups();
       contentWidth = jmax(1, viewport.getWidth() - viewport.getScrollBarThickness());
       if (fit)
@@ -571,6 +801,8 @@ namespace
     OwnedArray<Component> rows;
     TextButton expandAll { "Expand all" }, collapseAll { "Collapse all" };
     Label countLabel;
+    SelectorDragHandle dragHandle;
+    SelectorResizeBorder resizeBorder { [this] { rebuild(true, false); } };
   };
 }
 
@@ -609,18 +841,23 @@ CallOutBox& launchPluginSelector(Array<PluginDescription> plugins, Rectangle<int
                                std::function<void()> favoritesChanged)
 {
   auto area = Desktop::getInstance().getDisplays().getDisplayForPoint(screenAnchor.getPosition())->userArea.reduced(12);
-  const int preferredWidth = jmin(1000, area.getWidth());
+  auto* settings = PropertiesSingleton::getInstance().getUserSettings();
+  const int defaultWidth = jlimit(420, 900, roundToInt(area.getWidth() / 3.0f));
+  const int preferredWidth = jmin(area.getWidth(), jmax(minimumSelectorWidth,
+    settings->getIntValue(selectorWidthKey, defaultWidth)));
   const int roomRight = area.getRight() - screenAnchor.getRight() - 8;
   const int roomLeft = screenAnchor.getX() - 8 - area.getX();
   const bool placeRight = roomRight >= preferredWidth ||
     (roomLeft < preferredWidth && roomRight >= roomLeft);
   const int width = jmax(1, jmin(preferredWidth, placeRight ? roomRight : roomLeft));
-  const int height = jmin(area.getHeight(), jmax(420, roundToInt(area.getHeight() * 0.75f)));
+  const int defaultHeight = jmax(420, roundToInt(area.getHeight() * 0.75f));
+  const int height = jmin(area.getHeight(), jmax(minimumSelectorHeight,
+    settings->getIntValue(selectorHeightKey, defaultHeight)));
   auto selector = std::make_unique<PluginSelector>(std::move(plugins), std::move(selected),
                                                 std::move(dismissed), std::move(favoritesChanged));
   auto* content = selector.get();
   content->setSize(jmax(1, width - 40), jmax(1, height - 40));
-  auto& box = CallOutBox::launchAsynchronously(std::move(selector), screenAnchor, nullptr);
+  auto& box = (new SelectorCalloutSession(std::move(selector), screenAnchor))->getBox();
   box.setArrowSize(6.0f);
   box.setLookAndFeel(&content->getSelectorLookAndFeel());
   const auto border = box.getBorderSize();
@@ -630,6 +867,10 @@ CallOutBox& launchPluginSelector(Array<PluginDescription> plugins, Rectangle<int
   x = jlimit(area.getX(), jmax(area.getX(), area.getRight() - box.getWidth()), x);
   int y = jlimit(area.getY(), jmax(area.getY(), area.getBottom() - box.getHeight()), screenAnchor.getY() + 8);
   box.setTopLeftPosition(x, y);
+  auto resizeLimits = area;
+  if (placeRight) resizeLimits.setLeft(jmax(area.getX(), screenAnchor.getRight() + 8));
+  else resizeLimits.setRight(jmin(area.getRight(), screenAnchor.getX() - 8));
+  content->attachWindowControls(box, resizeLimits, area);
   content->focusSearch();
   return box;
 }

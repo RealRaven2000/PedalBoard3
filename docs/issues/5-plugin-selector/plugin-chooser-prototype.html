@@ -135,7 +135,7 @@
       z-index: 3;
       display: grid;
       grid-template-rows: auto minmax(0, 1fr) auto;
-      width: min(1000px, calc(100vw - 24px));
+      width: min(900px, max(420px, 33vw), calc(100vw - 24px));
       height: min(calc(100vh - 24px), max(420px, calc((100vh - 24px) * 0.75)));
       border: 1px solid #989487;
       border-radius: 7px;
@@ -144,6 +144,16 @@
       overflow: hidden;
     }
     #chooser[hidden] { display: none; }
+    .resize-handle { position: absolute; z-index: 4; touch-action: none; }
+    .resize-n { top: 0; left: 8px; right: 8px; height: 5px; cursor: ns-resize; }
+    .resize-s { bottom: 0; left: 8px; right: 8px; height: 5px; cursor: ns-resize; }
+    .resize-w { left: 0; top: 8px; bottom: 8px; width: 5px; cursor: ew-resize; }
+    .resize-e { right: 0; top: 8px; bottom: 8px; width: 5px; cursor: ew-resize; }
+    .resize-nw, .resize-ne, .resize-sw, .resize-se { width: 9px; height: 9px; }
+    .resize-nw { top: 0; left: 0; cursor: nwse-resize; }
+    .resize-ne { top: 0; right: 0; cursor: nesw-resize; }
+    .resize-sw { bottom: 0; left: 0; cursor: nesw-resize; }
+    .resize-se { bottom: 0; right: 0; cursor: nwse-resize; }
     .header {
       display: flex;
       align-items: center;
@@ -159,7 +169,10 @@
       background: #657841;
       border-radius: 4px;
       color: white;
+      cursor: grab;
+      touch-action: none;
     }
+    .chooser-icon:active { cursor: grabbing; }
     .search-wrap {
       position: relative;
       display: flex;
@@ -417,7 +430,8 @@
   </main>
   <section id="chooser" role="dialog" aria-label="Add plug-in" hidden>
     <div class="header">
-      <svg class="chooser-icon" viewBox="0 0 24 24" aria-hidden="true">
+      <svg id="chooser-drag" class="chooser-icon" viewBox="0 0 24 24"
+        role="img" aria-label="Drag to move plug-in selector">
         <path d="M3 12 H7 L10 5 L13 18 L16 9 L19 12 H21" fill="none"
           stroke="currentColor" stroke-width="1.6" stroke-linecap="round"
           stroke-linejoin="round"/>
@@ -442,6 +456,14 @@
       </div>
       <div id="count" role="status"></div>
     </div>
+    <div class="resize-handle resize-n" data-edge="n" aria-hidden="true"></div>
+    <div class="resize-handle resize-s" data-edge="s" aria-hidden="true"></div>
+    <div class="resize-handle resize-w" data-edge="w" aria-hidden="true"></div>
+    <div class="resize-handle resize-e" data-edge="e" aria-hidden="true"></div>
+    <div class="resize-handle resize-nw" data-edge="nw" aria-hidden="true"></div>
+    <div class="resize-handle resize-ne" data-edge="ne" aria-hidden="true"></div>
+    <div class="resize-handle resize-sw" data-edge="sw" aria-hidden="true"></div>
+    <div class="resize-handle resize-se" data-edge="se" aria-hidden="true"></div>
   </section>
   <script>
     // Sample catalog for exercising the chooser; every variant has its own ID.
@@ -494,6 +516,8 @@
     const favoritesKey = "pedalboard-chooser-prototype-favorites";
     const modeKey = "pedalboard-chooser-prototype-mode";
     const statusKey = "pedalboard-chooser-prototype-status-bar";
+    const widthKey = "pedalboard-selector-prototype-width";
+    const heightKey = "pedalboard-selector-prototype-height";
     const favorites = new Set(readSetting(favoritesKey, [
       "Waves|Bass Rider Stereo", "Waves|RBass Stereo", "Waves|H-Reverb Stereo",
       "FabFilter|Pro-Q 4", "Valhalla DSP|VintageVerb"
@@ -517,6 +541,9 @@
     statusBar.hidden = !statusOption.checked;
     let origin = { cursorX: 0, cursorY: 0, canvasX: 0, canvasY: 0 };
     let pendingNode = null;
+    let resizeLimits = null;
+    let resizeDrag = null;
+    let moveDrag = null;
 
     const tokens = () => search.value.trim().split(/\s+/).filter(Boolean);
     const favoritesOnly = () => tokens().includes("*");
@@ -758,9 +785,13 @@
       const margin = 12;
       const offset = 8;
       const availableHeight = Math.max(0, innerHeight - 2 * margin);
-      const preferredHeight = Math.max(420, Math.round(availableHeight * 0.75));
+      const defaultHeight = Math.max(420, Math.round(availableHeight * 0.75));
+      const preferredHeight = Math.max(220, readSetting(heightKey, defaultHeight));
       chooser.style.height = `${Math.min(availableHeight, preferredHeight)}px`;
-      const preferredWidth = Math.min(1000, innerWidth - 2 * margin);
+      const availableWidth = innerWidth - 2 * margin;
+      const defaultWidth = Math.min(900, Math.max(420, Math.round(availableWidth / 3)));
+      const preferredWidth = Math.min(availableWidth, Math.max(300,
+        readSetting(widthKey, defaultWidth)));
       const anchorRight = origin.cursorX + pendingNode.offsetWidth;
       const roomRight = innerWidth - margin - anchorRight - offset;
       const roomLeft = origin.cursorX - offset - margin;
@@ -781,6 +812,82 @@
       top = Math.max(margin, top);
       chooser.style.left = `${left}px`;
       chooser.style.top = `${top}px`;
+      resizeLimits = {
+        left: placeRight ? Math.max(margin, anchorRight + offset) : margin,
+        right: placeRight ? innerWidth - margin : origin.cursorX - offset,
+        top: margin,
+        bottom: innerHeight - margin
+      };
+    }
+    const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
+    const dragHandle = document.querySelector("#chooser-drag");
+    dragHandle.addEventListener("pointerdown", event => {
+      if (event.button !== 0) return;
+      event.preventDefault();
+      dragHandle.setPointerCapture(event.pointerId);
+      const bounds = chooser.getBoundingClientRect();
+      moveDrag = { startX: event.clientX, startY: event.clientY,
+        left: bounds.left, top: bounds.top };
+    });
+    dragHandle.addEventListener("pointermove", event => {
+      if (!moveDrag) return;
+      const margin = 12;
+      const left = clamp(moveDrag.left + event.clientX - moveDrag.startX,
+        margin, Math.max(margin, innerWidth - margin - chooser.offsetWidth));
+      const top = clamp(moveDrag.top + event.clientY - moveDrag.startY,
+        margin, Math.max(margin, innerHeight - margin - chooser.offsetHeight));
+      const previous = chooser.getBoundingClientRect();
+      if (left === previous.left && top === previous.top) return;
+      chooser.style.left = `${left}px`;
+      chooser.style.top = `${top}px`;
+      resizeLimits = { left: margin, right: innerWidth - margin,
+        top: margin, bottom: innerHeight - margin };
+    });
+    const finishMove = () => { moveDrag = null; };
+    dragHandle.addEventListener("pointerup", finishMove);
+    dragHandle.addEventListener("pointercancel", finishMove);
+    for (const handle of document.querySelectorAll(".resize-handle")) {
+      handle.addEventListener("pointerdown", event => {
+        if (event.button !== 0 || !resizeLimits) return;
+        event.preventDefault();
+        handle.setPointerCapture(event.pointerId);
+        resizeDrag = { edge: handle.dataset.edge, startX: event.clientX,
+          startY: event.clientY, bounds: chooser.getBoundingClientRect() };
+      });
+      handle.addEventListener("pointermove", event => {
+        if (!resizeDrag) return;
+        const { edge, startX, startY, bounds } = resizeDrag;
+        const deltaX = event.clientX - startX;
+        const deltaY = event.clientY - startY;
+        const minWidth = Math.min(300, resizeLimits.right - resizeLimits.left);
+        const minHeight = Math.min(220, resizeLimits.bottom - resizeLimits.top);
+        let { left, right, top, bottom } = bounds;
+        if (edge.includes("w")) left = clamp(left + deltaX,
+          resizeLimits.left, right - minWidth);
+        if (edge.includes("e")) right = clamp(right + deltaX,
+          left + minWidth, resizeLimits.right);
+        if (edge.includes("n")) top = clamp(top + deltaY,
+          resizeLimits.top, bottom - minHeight);
+        if (edge.includes("s")) bottom = clamp(bottom + deltaY,
+          top + minHeight, resizeLimits.bottom);
+        chooser.style.left = `${left}px`;
+        chooser.style.top = `${top}px`;
+        chooser.style.width = `${right - left}px`;
+        chooser.style.height = `${bottom - top}px`;
+      });
+      const finish = () => {
+        if (!resizeDrag) return;
+        if (chooser.offsetWidth !== resizeDrag.bounds.width) {
+          saveSetting(widthKey, chooser.offsetWidth);
+        }
+        if (chooser.offsetHeight !== resizeDrag.bounds.height) {
+          saveSetting(heightKey, chooser.offsetHeight);
+        }
+        resizeDrag = null;
+        fitExpandedGroups();
+      };
+      handle.addEventListener("pointerup", finish);
+      handle.addEventListener("pointercancel", finish);
     }
     function openChooser(x, y) {
       if (pendingNode) pendingNode.remove();
@@ -801,6 +908,8 @@
     }
     function closeChooser() {
       chooser.hidden = true;
+      moveDrag = null;
+      resizeDrag = null;
       if (pendingNode) pendingNode.remove();
       pendingNode = null;
     }
