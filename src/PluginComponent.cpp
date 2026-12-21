@@ -37,6 +37,7 @@ namespace
 {
   constexpr int stereoHandleInset = 18;
   constexpr int stereoLabelSpace = 20;
+  constexpr int portMenuWidth = 62;
 
   void drawInsertGlyph(Graphics& g, Rectangle<float> bounds)
   {
@@ -84,6 +85,7 @@ class NiallsGenericEditor : public GenericAudioProcessorEditor
 PluginComponent::PluginComponent(AudioProcessorGraph::Node *n):
 Component(),
 //plugin(p),
+titleLabel(nullptr),
 editButton(0),
 mappingsButton(0),
 bypassButton(0),
@@ -111,6 +113,18 @@ dragY(0)
 
 	pluginName = node->getProcessor()->getName();
 	findStereoPorts();
+  compactPorts = proc == nullptr;
+  const auto readPorts = [this](const char* property)
+  {
+    Array<int> result;
+    for (const auto& token : StringArray::fromTokens(node->properties[property].toString(), ",", ""))
+      if (token.isNotEmpty() && token.containsOnly("0123456789"))
+        result.addIfNotAlreadyThere(token.getIntValue());
+    return result;
+  };
+  revealedInputs = readPorts("revealedInputChannels");
+  revealedOutputs = readPorts("revealedOutputChannels");
+  updatePortVisibility();
 
 	determineSize();
 
@@ -183,6 +197,19 @@ dragY(0)
 	}
 
 	createPins();
+  if (hasAdditionalPorts(false))
+  {
+    inputPortMenu = new TextButton({}, "Show or hide additional audio inputs");
+    inputPortMenu->onClick = [this] { showPortMenu(false); };
+    addAndMakeVisible(inputPortMenu);
+  }
+  if (hasAdditionalPorts(true))
+  {
+    outputPortMenu = new TextButton({}, "Show or hide additional audio outputs");
+    outputPortMenu->onClick = [this] { showPortMenu(true); };
+    addAndMakeVisible(outputPortMenu);
+  }
+  layoutControls();
 
 	if(node->properties.getWithDefault("windowOpen", false))
 		buttonClicked(editButton);
@@ -306,6 +333,8 @@ void PluginComponent::mouseDown(const MouseEvent& e)
 			dragX = e.getPosition().getX();
 			dragY = e.getPosition().getY();
 			toFront(true);
+      if (auto* field = findParentComponentOfClass<PluginField>())
+        field->beginPluginDrag(*this);
 		}
 	}
 }
@@ -361,6 +390,9 @@ void PluginComponent::mouseUp(const MouseEvent& e)
 		const auto event = e.getEventRelativeTo(field);
 		field->releaseConnection(event.x, event.y);
 	}
+  if (beingDragged)
+    if (auto* field = findParentComponentOfClass<PluginField>())
+      field->endPluginDrag();
 	beingDragged = false;
 }
 
@@ -435,49 +467,16 @@ void PluginComponent::buttonClicked(Button *button)
 //------------------------------------------------------------------------------
 void PluginComponent::labelTextChanged(Label *label)
 {
-	int i, y;
 	PluginField *parent = dynamic_cast<PluginField *>(getParentComponent());
 
 	pluginName = label->getText();
 
-	parent->updateProcessorName(node->nodeID.uid, pluginName);
+  if (parent)
+    parent->updateProcessorName(node->nodeID.uid, pluginName);
 
 	//Reset the Component's size/layout.
 	determineSize(true);
-	if (isFavorite)
-    titleLabel->setBounds(23, 0, getWidth() - 40, 20);
-  else
-    titleLabel->setBounds(5, 0, getWidth()-17, 20);
-	if(deleteButton)
-		deleteButton->setBounds(getWidth()-17, 5, 12, 12);
-	if(bypassButton)
-		bypassButton->setBounds(getWidth()-30, getHeight()-30, 20, 20);
-  if (processorControls != nullptr)
-    processorControls->setTopLeftPosition((getWidth() - processorControls->getWidth()) / 2, portTop() - 1);
-
-	y = portTop();
-	for(i=0;i<outputPins.size();++i)
-	{
-		Point<int> pinPos;
-
-		pinPos.setXY(getWidth()-5, y);
-		outputPins[i]->setTopLeftPosition(pinPos.getX(), pinPos.getY());
-		
-		y += 12;
-	}
-	
-	for(i=0;i<paramPins.size();++i)
-	{
-		Point<int> pinPos;
-		
-		pinPos.setXY(getWidth()-5, y);
-		if(paramPins[i]->getX() > 0)
-		{
-			paramPins[i]->setTopLeftPosition(pinPos.getX(), pinPos.getY());
-		
-			y += 12;
-		}
-	}
+  layoutControls();
 	sendChangeMessage();
 }
 
@@ -557,6 +556,229 @@ void PluginComponent::getCachedPreset(int index, MemoryBlock& memBlock)
 }
 
 //------------------------------------------------------------------------------
+int PluginComponent::getAudioChannelCount(bool output) const
+{
+  const auto* processor = node->getProcessor();
+  return output ? processor->getTotalNumOutputChannels() : processor->getTotalNumInputChannels();
+}
+
+int PluginComponent::getVisibleAudioChannelCount(bool output) const
+{
+  return (output ? visibleOutputs : visibleInputs).size();
+}
+
+bool PluginComponent::hasAdditionalPorts(bool output) const
+{
+  return compactPorts && getAudioChannelCount(output) > 2;
+}
+
+bool PluginComponent::isPortVisible(bool output, int channel) const
+{
+  return (output ? visibleOutputs : visibleInputs).contains(channel);
+}
+
+bool PluginComponent::isStereoPortVisible(const StereoPort& port) const
+{
+  return isPortVisible(port.output, port.left) && isPortVisible(port.output, port.right);
+}
+
+Array<int> PluginComponent::requiredPorts(bool output) const
+{
+  Array<int> result;
+  const auto count = getAudioChannelCount(output);
+  if (!hasAdditionalPorts(output))
+  {
+    for (int i = 0; i < count; ++i) result.add(i);
+    return result;
+  }
+  const auto main = getMainStereoPort(output);
+  if (main >= 0)
+  {
+    const auto& port = stereoPorts[static_cast<size_t>(main)];
+    result.add(port.left);
+    result.add(port.right);
+  }
+  else
+  {
+    // A wide, discrete bus has no declared stereo pair, but its first
+    // two channels are still accessible in the compact view.
+    for (int i = 0; i < jmin(2, count); ++i) result.add(i);
+  }
+  for (const auto channel : output ? connectedOutputs : connectedInputs)
+    if (channel >= 0 && channel < count) result.addIfNotAlreadyThere(channel);
+  for (const auto& port : stereoPorts)
+    if (port.output == output && (result.contains(port.left) || result.contains(port.right)))
+    {
+      result.addIfNotAlreadyThere(port.left);
+      result.addIfNotAlreadyThere(port.right);
+    }
+  return result;
+}
+
+void PluginComponent::updateConnectedPorts(const std::vector<AudioProcessorGraph::Connection>& connections)
+{
+  connectedInputs.clear();
+  connectedOutputs.clear();
+  for (const auto& connection : connections)
+  {
+    if (connection.source.nodeID == node->nodeID
+        && connection.source.channelIndex != AudioProcessorGraph::midiChannelIndex)
+      connectedOutputs.addIfNotAlreadyThere(connection.source.channelIndex);
+    if (connection.destination.nodeID == node->nodeID
+        && connection.destination.channelIndex != AudioProcessorGraph::midiChannelIndex)
+      connectedInputs.addIfNotAlreadyThere(connection.destination.channelIndex);
+  }
+  updatePortVisibility();
+}
+
+void PluginComponent::updatePortVisibility()
+{
+  const auto visible = [&](bool output)
+  {
+    auto channels = requiredPorts(output);
+    const auto count = getAudioChannelCount(output);
+    for (const auto channel : output ? revealedOutputs : revealedInputs)
+      if (channel >= 0 && channel < count) channels.addIfNotAlreadyThere(channel);
+    for (const auto& port : stereoPorts)
+      if (port.output == output && (channels.contains(port.left) || channels.contains(port.right)))
+      {
+        channels.addIfNotAlreadyThere(port.left);
+        channels.addIfNotAlreadyThere(port.right);
+      }
+    channels.sort();
+    return channels;
+  };
+  auto inputs = visible(false), outputs = visible(true);
+  if (inputs == visibleInputs && outputs == visibleOutputs) return;
+  visibleInputs = std::move(inputs);
+  visibleOutputs = std::move(outputs);
+  if (titleLabel != nullptr)
+  {
+    determineSize();
+    layoutControls();
+    sendChangeMessage();
+    repaint();
+  }
+}
+
+void PluginComponent::setRevealedPorts(bool output, Array<int> channels)
+{
+  auto& revealed = output ? revealedOutputs : revealedInputs;
+  if (revealed == channels) return;
+  revealed = std::move(channels);
+  StringArray values;
+  for (const auto channel : revealed) values.add(String(channel));
+  node->properties.set(output ? "revealedOutputChannels" : "revealedInputChannels",
+                       values.joinIntoString(","));
+  updatePortVisibility();
+  if (auto* field = findParentComponentOfClass<PluginField>())
+    field->sendChangeMessage();
+}
+
+void PluginComponent::showPortMenu(bool output)
+{
+  const auto* processor = node->getProcessor();
+  const auto count = getAudioChannelCount(output);
+  const auto required = requiredPorts(output);
+  const auto safe = Component::SafePointer<PluginComponent>(this);
+  PopupMenu menu;
+  menu.addItem(PopupMenu::Item("Show all").setAction([safe, output, count]()
+  {
+    if (auto* plugin = safe.getComponent())
+    {
+      Array<int> channels;
+      for (int i = 0; i < count; ++i) channels.add(i);
+      plugin->setRevealedPorts(output, std::move(channels));
+    }
+  }));
+  menu.addItem(PopupMenu::Item("Hide unused").setAction([safe, output]()
+  {
+    if (auto* plugin = safe.getComponent()) plugin->setRevealedPorts(output, {});
+  }));
+  menu.addSeparator();
+  Array<int> listed;
+  for (int channel = 0; channel < count; ++channel)
+  {
+    if (listed.contains(channel)) continue;
+    Array<int> ports { channel };
+    for (const auto& port : stereoPorts)
+      if (port.output == output && (port.left == channel || port.right == channel))
+      {
+        ports = { port.left, port.right };
+        break;
+      }
+    for (const auto port : ports) listed.addIfNotAlreadyThere(port);
+    const auto name = compactPortName(output ? processor->getOutputChannelName(channel)
+                                             : processor->getInputChannelName(channel));
+    const auto numbers = ports.size() == 2 ? String(ports[0] + 1) + "-" + String(ports[1] + 1)
+                                          : String(channel + 1);
+    const auto label = name.isEmpty() ? (output ? "Output " : "Input ") + numbers
+                                     : name + " (" + numbers + ")";
+    const auto locked = std::any_of(ports.begin(), ports.end(),
+      [&](int i) { return required.contains(i); });
+    const auto shown = isPortVisible(output, channel);
+    menu.addItem(PopupMenu::Item(label).setTicked(shown).setEnabled(!locked)
+      .setAction([safe, output, shown, ports]()
+      {
+        if (auto* plugin = safe.getComponent())
+        {
+          auto channels = output ? plugin->revealedOutputs : plugin->revealedInputs;
+          for (const auto port : ports)
+            if (shown) channels.removeFirstMatchingValue(port);
+            else channels.addIfNotAlreadyThere(port);
+          plugin->setRevealedPorts(output, std::move(channels));
+        }
+      }));
+  }
+  menu.showMenuAsync(PopupMenu::Options().withTargetComponent(output ? outputPortMenu : inputPortMenu));
+}
+
+void PluginComponent::layoutControls()
+{
+  if (isFavorite)
+    titleLabel->setBounds(23, 0, getWidth() - 40, 20);
+  else
+    titleLabel->setBounds(5, 0, getWidth() - (deleteButton ? 17 : 10), 20);
+  if (deleteButton) deleteButton->setBounds(getWidth() - 17, 5, 12, 12);
+  if (editButton) editButton->setBounds(10, getHeight() - 30, 20, 20);
+  if (mappingsButton) mappingsButton->setBounds(32, getHeight() - 30, 24, 20);
+  if (bypassButton) bypassButton->setBounds(getWidth() - 30, getHeight() - 30, 20, 20);
+  if (processorControls != nullptr)
+    processorControls->setTopLeftPosition((getWidth() - processorControls->getWidth()) / 2, portTop() - 1);
+
+  for (const bool output : { false, true })
+  {
+    auto& pins = output ? outputPins : inputPins;
+    const auto x = output ? getWidth() - 5 : -5;
+    auto y = portTop();
+    for (int i = 0; i < pins.size(); ++i)
+    {
+      auto* pin = pins[i];
+      const auto shown = isPortVisible(output, i);
+      pin->setVisible(shown);
+      if (shown)
+      {
+        pin->setTopLeftPosition(x, y);
+        y += 12;
+      }
+    }
+    for (auto* pin : paramPins)
+      if (pin->getDirection() == output)
+      {
+        pin->setTopLeftPosition(x, y);
+        y += 12;
+      }
+    if (auto* button = output ? outputPortMenu : inputPortMenu)
+    {
+      const auto hidden = getAudioChannelCount(output) - getVisibleAudioChannelCount(output);
+      button->setButtonText(String(output ? "Out" : "In") +
+                            (hidden > 0 ? " +" + String(hidden) : " ..."));
+      button->setBounds(output ? getWidth() - portMenuWidth - 10 : 10,
+                        y + 2, portMenuWidth, 16);
+    }
+  }
+}
+
 void PluginComponent::determineSize(bool onlyUpdateWidth)
 {
 	int i;
@@ -604,9 +826,9 @@ void PluginComponent::determineSize(bool onlyUpdateWidth)
 	outputText.clear();
 
   const auto inputHandleSpace = std::any_of(stereoPorts.begin(), stereoPorts.end(),
-    [](const StereoPort& port) { return !port.output; }) ? stereoLabelSpace : 0;
+    [this](const StereoPort& port) { return !port.output && isStereoPortVisible(port); }) ? stereoLabelSpace : 0;
   const auto outputHandleSpace = std::any_of(stereoPorts.begin(), stereoPorts.end(),
-    [](const StereoPort& port) { return port.output; }) ? stereoLabelSpace : 0;
+    [this](const StereoPort& port) { return port.output && isStereoPortVisible(port); }) ? stereoLabelSpace : 0;
 
 	if(!proc)
 	{
@@ -616,6 +838,7 @@ void PluginComponent::determineSize(bool onlyUpdateWidth)
 		tempFont.setStyleFlags(Font::plain);
 		for(i=0;i<plugin->getNumInputChannels();++i)
 		{
+      if (!isPortVisible(false, i)) continue;
 			if(!ignorePinNames)
 			{
 				GlyphArrangement *g = new GlyphArrangement;
@@ -674,6 +897,7 @@ void PluginComponent::determineSize(bool onlyUpdateWidth)
 		y = static_cast<float>(portTop() + 10);
 		for(i=0;i<plugin->getNumOutputChannels();++i)
 		{
+      if (!isPortVisible(true, i)) continue;
 			if(!ignorePinNames)
 			{
 				GlyphArrangement *g = new GlyphArrangement;
@@ -734,11 +958,15 @@ void PluginComponent::determineSize(bool onlyUpdateWidth)
 			++numOutputPins;
 		}
 
+    const auto inputColumnWidth = hasAdditionalPorts(false)
+      ? jmax(inputWidth, static_cast<float>(portMenuWidth)) : inputWidth;
+    const auto outputColumnWidth = hasAdditionalPorts(true)
+      ? jmax(outputWidth, static_cast<float>(portMenuWidth)) : outputWidth;
 		const auto handleSpace = inputHandleSpace + outputHandleSpace;
-		if(nameWidth > (inputWidth + outputWidth + 30.0f + handleSpace))
+		if(nameWidth > (inputColumnWidth + outputColumnWidth + 30.0f + handleSpace))
 			w = (int)(nameWidth + 12.0f);
 		else
-			w = (int)(inputWidth + outputWidth + 30.0f + handleSpace);
+			w = (int)(inputColumnWidth + outputColumnWidth + 30.0f + handleSpace);
 
     // Reserve room beside the edge pins for the grouped stereo connectors.
     for (auto* text : inputText)
@@ -752,8 +980,8 @@ void PluginComponent::determineSize(bool onlyUpdateWidth)
       text->moveRangeOfGlyphs(0, -1, x, 0.0f);
     }
 
-		h = jmax(numInputPins, numOutputPins);
-		h *= 13;
+    h = jmax(numInputPins * 13 + (hasAdditionalPorts(false) ? 20 : 0),
+             numOutputPins * 13 + (hasAdditionalPorts(true) ? 20 : 0));
 
 		if((pluginName != "Audio Input") &&
 		   (!pluginName.equalsIgnoreCase("MIDI Input")) &&
@@ -822,7 +1050,10 @@ Point<int> PluginComponent::getRoutingHandleCentre(int index) const
 
   const auto& port = stereoPorts[static_cast<size_t>(index)];
   const auto x = port.output ? getWidth() - stereoHandleInset : stereoHandleInset;
-  return { x, portTop() + 6 + (port.left + port.right) * 6 };
+  const auto& pins = port.output ? outputPins : inputPins;
+  const auto y = (pins[port.left]->getBounds().getCentreY()
+                  + pins[port.right]->getBounds().getCentreY()) / 2;
+  return { x, y };
 }
 
 int PluginComponent::getRoutingHandleAt(Point<int> position) const
@@ -830,7 +1061,8 @@ int PluginComponent::getRoutingHandleAt(Point<int> position) const
   if (hasInsertHandle() && getRoutingHandleCentre(insertHandle).getDistanceFrom(position) <= 8)
     return insertHandle;
   for (size_t i = 0; i < stereoPorts.size(); ++i)
-    if (getRoutingHandleCentre(static_cast<int>(i)).getDistanceFrom(position) <= 8)
+    if (isStereoPortVisible(stereoPorts[i])
+        && getRoutingHandleCentre(static_cast<int>(i)).getDistanceFrom(position) <= 8)
       return static_cast<int>(i);
   return noRoutingHandle;
 }
@@ -910,7 +1142,8 @@ void PluginComponent::paintOverChildren(Graphics& g)
   };
 
   for (size_t i = 0; i < stereoPorts.size(); ++i)
-    drawHandle(static_cast<int>(i));
+    if (isStereoPortVisible(stereoPorts[i]))
+      drawHandle(static_cast<int>(i));
   if (hasInsertHandle())
     drawHandle(insertHandle);
 }
@@ -1013,7 +1246,9 @@ void PluginPinComponent::paint(Graphics& g)
 
 	if(!parameterPin)
 	{
-		const auto accent = ColourScheme::getInstance().colours[L"Audio Connection"];
+    const auto* field = findParentComponentOfClass<PluginField>();
+    const auto accent = field != nullptr ? field->getPinColour(*this)
+      : ColourScheme::getInstance().colours[L"Audio Connection"];
 		g.setColour(accent);
 		g.fillEllipse(1, 1, w, h);
 		g.setColour(accent.darker(0.65f));
@@ -1229,11 +1464,7 @@ PluginConnection::~PluginConnection()
 //------------------------------------------------------------------------------
 void PluginConnection::paint(Graphics& g)
 {
-	Colour tempCol;
-	if(!paramCon)
-		tempCol = ColourScheme::getInstance().colours[L"Audio Connection"];
-	else
-		tempCol = ColourScheme::getInstance().colours[L"Parameter Connection"];
+  auto tempCol = getCableColour();
 	const auto* field = findParentComponentOfClass<PluginField>();
 	const bool highlighted = field != nullptr && field->isCableHighlighted(*this);
 	const bool insertCable = highlighted && field->isInsertCable(*this);
@@ -1260,6 +1491,21 @@ void PluginConnection::paint(Graphics& g)
 	g.fillPath(drawnCurve);
 	if (hoverGrab != 0 && !paramCon && !rerouting)
 		paintGrabGrip(g, tempCol);
+}
+
+Colour PluginConnection::getCableColour() const
+{
+  if (paramCon)
+    return ColourScheme::getInstance().colours[L"Parameter Connection"];
+  return routingColour.isTransparent()
+    ? ColourScheme::getInstance().colours[L"Audio Connection"] : routingColour;
+}
+
+void PluginConnection::setRoutingColour(Colour colour)
+{
+  if (routingColour == colour) return;
+  routingColour = colour;
+  repaint();
 }
 
 void PluginConnection::paintGrabGrip(Graphics& graphics, Colour cableColour) const
@@ -1420,7 +1666,8 @@ void PluginConnection::changeListenerCallback(ChangeBroadcaster *changedObject)
 {
 	Component *field = getParentComponent();
 
-	if(source && destination)
+  // Completed audio connections are routed together by PluginField.
+	if(source && destination && paramCon && field != nullptr)
 	{
 		Point<int> sourcePoint(source->getX()+5, source->getY()+6);
 		Point<int> destPoint(destination->getX()+5, destination->getY()+6);
@@ -1477,18 +1724,23 @@ void PluginConnection::setRepresentsAllOutputs(bool val)
 //------------------------------------------------------------------------------
 void PluginConnection::updateBounds(int sX, int sY, int dX, int dY)
 {
-  const auto sourcePoint = Point<int>(sX, sY);
-  const auto destinationPoint = Point<int>(dX, dY);
-  const auto bounds = Rectangle<int>(sourcePoint, destinationPoint).expanded(16);
-  const auto start = (sourcePoint - bounds.getPosition()).toFloat();
-  const auto end = (destinationPoint - bounds.getPosition()).toFloat();
-  const auto centreX = (start.x + end.x) * 0.5f;
+  Path path;
+  const auto centreX = (sX + dX) * 0.5f;
+  path.startNewSubPath(static_cast<float>(sX), static_cast<float>(sY));
+  path.cubicTo(centreX, static_cast<float>(sY), centreX, static_cast<float>(dY),
+               static_cast<float>(dX), static_cast<float>(dY));
+  setRoutedPath(path, sX <= dX);
+}
 
-  centreLine.clear();
-  centreLine.startNewSubPath(start);
-  centreLine.cubicTo(centreX, start.y, centreX, end.y, end.x, end.y);
+void PluginConnection::setRoutedPath(const Path& path, bool sourceOnLeft)
+{
+  const auto bounds = path.getBounds().getSmallestIntegerContainer().expanded(16);
+  centreLine = path;
+  centreLine.applyTransform(AffineTransform::translation(
+    static_cast<float>(-bounds.getX()), static_cast<float>(-bounds.getY())));
   cableLength = centreLine.getLength();
-  sourceIsOnLeft = sX <= dX;
+  sourceIsOnLeft = sourceOnLeft;
   PathStrokeType(9.0f, PathStrokeType::mitered, PathStrokeType::rounded).createStrokedPath(drawnCurve, centreLine);
   setBounds(bounds);
+  repaint();
 }

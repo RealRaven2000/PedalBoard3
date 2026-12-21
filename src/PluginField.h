@@ -49,7 +49,8 @@ class PluginField : public Component,
 					public ChangeListener,
 					public FileDragAndDropTarget,
 					public AudioPlayHead,
-					public Timer
+					public Timer,
+          private AsyncUpdater
 {
   public:
 	///	Constructor.
@@ -72,6 +73,9 @@ class PluginField : public Component,
 	void beginStereoDrag(PluginComponent&, int port);
 	bool beginCableDrag(PluginConnection&, bool fromOutput, bool stereo);
 	void raiseCable(PluginConnection&);
+  void beginPluginDrag(PluginComponent&);
+  void endPluginDrag();
+  Colour getPinColour(const PluginPinComponent&) const;
 	enum class RoutingHighlight { idle, connected, available, hovered };
 	RoutingHighlight getRoutingHighlight(const PluginComponent&, int port) const;
 	bool isCableHighlighted(const PluginConnection&) const;
@@ -169,6 +173,11 @@ class PluginField : public Component,
 
 	juce_UseDebuggingNewOperator
   private:
+  void childrenChanged() override;
+  void handleAsyncUpdate() override;
+  void refreshCableRouting();
+  bool deferCableRouting = false;
+  uint64 nextCableOrder = 1;
   void dismissPluginSelector();
   Component::SafePointer<CallOutBox> activePluginSelector;
   Component::SafePointer<Component> pendingPluginNode;

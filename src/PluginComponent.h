@@ -67,6 +67,7 @@ class PluginComponent : public Component,
 	///	Used to update the bypass button if it needs it.
 	void timerUpdate();
   void refreshFavorite(const StringArray& favorites);
+  void updateConnectedPorts(const std::vector<AudioProcessorGraph::Connection>&);
 
 	///	Used to move the component about the PluginField.
 	void mouseDown(const MouseEvent& e);
@@ -143,6 +144,22 @@ class PluginComponent : public Component,
 	///	Helper method to create the necessary pins for the plugin.
 	void createPins();
 	void findStereoPorts();
+  void layoutControls();
+  void updatePortVisibility();
+  void showPortMenu(bool output);
+  void setRevealedPorts(bool output, Array<int> channels);
+  Array<int> requiredPorts(bool output) const;
+  bool hasAdditionalPorts(bool output) const;
+  bool isPortVisible(bool output, int channel) const;
+  bool isStereoPortVisible(const StereoPort&) const;
+  int getAudioChannelCount(bool output) const;
+  int getVisibleAudioChannelCount(bool output) const;
+  bool compactPorts = true;
+  Array<int> revealedInputs, revealedOutputs;
+  Array<int> connectedInputs, connectedOutputs;
+  Array<int> visibleInputs, visibleOutputs;
+  TextButton* inputPortMenu = nullptr;
+  TextButton* outputPortMenu = nullptr;
 	int portTop() const { return hasInsertHandle() ? 43 : 25; }
 	std::vector<StereoPort> stereoPorts;
 	bool routingMouseDown = false;
@@ -318,6 +335,9 @@ class PluginConnection : public Component,
 	void mouseMove(const MouseEvent&) override;
 	void mouseExit(const MouseEvent&) override;
 	AudioProcessorGraph::Connection getGraphConnection() const;
+  Colour getCableColour() const;
+  void setRoutedPath(const Path&, bool sourceOnLeft);
+  void setRoutingColour(Colour);
 	///	Used to ensure clicks only count when the mouse is over the actual curve.
 	bool hitTest(int x, int y);
 
@@ -345,6 +365,9 @@ class PluginConnection : public Component,
 
 	juce_UseDebuggingNewOperator
   private:
+  friend class PluginField;
+  uint64 routingOrder = 0;
+  Colour routingColour;
 	///	Helper method to work out (and update) the component's bounds.
 	void updateBounds(int sX, int sY, int dX, int dY);
 	int grabEndAt(float distanceFromSource) const;

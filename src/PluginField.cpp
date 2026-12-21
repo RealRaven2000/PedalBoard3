@@ -18,6 +18,7 @@
 //	----------------------------------------------------------------------------
 
 #include "PluginField.h"
+#include "CableRouting.h"
 #include "FilterGraph.h"
 #include "PluginComponent.h"
 #include "PluginSelector.h"
@@ -33,6 +34,9 @@
 
 #include "NiallsOSCLib/OSCMessage.h"
 #include "NiallsOSCLib/OSCBundle.h"
+
+#include <functional>
+#include <set>
 
 using namespace std;
 
@@ -136,6 +140,7 @@ PluginField::~PluginField()
 		delete it->second;
 
 	deleteAllChildren();
+  cancelPendingUpdate();
 }
 
 //------------------------------------------------------------------------------
@@ -273,6 +278,7 @@ void PluginField::changeListenerCallback(ChangeBroadcaster *source)
 			fieldSize.setY((pluginPos.getY()+pluginSize.getY()));
 
 		setSize(fieldSize.getX(), fieldSize.getY());
+    triggerAsyncUpdate();
 		repaint();
 	}
 }
@@ -663,6 +669,7 @@ void PluginField::addFilter(int index, bool broadcastChangeMessage)
 			node->getProcessor()->setPlayHead(this);
 
 			plugin = new PluginComponent(node);
+      plugin->updateConnectedPorts(signalPath->getConnections());
 			x = signalPath->getNode(index)->properties.getWithDefault("x", 0);
 			y = signalPath->getNode(index)->properties.getWithDefault("y", 0);
 			plugin->setTopLeftPosition(x, y);
@@ -689,6 +696,7 @@ void PluginField::addFilter(int index, bool broadcastChangeMessage)
 //------------------------------------------------------------------------------
 void PluginField::deleteFilter(AudioProcessorGraph::Node *node)
 {
+  deferCableRouting = false;
 	cancelRoutingDrag();
 	int i;
 	PluginConnection *connection;
@@ -1864,6 +1872,7 @@ void PluginField::loadFromXml(XmlElement *patch)
 //------------------------------------------------------------------------------
 void PluginField::clear()
 {
+  deferCableRouting = false;
   dismissPluginSelector();
 	cancelRoutingDrag();
 	int i;
@@ -1989,12 +1998,317 @@ void PluginField::moveConnectionsBehind()
   for (int i = children.size(); --i >= 0;)
     if (auto* connection = dynamic_cast<PluginConnection*>(children[i]))
       connection->toBack();
+  triggerAsyncUpdate();
 }
 
 void PluginField::raiseCable(PluginConnection& cable)
 {
   cable.toFront(false);
   moveConnectionsBehind();
+  repaint();
+}
+
+void PluginField::childrenChanged()
+{
+  triggerAsyncUpdate();
+}
+
+void PluginField::handleAsyncUpdate()
+{
+  if (!deferCableRouting)
+    refreshCableRouting();
+}
+
+void PluginField::beginPluginDrag(PluginComponent& plugin)
+{
+  const auto id = plugin.getNode()->nodeID.uid;
+  deferCableRouting = true;
+  for (auto* child : getChildren())
+    if (auto* cable = dynamic_cast<PluginConnection*>(child))
+      if (cable->getDestination() != nullptr
+          && (cable->getSource()->getUid() == id || cable->getDestination()->getUid() == id))
+      {
+        deferCableRouting = false;
+        break;
+      }
+}
+
+void PluginField::endPluginDrag()
+{
+  deferCableRouting = false;
+  triggerAsyncUpdate();
+}
+
+Colour PluginField::getPinColour(const PluginPinComponent& pin) const
+{
+  for (int i = getNumChildComponents(); --i >= 0;)
+    if (const auto* cable = dynamic_cast<PluginConnection*>(getChildComponent(i)))
+      if (cable->getDestination() != nullptr && !cable->getParameterConnection()
+          && (cable->getSource() == &pin || cable->getDestination() == &pin))
+        return cable->getCableColour();
+  return ColourScheme::getInstance().colours[L"Audio Connection"];
+}
+
+void PluginField::refreshCableRouting()
+{
+  struct CableGroup
+  {
+    std::vector<PluginConnection*> cables;
+    std::vector<CableRouting::Endpoints> endpoints;
+    uint32 source = 0, destination = 0;
+    int outputPort = 0, path = -1;
+    CableRouting::Trace trace;
+    int hidden = 0;
+  };
+
+  std::vector<PluginConnection*> cables;
+  std::vector<Rectangle<float>> obstacles;
+  auto area = getLocalBounds().toFloat();
+  const auto connections = signalPath->getConnections();
+  for (auto* child : getChildren())
+  {
+    if (auto* plugin = dynamic_cast<PluginComponent*>(child))
+    {
+      plugin->updateConnectedPorts(connections);
+      obstacles.push_back(plugin->getBounds().toFloat());
+      area = area.getUnion(plugin->getBounds().toFloat().expanded(100.0f));
+    }
+    else if (auto* cable = dynamic_cast<PluginConnection*>(child))
+    {
+      if (cable->getDestination() == nullptr || cable->getParameterConnection()) continue;
+      if (cable->routingOrder == 0) cable->routingOrder = nextCableOrder++;
+      cables.push_back(cable);
+    }
+  }
+  std::sort(cables.begin(), cables.end(), [](const auto* a, const auto* b)
+  {
+    return a->routingOrder < b->routingOrder;
+  });
+
+  std::vector<CableGroup> groups;
+  std::set<PluginConnection*> grouped;
+  const auto getEndpoints = [this](const PluginConnection& cable)
+  {
+    const auto* from = cable.getSource();
+    const auto* to = cable.getDestination();
+    return CableRouting::Endpoints {
+      getLocalPoint(from, from->getLocalBounds().getCentre()).toFloat(),
+      getLocalPoint(to, to->getLocalBounds().getCentre()).toFloat()
+    };
+  };
+  for (auto* cable : cables)
+  {
+    if (!grouped.insert(cable).second) continue;
+    const auto connection = cable->getGraphConnection();
+    CableGroup group;
+    group.source = connection.source.nodeID.uid;
+    group.destination = connection.destination.nodeID.uid;
+    group.outputPort = connection.source.channelIndex;
+    group.cables.push_back(cable);
+    group.endpoints.push_back(getEndpoints(*cable));
+
+    if (const auto* plugin = findPlugin(connection.source.nodeID))
+      for (const auto& port : plugin->getStereoPorts())
+        if (port.output && (port.left == group.outputPort || port.right == group.outputPort))
+        {
+          group.outputPort = port.left;
+          break;
+        }
+
+    // Use the same stereo grouping as Shift-drag, including plugins
+    // exposing the two destination channels as separate mono ports.
+    const auto stereo = stereoRouteFor(connection, true);
+    if (stereo.size() == 2)
+    {
+      const auto companion = stereo.front() == connection ? stereo.back() : stereo.front();
+      const auto found = std::find_if(cables.begin(), cables.end(), [&](const auto* candidate)
+      {
+        return candidate->getGraphConnection() == companion;
+      });
+      if (found != cables.end() && grouped.insert(*found).second)
+      {
+        group.cables.push_back(*found);
+        group.endpoints.push_back(getEndpoints(**found));
+      }
+    }
+    groups.push_back(std::move(group));
+  }
+
+  // Allow cable loops beyond the outermost plugin while keeping the route
+  // inside the scrollable field. Never force a loop into negative coordinates.
+  area = Rectangle<float>(0.0f, 0.0f, area.getRight(), area.getBottom());
+  auto fieldSize = Point<int>(getWidth(), getHeight());
+  for (auto& group : groups)
+  {
+    const auto install = [&](size_t index, const Path& path)
+    {
+      const auto& endpoints = group.endpoints[index];
+      auto* cable = group.cables[index];
+      cable->setRoutedPath(path, endpoints.start.x <= endpoints.end.x);
+      fieldSize.x = jmax(fieldSize.x, cable->getRight());
+      fieldSize.y = jmax(fieldSize.y, cable->getBottom());
+    };
+    const bool crossed = group.endpoints.size() == 2
+      && (group.endpoints[0].start.y - group.endpoints[1].start.y)
+       * (group.endpoints[0].end.y - group.endpoints[1].end.y) < 0.0f;
+    if (crossed)
+    {
+      // Cross-wired stereo channels retain their common hue, while their
+      // individual geometry makes the crossed endpoints visible.
+      for (size_t i = 0; i < group.endpoints.size(); ++i)
+      {
+        auto result = CableRouting::plan({ group.endpoints[i] }, obstacles, area);
+        if (i == 0) group.trace = std::move(result.centre);
+        group.hidden = jmax(group.hidden, result.hidden);
+        install(i, result.paths.front());
+      }
+    }
+    else
+    {
+      auto result = CableRouting::plan(group.endpoints, obstacles, area);
+      group.trace = std::move(result.centre);
+      group.hidden = result.hidden;
+      for (size_t i = 0; i < group.cables.size(); ++i)
+        install(i, result.paths[i]);
+    }
+  }
+  if (fieldSize.x != getWidth() || fieldSize.y != getHeight())
+    setSize(fieldSize.x, fieldSize.y);
+
+  // Follow the established signal path before assigning hues to additional
+  // branches. At a merge the first path through the processor remains in use.
+  const Colour palette[] { Colour(0xfff9ec3b), Colour(0xff427dd2), Colour(0xffc95f9e),
+                           Colour(0xffe88a42), Colour(0xff9d80da) };
+  std::vector<Colour> pathColours;
+  const auto baseColour = ColourScheme::getInstance().colours[L"Audio Connection"];
+  const auto nextColour = [&]()
+  {
+    for (const auto colour : palette)
+      if (colour != baseColour
+          && std::find(pathColours.begin(), pathColours.end(), colour) == pathColours.end())
+        return colour;
+    return palette[pathColours.size() % 5];
+  };
+  const auto createPath = [&](Colour colour)
+  {
+    pathColours.push_back(colour);
+    return static_cast<int>(pathColours.size() - 1);
+  };
+
+  std::map<uint32, std::vector<CableGroup*>> outgoing;
+  std::set<uint32> incoming;
+  for (auto& group : groups)
+  {
+    outgoing[group.source].push_back(&group);
+    incoming.insert(group.destination);
+  }
+
+  // Prefer a branch that reaches the actual audio output. Among such
+  // branches, choose the longest processing chain, regardless of layout.
+  // A monitoring chain with no audio output must not take the main hue.
+  std::map<uint32, int> outputDepth;
+  std::set<uint32> visiting;
+  std::function<int(uint32)> depthToOutput = [&](uint32 id)
+  {
+    const auto cached = outputDepth.find(id);
+    if (cached != outputDepth.end()) return cached->second;
+    if (!visiting.insert(id).second) return -1;
+    int depth = -1;
+    if (const auto* plugin = findPlugin(Graph::NodeID(id)))
+      if (const auto* io = dynamic_cast<const Graph::AudioGraphIOProcessor*>(plugin->getNode()->getProcessor()))
+        if (io->getType() == Graph::AudioGraphIOProcessor::audioOutputNode)
+          depth = 0;
+    const auto children = outgoing.find(id);
+    if (children != outgoing.end())
+      for (const auto* child : children->second)
+      {
+        const auto downstream = depthToOutput(child->destination);
+        if (downstream >= 0)
+          depth = jmax(depth, downstream + 1);
+      }
+    visiting.erase(id);
+    outputDepth[id] = depth;
+    return depth;
+  };
+  for (const auto& group : groups)
+  {
+    depthToOutput(group.source);
+    depthToOutput(group.destination);
+  }
+  for (auto& entry : outgoing)
+    std::stable_sort(entry.second.begin(), entry.second.end(), [&](const auto* a, const auto* b)
+    {
+      return outputDepth.at(a->destination) > outputDepth.at(b->destination);
+    });
+
+  std::set<uint32> established;
+  std::function<void(uint32, int)> follow = [&](uint32 id, int path)
+  {
+    if (!established.insert(id).second) return;
+    std::set<int> usedPorts;
+    const auto children = outgoing.find(id);
+    if (children != outgoing.end())
+      for (auto* group : children->second)
+      {
+        group->path = usedPorts.insert(group->outputPort).second ? path : createPath(nextColour());
+        follow(group->destination, group->path);
+      }
+  };
+  std::vector<uint32> roots;
+  for (const auto& group : groups)
+    if (incoming.count(group.source) == 0
+        && std::find(roots.begin(), roots.end(), group.source) == roots.end())
+      roots.push_back(group.source);
+  std::stable_sort(roots.begin(), roots.end(), [&](uint32 a, uint32 b)
+  {
+    return outputDepth.at(a) > outputDepth.at(b);
+  });
+  int primaryPath = -1;
+  for (const auto root : roots)
+  {
+    const auto path = createPath(Colour());
+    if (primaryPath < 0 && outputDepth.at(root) >= 0) primaryPath = path;
+    follow(root, path);
+  }
+  for (const auto& group : groups)
+    if (established.count(group.source) == 0)
+      follow(group.source, createPath(Colour()));
+
+  // A hidden or overlapping path may need a distinct hue, but changing its
+  // colour must not change its geometry or break continuity through plugins.
+  for (const auto& group : groups)
+    if (group.path != primaryPath && group.hidden > 2
+        && pathColours[static_cast<size_t>(group.path)].isTransparent())
+      pathColours[static_cast<size_t>(group.path)] = nextColour();
+  for (size_t i = 0; i < groups.size(); ++i)
+    for (size_t j = i + 1; j < groups.size(); ++j)
+    {
+      const auto& a = groups[i];
+      const auto& b = groups[j];
+      auto& colourA = pathColours[static_cast<size_t>(a.path)];
+      auto& colourB = pathColours[static_cast<size_t>(b.path)];
+      if (a.path == b.path || colourA != colourB) continue;
+      const bool sharedStart = a.source == b.source && a.outputPort == b.outputPort;
+      const bool sharedEnd = std::any_of(a.cables.begin(), a.cables.end(), [&](const auto* first)
+      {
+        return std::any_of(b.cables.begin(), b.cables.end(), [&](const auto* second)
+        {
+          return first->getDestination() == second->getDestination();
+        });
+      });
+      if (CableRouting::sustainedOverlap(a.trace, b.trace, sharedStart, sharedEnd)
+          || CableRouting::sustainedOverlap(b.trace, a.trace, sharedStart, sharedEnd))
+      {
+        if (b.path == primaryPath)
+          colourA = nextColour();
+        else
+          colourB = nextColour();
+      }
+    }
+  for (const auto& group : groups)
+    for (auto* cable : group.cables)
+      cable->setRoutingColour(pathColours[static_cast<size_t>(group.path)]);
+  repaint();
 }
 
 Component* PluginField::getPinAt(int x, int y)
@@ -2011,6 +2325,7 @@ Component* PluginField::getPinAt(int x, int y)
       for (int channel = 0; channel < count; ++channel)
       {
         auto* pin = (plugin->*getPin)(channel);
+        if (pin == nullptr || !pin->isVisible()) continue;
         const auto centre = getLocalPoint(pin, pin->getLocalBounds().getCentre());
         if (centre.getDistanceFrom(position) <= 6)
           return pin;
@@ -2060,10 +2375,13 @@ void PluginField::connectAll(PluginConnection *connection)
 			}
 		}
 
-		for(;(left<numSources) && (right<numDests);++left,++right)
+		while (left < numSources && right < numDests)
 		{
-			sourcePin = source->getOutputPin(left);
-			destPin = dest->getInputPin(right);
+      while (left < numSources && !source->getOutputPin(left)->isVisible()) ++left;
+      while (right < numDests && !dest->getInputPin(right)->isVisible()) ++right;
+      if (left >= numSources || right >= numDests) break;
+      sourcePin = source->getOutputPin(left++);
+      destPin = dest->getInputPin(right++);
 			if(signalPath->addConnection(sourcePin->getUid(),
 									  sourcePin->getChannel(),
 									  destPin->getUid(),
