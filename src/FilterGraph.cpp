@@ -402,6 +402,11 @@ static XmlElement* createNodeXml(AudioProcessorGraph::Node* const node,
     e->setAttribute("uiLastX", (int)node->properties.getWithDefault("uiLastX", 0.0));
     e->setAttribute("uiLastY", (int)node->properties.getWithDefault("uiLastY", 0.0));
     e->setAttribute("windowOpen", (bool)node->properties.getWithDefault("windowOpen", false));
+    for (const auto* key : { "revealedInputChannels", "revealedOutputChannels" })
+      if (node->properties[key].toString().isNotEmpty())
+        e->setAttribute(key, node->properties[key].toString());
+    if (static_cast<bool>(node->properties.getWithDefault("forceStereoPair", false)))
+      e->setAttribute("forceStereoPair", true);
 	e->setAttribute("program", node->getProcessor()->getCurrentProgram());
 	if(bypassable)
 	{
@@ -465,6 +470,10 @@ void FilterGraph::createNodeFromXml(const XmlElement& xml,
     node->properties.set ("uiLastX", xml.getIntAttribute ("uiLastX"));
     node->properties.set ("uiLastY", xml.getIntAttribute ("uiLastY"));
     node->properties.set ("windowOpen", xml.getIntAttribute ("windowOpen"));
+    for (const auto* key : { "revealedInputChannels", "revealedOutputChannels" })
+      if (xml.hasAttribute(key))
+        node->properties.set(key, xml.getStringAttribute(key));
+    node->properties.set("forceStereoPair", xml.getBoolAttribute("forceStereoPair", false));
 
 	midiAddress = xml.getStringAttribute("oscMIDIAddress");
 	if(bypassable)

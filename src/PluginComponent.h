@@ -145,8 +145,12 @@ class PluginComponent : public Component,
 	void createPins();
 	void findStereoPorts();
   void layoutControls();
-  void updatePortVisibility();
+  void updatePortVisibility(bool forceLayout = false);
   void showPortMenu(bool output);
+  void showPluginMenu();
+  void addForceStereoItem(PopupMenu&);
+  bool canForceStereoPair() const;
+  void setForceStereoPair(bool);
   void setRevealedPorts(bool output, Array<int> channels);
   Array<int> requiredPorts(bool output) const;
   bool hasAdditionalPorts(bool output) const;
@@ -155,6 +159,7 @@ class PluginComponent : public Component,
   int getAudioChannelCount(bool output) const;
   int getVisibleAudioChannelCount(bool output) const;
   bool compactPorts = true;
+  bool forceStereoPair = false;
   Array<int> revealedInputs, revealedOutputs;
   Array<int> connectedInputs, connectedOutputs;
   Array<int> visibleInputs, visibleOutputs;

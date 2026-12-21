@@ -39,6 +39,30 @@ namespace
   constexpr int stereoLabelSpace = 20;
   constexpr int portMenuWidth = 62;
 
+  class PortMenuLink final : public TextButton
+  {
+  public:
+    explicit PortMenuLink(bool output)
+      : TextButton({}, output ? "Show or hide additional audio outputs"
+                             : "Show or hide additional audio inputs"), rightAligned(output)
+    {
+      setMouseCursor(MouseCursor::PointingHandCursor);
+    }
+
+    void paintButton(Graphics& g, bool highlighted, bool down) override
+    {
+      Font font(12.0f, Font::plain);
+      font.setUnderline(highlighted || down || hasKeyboardFocus(true));
+      g.setFont(font);
+      g.setColour(ColourScheme::getInstance().colours[L"Text Colour"]);
+      g.drawText(getButtonText(), getLocalBounds(), rightAligned
+        ? Justification::centredRight : Justification::centredLeft);
+    }
+
+  private:
+    bool rightAligned;
+  };
+
   void drawInsertGlyph(Graphics& g, Rectangle<float> bounds)
   {
     static const Path glyph = []
@@ -112,6 +136,7 @@ dragY(0)
 	}
 
 	pluginName = node->getProcessor()->getName();
+  forceStereoPair = static_cast<bool>(node->properties.getWithDefault("forceStereoPair", false));
 	findStereoPorts();
   compactPorts = proc == nullptr;
   const auto readPorts = [this](const char* property)
@@ -199,13 +224,13 @@ dragY(0)
 	createPins();
   if (hasAdditionalPorts(false))
   {
-    inputPortMenu = new TextButton({}, "Show or hide additional audio inputs");
+    inputPortMenu = new PortMenuLink(false);
     inputPortMenu->onClick = [this] { showPortMenu(false); };
     addAndMakeVisible(inputPortMenu);
   }
   if (hasAdditionalPorts(true))
   {
-    outputPortMenu = new TextButton({}, "Show or hide additional audio outputs");
+    outputPortMenu = new PortMenuLink(true);
     outputPortMenu->onClick = [this] { showPortMenu(true); };
     addAndMakeVisible(outputPortMenu);
   }
@@ -306,6 +331,11 @@ void PluginComponent::refreshFavorite(const StringArray& favorites)
 //------------------------------------------------------------------------------
 void PluginComponent::mouseDown(const MouseEvent& e)
 {
+  if (e.mods.isPopupMenu())
+  {
+    showPluginMenu();
+    return;
+  }
   const auto handle = getRoutingHandleAt(e.getPosition());
   if (handle != noRoutingHandle)
   {
@@ -631,7 +661,7 @@ void PluginComponent::updateConnectedPorts(const std::vector<AudioProcessorGraph
   updatePortVisibility();
 }
 
-void PluginComponent::updatePortVisibility()
+void PluginComponent::updatePortVisibility(bool forceLayout)
 {
   const auto visible = [&](bool output)
   {
@@ -649,7 +679,7 @@ void PluginComponent::updatePortVisibility()
     return channels;
   };
   auto inputs = visible(false), outputs = visible(true);
-  if (inputs == visibleInputs && outputs == visibleOutputs) return;
+  if (!forceLayout && inputs == visibleInputs && outputs == visibleOutputs) return;
   visibleInputs = std::move(inputs);
   visibleOutputs = std::move(outputs);
   if (titleLabel != nullptr)
@@ -659,6 +689,51 @@ void PluginComponent::updatePortVisibility()
     sendChangeMessage();
     repaint();
   }
+}
+
+bool PluginComponent::canForceStereoPair() const
+{
+  if (forceStereoPair) return true;
+  for (const bool output : { false, true })
+  {
+    if (getAudioChannelCount(output) < 2) continue;
+    const auto port = getMainStereoPort(output);
+    if (port < 0 || stereoPorts[static_cast<size_t>(port)].left != 0
+                 || stereoPorts[static_cast<size_t>(port)].right != 1)
+      return true;
+  }
+  return false;
+}
+
+void PluginComponent::setForceStereoPair(bool enabled)
+{
+  if (forceStereoPair == enabled) return;
+  forceStereoPair = enabled;
+  node->properties.set("forceStereoPair", enabled);
+  findStereoPorts();
+  updatePortVisibility(true);
+  if (auto* field = findParentComponentOfClass<PluginField>())
+    field->sendChangeMessage();
+}
+
+void PluginComponent::addForceStereoItem(PopupMenu& menu)
+{
+  const auto safe = Component::SafePointer<PluginComponent>(this);
+  menu.addItem(PopupMenu::Item("Treat channels 1+2 as stereo")
+    .setTicked(forceStereoPair)
+    .setAction([safe]()
+    {
+      if (auto* plugin = safe.getComponent())
+        plugin->setForceStereoPair(!plugin->forceStereoPair);
+    }));
+}
+
+void PluginComponent::showPluginMenu()
+{
+  if (!canForceStereoPair()) return;
+  PopupMenu menu;
+  addForceStereoItem(menu);
+  menu.showMenuAsync(PopupMenu::Options());
 }
 
 void PluginComponent::setRevealedPorts(bool output, Array<int> channels)
@@ -696,6 +771,11 @@ void PluginComponent::showPortMenu(bool output)
     if (auto* plugin = safe.getComponent()) plugin->setRevealedPorts(output, {});
   }));
   menu.addSeparator();
+  if (canForceStereoPair())
+  {
+    addForceStereoItem(menu);
+    menu.addSeparator();
+  }
   Array<int> listed;
   for (int channel = 0; channel < count; ++channel)
   {
@@ -774,7 +854,8 @@ void PluginComponent::layoutControls()
       button->setButtonText(String(output ? "Out" : "In") +
                             (hidden > 0 ? " +" + String(hidden) : " ..."));
       button->setBounds(output ? getWidth() - portMenuWidth - 10 : 10,
-                        y + 2, portMenuWidth, 16);
+                        getHeight() - (editButton != nullptr ? 50 : 22),
+                        portMenuWidth, 16);
     }
   }
 }
@@ -1017,6 +1098,7 @@ void PluginComponent::determineSize(bool onlyUpdateWidth)
 void PluginComponent::findStereoPorts()
 {
   auto* processor = node->getProcessor();
+  stereoPorts.clear();
 
   for (const bool output : { false, true })
   {
@@ -1026,6 +1108,19 @@ void PluginComponent::findStereoPorts()
       if (bus->getCurrentLayout() == AudioChannelSet::stereo())
         stereoPorts.push_back({ output, bus->getChannelIndexInProcessBlockBuffer(0),
                                 bus->getChannelIndexInProcessBlockBuffer(1), index == 0 });
+    }
+    if (forceStereoPair && getAudioChannelCount(output) >= 2)
+    {
+      // Avoid duplicate or overlapping handles when a reported stereo bus
+      // includes either of the first two channels.
+      stereoPorts.erase(std::remove_if(stereoPorts.begin(), stereoPorts.end(),
+        [output](const StereoPort& port)
+        {
+          return port.output == output && (port.left < 2 || port.right < 2);
+        }), stereoPorts.end());
+      for (auto& port : stereoPorts)
+        if (port.output == output) port.main = false;
+      stereoPorts.push_back({ output, 0, 1, true });
     }
   }
 }
