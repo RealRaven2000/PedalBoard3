@@ -1,0 +1,843 @@
+﻿<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Pedalboard2 — Cable routing preview</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; background: #e9e9ee; color: #242433;
+      font: 14px/1.5 system-ui, sans-serif;
+    }
+    main { max-width: 1040px; margin: 24px auto; padding: 0 16px; }
+    h1 { font-size: 22px; margin: 0 0 14px; font-weight: 650; }
+    .tools {
+      display: flex; flex-wrap: wrap; align-items: center; gap: 12px;
+      padding: 10px 12px; background: #fdfdff;
+      border: 1px solid #c9c9d4; border-radius: 9px 9px 0 0;
+    }
+    .segmented { display: flex; gap: 3px; }
+    button {
+      font: inherit; color: inherit; border: 1px solid #b9b9c9;
+      background: #fff; padding: 6px 12px; border-radius: 5px;
+      cursor: pointer;
+    }
+    button[aria-pressed="true"] {
+      background: #dcd7ff; border-color: #7866cc; font-weight: 600;
+    }
+    button:disabled { opacity: .5; cursor: default; }
+    label { display: flex; align-items: center; gap: 6px; cursor: pointer; }
+    input { accent-color: #6554bb; }
+    .push { margin-left: auto; }
+    .board {
+      position: relative; background: #ffda84; border: 1px solid #c5a35b;
+      overflow: hidden;
+    }
+    #board { display: block; width: 100%; touch-action: none; }
+    .node { cursor: grab; outline: none; }
+    .node:active { cursor: grabbing; }
+    .node:focus-visible .panel { stroke: #4231b4; stroke-width: 3; }
+    .panel { fill: #fff; stroke: #373145; stroke-width: 1; }
+    .title-bar { fill: #aaa5fa; }
+    .node text { fill: #151421; user-select: none; pointer-events: none; }
+    .pin { stroke: #3a6956; stroke-width: 1; }
+    .pair-handle { fill: #e0f7e9; stroke: #62a881; }
+    .pair-symbol { fill: #317950; font-size: 12px; font-weight: 600; }
+    .cable { fill: none; stroke-linecap: round; pointer-events: none; }
+    .cable-hit { fill: none; stroke: transparent; stroke-width: 12; cursor: pointer; }
+    .info {
+      background: #fdfdff; border: 1px solid #c9c9d4; border-top: 0;
+      border-radius: 0 0 9px 9px; display: flex; flex-wrap: wrap;
+      justify-content: space-between; align-items: center; gap: 8px;
+      padding: 10px 12px;
+    }
+    #selection { font-weight: 600; }
+    .help { margin: 10px 0; color: #56566b; font-size: 13px; }
+    @media (max-width: 600px) {
+      main { margin-top: 12px; padding: 0 8px; }
+      .push { margin-left: 0; }
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>Cable routing preview</h1>
+    <div class="tools">
+      <div class="segmented" aria-label="Cable routing">
+        <button id="current" aria-pressed="false">Current splines</button>
+        <button id="adaptive" aria-pressed="true">Adaptive routing</button>
+      </div>
+      <label><input id="colors" type="checkbox" checked> Conflict colors</label>
+      <label><input id="pathColors" type="checkbox" checked> Signal path colors</label>
+      <button id="parallelExample">Parallel example</button>
+      <button id="reset" class="push">Reset layout</button>
+    </div>
+    <div class="board">
+      <svg id="board" viewBox="0 0 930 600" xmlns="http://www.w3.org/2000/svg"
+           aria-label="Interactive Pedalboard2 patch field">
+        <g id="cables"></g>
+        <g id="nodes"></g>
+      </svg>
+    </div>
+    <div class="info">
+      <span id="selection" aria-live="polite">No cable selected</span>
+      <button id="unplug" disabled>Unplug selected channel</button>
+    </div>
+    <p class="help">Drag the plugin boxes or move a focused box with the arrow
+      keys. Hover a cable to trace its stereo pair, then click a channel to
+      select it. Switch routing modes to compare the same layout.</p>
+  </main>
+
+  <script>
+    (() => {
+      const $ = id => document.getElementById(id);
+      const svg = $('board');
+      const cableLayer = $('cables');
+      const nodeLayer = $('nodes');
+      const ns = 'http://www.w3.org/2000/svg';
+      const W = 930, H = 600;
+      const defaultColor = '#61cba0';
+      const branchPalette = ['#f9ec3b', '#427dd2', '#c95f9e', '#e88a42', '#9d80da'];
+      const initialNodes = [
+        { id: 'input', title: 'Audio Input', x: 65, y: 145, w: 132, h: 82,
+          inputs: [], outputs: ['L', 'R'] },
+        { id: 'arc', title: 'ARC 4', x: 355, y: 45, w: 168, h: 136,
+          inputs: ['Input', 'Input'], outputs: ['Output', 'Output'],
+          color: '#427dd2' },
+        { id: 'solo', title: 'bx_solo', x: 370, y: 225, w: 168, h: 136,
+          inputs: ['ST In', 'ST In'], outputs: ['ST Out', 'ST Out'],
+          color: '#c95f9e' },
+        { id: 'eq', title: 'ReaEQ', x: 650, y: 225, w: 168, h: 136,
+          inputs: ['Input', 'Input'], outputs: ['Output', 'Output'],
+          color: '#e88a42' },
+        { id: 'compressor', title: 'ReaComp', x: 75, y: 390, w: 168, h: 136,
+          inputs: ['Input', 'Input'], outputs: ['Output', 'Output'] },
+        { id: 'output', title: 'Audio Output', x: 403, y: 466, w: 132, h: 82,
+          inputs: ['L', 'R'], outputs: [] }
+      ];
+      const initialRoutes = [
+        { id: 'input-arc', from: 'input', to: 'arc', channels: [0, 1] },
+        { id: 'input-solo', from: 'input', to: 'solo', channels: [0, 1] },
+        { id: 'input-eq', from: 'input', to: 'eq', channels: [0, 1] },
+        { id: 'arc-output', from: 'arc', to: 'output', channels: [0, 1] },
+        { id: 'solo-output', from: 'solo', to: 'output', channels: [0, 1] },
+        { id: 'eq-output', from: 'eq', to: 'output', channels: [0, 1] }
+      ];
+      const parallelPositions = {
+        input: { x: 45, y: 74 },
+        arc: { x: 665, y: 88 },
+        solo: { x: 355, y: 281 },
+        eq: { x: 440, y: 120 },
+        compressor: { x: 70, y: 430 },
+        output: { x: 700, y: 295 }
+      };
+      let nodes, routes, selected, hovered, drag, pendingFrame;
+      let adaptive = true;
+      const cableElements = new Map();
+      const sampleSpacing = 16;
+      const overlapDistance = 20;
+      const minimumOverlap = 96;
+      const sharedPinClearance = 112;
+      const verticalHalfSpacing = 4.25;
+      const sideClearance = 14;
+      const wideSideClearance = 26;
+      const copy = value => JSON.parse(JSON.stringify(value));
+      const node = id => nodes.find(item => item.id === id);
+      const pin = (n, output, channel) => ({
+        x: n.x + (output ? n.w : 0), y: n.y + 43 + channel * 15
+      });
+      const centerPin = (n, output) => ({
+        x: n.x + (output ? n.w : 0), y: n.y + 50.5
+      });
+      const distance = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+      const clamp = (x, min, max) => Math.max(min, Math.min(max, x));
+      const pos = p => p.x + ',' + p.y;
+
+      function element(tag, attributes = {}, parent, content) {
+        const el = document.createElementNS(ns, tag);
+        for (const [key, value] of Object.entries(attributes))
+          el.setAttribute(key, value);
+        if (content !== undefined) el.textContent = content;
+        if (parent) parent.append(el);
+        return el;
+      }
+
+      // The midpoint cubic represents the existing C++ implementation.
+      function originalPath(a, b) {
+        const mid = (a.x + b.x) / 2;
+        return 'M ' + pos(a) + ' C ' + mid + ',' + a.y + ' ' +
+          mid + ',' + b.y + ' ' + pos(b);
+      }
+
+      function forwardPath(a, b) {
+        const lead = forwardLead(a, b);
+        return 'M ' + pos(a) + ' C ' + (a.x + lead) + ',' + a.y + ' ' +
+          (b.x - lead) + ',' + b.y + ' ' + pos(b);
+      }
+
+      function forwardLead(a, b) {
+        return Math.max(26, Math.min(115, (b.x - a.x) * .48));
+      }
+
+      function roundedCorners(points) {
+        const corners = [];
+        for (let i = 1; i < points.length - 1; i++) {
+          const a = points[i - 1], b = points[i], c = points[i + 1];
+          const before = distance(a, b), after = distance(b, c);
+          const radius = Math.min(25, before / 2, after / 2);
+          if (!radius) continue;
+          const enter = { x: b.x + (a.x - b.x) * radius / before,
+                          y: b.y + (a.y - b.y) * radius / before };
+          const exit = { x: b.x + (c.x - b.x) * radius / after,
+                         y: b.y + (c.y - b.y) * radius / after };
+          corners.push({ enter, corner: b, exit });
+        }
+        return corners;
+      }
+
+      // Round the corners of a candidate detour into a continuous cable.
+      function roundedPath(points) {
+        let path = 'M ' + pos(points[0]);
+        for (const { enter, corner, exit } of roundedCorners(points))
+          path += ' L ' + pos(enter) + ' Q ' + pos(corner) + ' ' + pos(exit);
+        return path + ' L ' + pos(points[points.length - 1]);
+      }
+
+      function detourPoints(a, b, option, offset = 0) {
+        const compact = clamp(offset, -verticalHalfSpacing, verticalHalfSpacing);
+        if (option.type === 'jog') {
+          const x = option.x - Math.sign(b.y - a.y) * compact;
+          return [a, { x, y: a.y }, { x, y: b.y }, b];
+        }
+        const y = option.y + Math.sign(option.left - option.right) * offset;
+        const right = option.right - Math.sign(option.y - a.y) * compact;
+        const left = option.left - Math.sign(b.y - option.y) * compact;
+        return [a, { x: right, y: a.y }, { x: right, y },
+          { x: left, y }, { x: left, y: b.y }, b];
+      }
+
+      function detourPath(a, b, option, offset = 0) {
+        return roundedPath(detourPoints(a, b, option, offset));
+      }
+
+      // Score routes in plain JavaScript. Asking SVG for the length and
+      // individual points of every candidate is particularly expensive.
+      function samplePolyline(vertices) {
+        const points = [vertices[0]];
+        let length = 0;
+        let nextSample = sampleSpacing;
+        for (let i = 1; i < vertices.length; i++) {
+          const a = vertices[i - 1], b = vertices[i];
+          const segment = distance(a, b);
+          if (!segment) continue;
+          while (nextSample < length + segment) {
+            const t = (nextSample - length) / segment;
+            points.push({ x: a.x + (b.x - a.x) * t,
+                          y: a.y + (b.y - a.y) * t });
+            nextSample += sampleSpacing;
+          }
+          length += segment;
+        }
+        points.push(vertices[vertices.length - 1]);
+        return { points, length };
+      }
+
+      function sampleCubic(a, b, control1, control2) {
+        const vertices = [];
+        for (let i = 0; i <= 24; i++) {
+          const t = i / 24, u = 1 - t;
+          vertices.push({
+            x: u * u * u * a.x + 3 * u * u * t * control1 +
+              3 * u * t * t * control2 + t * t * t * b.x,
+            y: u * u * u * a.y + 3 * u * u * t * a.y +
+              3 * u * t * t * b.y + t * t * t * b.y
+          });
+        }
+        return samplePolyline(vertices);
+      }
+
+      function sampleRounded(points) {
+        const vertices = [points[0]];
+        for (const { enter, corner, exit } of roundedCorners(points)) {
+          vertices.push(enter);
+          for (let i = 1; i <= 4; i++) {
+            const t = i / 4, u = 1 - t;
+            vertices.push({
+              x: u * u * enter.x + 2 * u * t * corner.x + t * t * exit.x,
+              y: u * u * enter.y + 2 * u * t * corner.y + t * t * exit.y
+            });
+          }
+        }
+        vertices.push(points[points.length - 1]);
+        return samplePolyline(vertices);
+      }
+
+      function sampleOriginal(a, b) {
+        const mid = (a.x + b.x) / 2;
+        return sampleCubic(a, b, mid, mid);
+      }
+
+      function inside(p, n, margin = 0, offsetY = 0) {
+        return p.x > n.x - margin && p.x < n.x + n.w + margin &&
+          p.y + offsetY > n.y - margin && p.y + offsetY < n.y + n.h + margin;
+      }
+
+      function covered(trace, radius = 0, offsetY = 0) {
+        let count = 0;
+        const first = trace.points[0];
+        const last = trace.points[trace.points.length - 1];
+        for (let i = 1; i < trace.points.length - 1; i++) {
+          const p = trace.points[i];
+          if (nodes.some(n => {
+            if (inside(p, n, 0, offsetY)) return true;
+            if (!radius || !inside(p, n, radius, offsetY)) return false;
+            // The stroke naturally touches the plugin at its own pin.
+            if (i * sampleSpacing <= sampleSpacing && inside(first, n, 1, offsetY))
+              return false;
+            if (trace.length - i * sampleSpacing <= sampleSpacing &&
+                inside(last, n, 1, offsetY)) return false;
+            return true;
+          })) count++;
+        }
+        return count;
+      }
+
+      // Measure each real cable, including the stroke, rather than only
+      // testing the imaginary line midway between the two channels.
+      function channelCoverage(a, b, option, channels, centerTrace) {
+        let total = 0, maximum = 0;
+        for (const channel of channels) {
+          const offset = channel === 0 ? -7.5 : 7.5;
+          let hidden;
+          if (centerTrace) {
+            // Both cubic channels are translations of the same centerline.
+            hidden = covered(centerTrace, 4.5, offset);
+          } else {
+            const start = { x: a.x, y: a.y + offset };
+            const end = { x: b.x, y: b.y + offset };
+            hidden = covered(sampleRounded(detourPoints(start, end, option, offset)), 4.5);
+          }
+          total += hidden;
+          maximum = Math.max(maximum, hidden);
+        }
+        return { total, maximum };
+      }
+
+      // Determine the actual free vertical spaces crossed by a horizontal
+      // leg. Gaps between horizontally relevant rectangles get midpoint
+      // candidates even when they are too narrow for the complete stereo pair.
+      function verticalGaps(x1, x2) {
+        const left = Math.min(x1, x2), right = Math.max(x1, x2);
+        const obstacles = nodes.filter(n => n.x < right && n.x + n.w > left)
+          .sort((a, b) => a.y - b.y);
+        const gaps = [];
+        let bottom = null;
+        for (const n of obstacles) {
+          if (bottom !== null && n.y > bottom)
+            gaps.push({ top: bottom, bottom: n.y, center: (bottom + n.y) / 2 });
+          bottom = bottom === null ? n.y + n.h : Math.max(bottom, n.y + n.h);
+        }
+        return gaps;
+      }
+
+      function nearestLanes(lanes, origin) {
+        const sorted = [...new Set(lanes)].sort((a, b) =>
+          Math.abs(a - origin) - Math.abs(b - origin) || a - b);
+        return sorted.length > 8 ? [...sorted.slice(0, 7), sorted.at(-1)] : sorted;
+      }
+
+      function overlapRange(trace, sharedStart, sharedEnd) {
+        return {
+          start: sharedStart ? Math.ceil(sharedPinClearance / sampleSpacing) : 1,
+          end: sharedEnd ? Math.min(trace.points.length - 1,
+            Math.floor((trace.length - sharedPinClearance) / sampleSpacing) + 1) :
+            trace.points.length - 1
+        };
+      }
+
+      function sustainedOverlap(a, b, sharedStart, sharedEnd) {
+        const rangeA = overlapRange(a, sharedStart, sharedEnd);
+        const rangeB = overlapRange(b, sharedStart, sharedEnd);
+        let run = 0;
+        for (let i = rangeA.start; i < rangeA.end; i++) {
+          const p = a.points[i];
+          let close = false;
+          for (let j = rangeB.start; j < rangeB.end; j++) {
+            const q = b.points[j];
+            const dx = p.x - q.x, dy = p.y - q.y;
+            if (dx * dx + dy * dy < overlapDistance * overlapDistance) {
+              close = true;
+              break;
+            }
+          }
+          run = close ? run + 1 : 0;
+          if ((run - 1) * sampleSpacing >= minimumOverlap) return true;
+        }
+        return false;
+      }
+
+      // Short crossings and the normal merging of cables into a common
+      // output are expected. Only sustained proximity elsewhere is a conflict.
+      function routeConflict(a, b) {
+        const sharedStart = a.route.from === b.route.from;
+        const sharedEnd = a.route.to === b.route.to;
+        return sustainedOverlap(a.trace, b.trace, sharedStart, sharedEnd) ||
+          sustainedOverlap(b.trace, a.trace, sharedStart, sharedEnd);
+      }
+
+      // Soft obstacle avoidance: balance plugin occlusion against additional
+      // length and bends. Overlapping cables are handled by conflict coloring.
+      function chooseRoute(a, b, channels = [0, 1]) {
+        let winner, best = Infinity;
+        function consider(option, length, alignmentCost = 0, directTrace = null) {
+          const bendCost = option.type === 'detour' ? 100 :
+            option.type === 'jog' ? 40 : 0;
+          const baseCost = length + bendCost + alignmentCost;
+          if (baseCost >= best) return;
+          const hidden = channelCoverage(a, b, option, channels, directTrace);
+          const obstructionCost = hidden.total * 60 + hidden.maximum * 60;
+          const cost = baseCost + obstructionCost;
+          if (cost < best) {
+            const trace = directTrace || sampleRounded(detourPoints(a, b, option));
+            winner = { ...option, trace, hidden };
+            best = cost;
+          }
+        }
+
+        const lead = forwardLead(a, b);
+        const direct = sampleCubic(a, b, a.x + lead, b.x - lead);
+        consider({ type: 'forward' }, direct.length, 0, direct);
+        if (winner.hidden.total === 0) return winner;
+
+        if (b.x - a.x > sideClearance * 2) {
+          // A single vertical lane is preferable to a full loop when
+          // there is enough horizontal space between the two pins.
+          const lanes = [(a.x + b.x) / 2, a.x + sideClearance,
+            b.x - sideClearance, ...nodes.flatMap(n => [
+              n.x - sideClearance, n.x + n.w + sideClearance,
+              n.x - wideSideClearance, n.x + n.w + wideSideClearance])];
+          for (const x of new Set(lanes)) {
+            if (x < a.x + sideClearance || x > b.x - sideClearance) continue;
+            const option = { type: 'jog', x };
+            consider(option, Math.abs(b.x - a.x) + Math.abs(b.y - a.y));
+          }
+        }
+
+        const rightLanes = [a.x + sideClearance, a.x + wideSideClearance,
+          Math.max(a.x, b.x) + 48, ...nodes.flatMap(n => [
+            n.x + n.w + sideClearance, n.x + n.w + wideSideClearance])]
+          .filter(x => x >= a.x + sideClearance && x < W - 12);
+        const leftLanes = [b.x - sideClearance, b.x - wideSideClearance,
+          Math.min(a.x, b.x) - 48, ...nodes.flatMap(n => [
+            n.x - sideClearance, n.x - wideSideClearance])]
+          .filter(x => x <= b.x - sideClearance && x > 12);
+        const validLevel = y => y > 12 && y < H - 12 &&
+          Math.abs(y - a.y) >= 24 && Math.abs(y - b.y) >= 24;
+        const levels = [(a.y + b.y) / 2, 20, H - 20,
+          ...nodes.flatMap(n => [n.y - sideClearance, n.y + n.h + sideClearance,
+            n.y - 24, n.y + n.h + 24])].filter(validLevel);
+
+        for (const right of nearestLanes(rightLanes, a.x)) {
+          for (const left of nearestLanes(leftLanes, b.x)) {
+            if (Math.abs(right - left) < 24) continue;
+            const gaps = verticalGaps(right, left);
+            const candidates = [...gaps.map(gap => gap.center).filter(validLevel),
+              ...nearestLanes(levels, (a.y + b.y) / 2)];
+            for (const y of nearestLanes(candidates, (a.y + b.y) / 2)) {
+              const option = { type: 'detour', right, left, y };
+              // Every detour is orthogonal before the corners are rounded.
+              // Reject candidates that already cost more than the best.
+              const length = Math.abs(right - a.x) + Math.abs(y - a.y) +
+                Math.abs(right - left) + Math.abs(b.y - y) +
+                Math.abs(b.x - left);
+              if (length < best) {
+                const gap = gaps.find(gap => y >= gap.top && y <= gap.bottom);
+                const alignmentCost = gap ? Math.abs(y - gap.center) * .75 : 0;
+                consider(option, length, alignmentCost);
+              }
+            }
+          }
+        }
+        return winner;
+      }
+
+      function makeCable(route, channel, d, color) {
+        const key = route.id + ':' + channel;
+        const existing = cableElements.get(key);
+        if (existing) {
+          for (const path of existing.querySelectorAll('path'))
+            path.setAttribute('d', d);
+          existing.querySelector('.cable-wire').setAttribute('stroke', color);
+          return;
+        }
+        const g = element('g', { 'data-route': route.id, 'data-channel': channel },
+          cableLayer);
+        cableElements.set(key, g);
+        const active = selected === key;
+        const outline = element('path', { d, class: 'cable cable-outline',
+          stroke: '#29483f', 'stroke-width': 10 }, g);
+        const wire = element('path', { d, class: 'cable cable-wire',
+          stroke: color, 'stroke-width': 8 }, g);
+        if (active) {
+          outline.setAttribute('stroke', '#25202b');
+          outline.setAttribute('stroke-width', '12');
+          wire.setAttribute('stroke-width', '9');
+        }
+        const hit = element('path', { d, class: 'cable-hit' }, g);
+        element('title', {}, hit, node(route.from).title + ' → ' +
+          node(route.to).title + ' (' + (channel ? 'R' : 'L') + ')');
+        hit.addEventListener('pointerenter', () => {
+          hovered = route.id;
+          highlightCables();
+        });
+        hit.addEventListener('pointerleave', () => {
+          hovered = null;
+          highlightCables();
+        });
+        hit.addEventListener('click', () => {
+          selected = selected === key ? null : key;
+          updateSelection();
+          highlightCables();
+        });
+      }
+
+      function highlightCables() {
+        for (const g of cableLayer.children) {
+          const key = g.dataset.route + ':' + g.dataset.channel;
+          const focus = selected === key;
+          const related = g.dataset.route === hovered;
+          g.querySelector('.cable-outline').setAttribute('stroke-width',
+            focus ? 13 : related ? 12 : 10);
+          g.querySelector('.cable-outline').setAttribute('stroke',
+            focus ? '#282038' : related ? '#3d3150' : '#29483f');
+          g.querySelector('.cable-wire').setAttribute('stroke-width',
+            focus || related ? 9 : 8);
+        }
+      }
+
+      function assignSignalPaths() {
+        const pathByRoute = new Map();
+        const established = new Set();
+        const paths = [];
+        const depths = new Map();
+        const visiting = new Set();
+        let primaryPath;
+        function depthToOutput(id) {
+          if (depths.has(id)) return depths.get(id);
+          if (visiting.has(id)) return -1;
+          visiting.add(id);
+          let depth = id === 'output' ? 0 : -1;
+          for (const route of routes.filter(route => route.from === id)) {
+            const downstream = depthToOutput(route.to);
+            if (downstream >= 0) depth = Math.max(depth, downstream + 1);
+          }
+          visiting.delete(id);
+          depths.set(id, depth);
+          return depth;
+        }
+        function nextColor() {
+          return branchPalette.find(color => !paths.some(path => path.color === color))
+            || branchPalette[paths.length % branchPalette.length];
+        }
+        function createPath(color) {
+          const path = { color };
+          paths.push(path);
+          return path;
+        }
+        function follow(id, path) {
+          // A branch ends at a node already reached by an established path.
+          // That node's outgoing connections keep their original path color.
+          if (established.has(id)) return;
+          established.add(id);
+          const outgoing = routes.filter(route => route.from === id)
+            .sort((a, b) => depthToOutput(b.to) - depthToOutput(a.to));
+          outgoing.forEach((route, index) => {
+            const branch = index === 0 ? path : createPath(nextColor());
+            pathByRoute.set(route.id, branch);
+            follow(route.to, branch);
+          });
+        }
+        const roots = nodes.filter(n => !routes.some(route => route.to === n.id))
+          .sort((a, b) => depthToOutput(b.id) - depthToOutput(a.id));
+        for (const n of roots) {
+          const path = createPath(defaultColor);
+          if (!primaryPath && depthToOutput(n.id) >= 0) primaryPath = path;
+          follow(n.id, path);
+        }
+        for (const n of nodes) {
+          if (!established.has(n.id))
+            follow(n.id, createPath(defaultColor));
+        }
+        return { pathByRoute, nextColor, primaryPath };
+      }
+
+      function assignCableColors(displayed) {
+        const conflicts = [];
+        const obscured = [];
+        if ($('colors').checked) {
+          displayed.forEach((item, index) => {
+            if (item.hidden.maximum > 2) obscured.push(item.route);
+            for (let j = index + 1; j < displayed.length; j++) {
+              if (routeConflict(item, displayed[j]))
+                conflicts.push([item.route, displayed[j].route]);
+            }
+          });
+        }
+
+        if ($('pathColors').checked) {
+          const { pathByRoute, nextColor, primaryPath } = assignSignalPaths();
+          // Preserve an existing path hue when it already distinguishes
+          // the conflicting cables. Recolor a whole path when necessary.
+          for (const route of obscured) {
+            const path = pathByRoute.get(route.id);
+            if (path !== primaryPath && path.color === defaultColor)
+              path.color = nextColor();
+          }
+          for (const [a, b] of conflicts) {
+            const first = pathByRoute.get(a.id), second = pathByRoute.get(b.id);
+            if (first !== second && first.color === second.color) {
+              const alternate = second === primaryPath ? first : second;
+              alternate.color = nextColor();
+            }
+          }
+          return new Map(routes.map(route => [route.id, pathByRoute.get(route.id).color]));
+        }
+
+        const flaggedSources = new Set([...obscured, ...conflicts.flat()]
+          .map(route => route.from));
+        return new Map(routes.map(route => [route.id,
+          flaggedSources.has(route.from) ?
+            (node(route.from).color || defaultColor) : defaultColor]));
+      }
+
+      function updatePinColors(colors) {
+        for (const n of nodes) {
+          for (const pinElement of [...n.audioPins.input, ...n.audioPins.output])
+            pinElement.setAttribute('fill', defaultColor);
+        }
+        const routeById = new Map(routes.map(route => [route.id, route]));
+        // SVG draws later siblings above earlier ones. Updating pins in
+        // that same order makes their color match the topmost cable.
+        for (const g of cableLayer.children) {
+          const route = routeById.get(g.dataset.route);
+          const channel = Number(g.dataset.channel);
+          const color = colors.get(route.id);
+          node(route.from).audioPins.output[channel].setAttribute('fill', color);
+          node(route.to).audioPins.input[channel].setAttribute('fill', color);
+        }
+      }
+
+      function renderCables() {
+        const present = new Set(routes.flatMap(route =>
+          route.channels.map(channel => route.id + ':' + channel)));
+        for (const [key, g] of cableElements) {
+          if (!present.has(key)) {
+            g.remove();
+            cableElements.delete(key);
+          }
+        }
+        const displayed = routes.map(route => {
+          const from = node(route.from), to = node(route.to);
+          const a = centerPin(from, true), b = centerPin(to, false);
+          const option = adaptive ? chooseRoute(a, b, route.channels) : null;
+          const trace = option ? option.trace : sampleOriginal(a, b);
+          return { route, from, to, option, trace,
+            hidden: option ? option.hidden :
+              channelCoverage(a, b, null, route.channels, trace) };
+        });
+        const colors = assignCableColors(displayed);
+        displayed.forEach(({ route, from, to, option }) => {
+          const color = colors.get(route.id);
+          for (const channel of route.channels) {
+            const start = pin(from, true, channel);
+            const end = pin(to, false, channel);
+            const offset = channel === 0 ? -7.5 : 7.5;
+            const d = !option ? originalPath(start, end) :
+              option.type !== 'forward' ? detourPath(start, end, option, offset) :
+              forwardPath(start, end);
+            makeCable(route, channel, d, color);
+          }
+        });
+        updatePinColors(colors);
+        highlightCables();
+      }
+
+      function renderNodes() {
+        nodeLayer.replaceChildren();
+        for (const n of nodes) {
+          const g = element('g', { class: 'node', transform: 'translate(' +
+            n.x + ',' + n.y + ')', tabindex: 0, 'aria-label': n.title +
+            ', draggable plugin' }, nodeLayer);
+          n.group = g;
+          n.audioPins = { input: [], output: [] };
+          element('rect', { class: 'panel', width: n.w, height: n.h,
+            rx: 7 }, g);
+          element('path', { class: 'title-bar',
+            d: 'M 7,1 H ' + (n.w - 7) + ' Q ' + (n.w - 1) +
+               ',1 ' + (n.w - 1) + ',7 V 24 H 1 V 7 Q 1,1 7,1 Z' }, g);
+          const plugin = n.inputs.length && n.outputs.length;
+          if (plugin) element('text', { x: 7, y: 17, fill: '#f5cb40',
+            'font-size': 16, style: 'fill:#e5b92b;stroke:#675629;stroke-width:.4' },
+            g, '★');
+          element('text', { x: plugin ? 32 : n.w / 2, y: 16,
+            'text-anchor': plugin ? 'start' : 'middle',
+            'font-size': 14, 'font-weight': 700 }, g, n.title);
+          if (plugin) {
+            element('circle', { cx: n.w / 2, cy: 30, r: 8,
+              fill: '#f8d7e5', stroke: '#c480a1' }, g);
+            element('text', { x: n.w / 2, y: 34, 'text-anchor': 'middle',
+              'font-size': 10 }, g, '⊥');
+          }
+          for (const output of [false, true]) {
+            const ports = output ? n.outputs : n.inputs;
+            const x = output ? n.w : 0;
+            if (ports.length) {
+              const handleX = output ? n.w - 18 : 18;
+              element('circle', { class: 'pair-handle', cx: handleX, cy: 50.5,
+                r: 8.5 }, g);
+              element('text', { class: 'pair-symbol', x: handleX, y: 54.5,
+                'text-anchor': 'middle' }, g, '=');
+            }
+            ports.forEach((name, i) => {
+              const y = 43 + i * 15;
+              const port = element('circle', { class: 'pin', cx: x, cy: y,
+                r: 5.5, fill: defaultColor }, g);
+              n.audioPins[output ? 'output' : 'input'].push(port);
+              element('text', { x: output ? n.w - 30 : 30, y: y + 4,
+                'text-anchor': output ? 'end' : 'start', 'font-size': 11.5 },
+                g, name);
+            });
+          }
+          if (plugin) {
+            element('text', { x: 30, y: 78, 'font-size': 11.5 }, g, 'param');
+            element('circle', { cx: 0, cy: 77, r: 5.5, fill: '#e8b47d',
+              stroke: '#76512d' }, g);
+            for (const [x, label] of [[12, 'e'], [40, 'm'], [n.w - 33, 'b']]) {
+              element('rect', { x, y: n.h - 32, width: 23, height: 23, rx: 5,
+                fill: '#dddddd', stroke: '#a2a19e' }, g);
+              element('text', { x: x + 11.5, y: n.h - 16,
+                'text-anchor': 'middle', 'font-size': 12 }, g, label);
+            }
+          }
+          g.addEventListener('pointerdown', event => {
+            if (event.button !== 0) return;
+            const p = pointer(event);
+            const connected = routes.some(route => route.from === n.id || route.to === n.id);
+            drag = { n, dx: p.x - n.x, dy: p.y - n.y, id: event.pointerId,
+              deferRouting: !connected, routingPending: false };
+            g.setPointerCapture(event.pointerId);
+          });
+          g.addEventListener('keydown', event => {
+            const moves = { ArrowLeft: [-10, 0], ArrowRight: [10, 0],
+              ArrowUp: [0, -10], ArrowDown: [0, 10] };
+            if (!(event.key in moves)) return;
+            event.preventDefault();
+            const [dx, dy] = moves[event.key];
+            moveNode(n, n.x + dx, n.y + dy);
+          });
+        }
+      }
+
+      function pointer(event) {
+        const p = svg.createSVGPoint();
+        p.x = event.clientX;
+        p.y = event.clientY;
+        return p.matrixTransform(svg.getScreenCTM().inverse());
+      }
+
+      function moveNode(n, x, y) {
+        const nextX = clamp(x, 12, W - n.w - 12);
+        const nextY = clamp(y, 12, H - n.h - 12);
+        if (nextX === n.x && nextY === n.y) return;
+        n.x = nextX;
+        n.y = nextY;
+        n.group.setAttribute('transform', 'translate(' + n.x + ',' + n.y + ')');
+        if (drag && drag.n === n && drag.deferRouting) {
+          drag.routingPending = true;
+          return;
+        }
+        scheduleRouting();
+      }
+
+      function scheduleRouting() {
+        if (!pendingFrame) {
+          pendingFrame = requestAnimationFrame(() => {
+            pendingFrame = null;
+            if (drag?.deferRouting) {
+              drag.routingPending = true;
+              return;
+            }
+            hovered = null;
+            renderCables();
+          });
+        }
+      }
+
+      function updateSelection() {
+        const [id, channel] = selected ? selected.split(':') : [];
+        const route = routes.find(r => r.id === id);
+        $('unplug').disabled = !route;
+        $('selection').textContent = route ?
+          node(route.from).title + ' → ' + node(route.to).title +
+            ' · ' + (channel === '0' ? 'Left' : 'Right') :
+          'No cable selected';
+      }
+
+      function reset() {
+        cableLayer.replaceChildren();
+        cableElements.clear();
+        nodes = copy(initialNodes);
+        routes = copy(initialRoutes);
+        selected = hovered = drag = null;
+        renderNodes();
+        renderCables();
+        updateSelection();
+      }
+
+      svg.addEventListener('pointermove', event => {
+        if (!drag || drag.id !== event.pointerId) return;
+        const p = pointer(event);
+        moveNode(drag.n, p.x - drag.dx, p.y - drag.dy);
+      });
+      for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) {
+        svg.addEventListener(type, event => {
+          if (!drag || drag.id !== event.pointerId) return;
+          const needsRouting = drag.routingPending;
+          drag = null;
+          if (needsRouting) scheduleRouting();
+        });
+      }
+      for (const mode of ['current', 'adaptive']) {
+        $(mode).addEventListener('click', () => {
+          adaptive = mode === 'adaptive';
+          $('current').setAttribute('aria-pressed', String(!adaptive));
+          $('adaptive').setAttribute('aria-pressed', String(adaptive));
+          renderCables();
+        });
+      }
+      $('colors').addEventListener('change', renderCables);
+      $('pathColors').addEventListener('change', renderCables);
+      $('parallelExample').addEventListener('click', () => {
+        $('pathColors').checked = true;
+        $('colors').checked = false;
+        for (const n of nodes) Object.assign(n, parallelPositions[n.id]);
+        renderNodes();
+        renderCables();
+      });
+      $('reset').addEventListener('click', reset);
+      $('unplug').addEventListener('click', () => {
+        if (!selected) return;
+        const [id, channel] = selected.split(':');
+        const route = routes.find(r => r.id === id);
+        route.channels = route.channels.filter(c => c !== Number(channel));
+        routes = routes.filter(r => r.channels.length);
+        selected = hovered = null;
+        renderCables();
+        updateSelection();
+      });
+      reset();
+    })();
+  </script>
+</body>
+</html>
