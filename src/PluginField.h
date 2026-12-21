@@ -74,7 +74,9 @@ class PluginField : public Component,
 	bool beginCableDrag(PluginConnection&, bool fromOutput, bool stereo);
 	void raiseCable(PluginConnection&);
   void beginPluginDrag(PluginComponent&);
+  void movePluginDrag(Point<int> position);
   void endPluginDrag();
+  void clearPluginSelection();
   Colour getPinColour(const PluginPinComponent&) const;
 	enum class RoutingHighlight { idle, connected, available, hovered };
 	RoutingHighlight getRoutingHighlight(const PluginComponent&, int port) const;
@@ -176,6 +178,18 @@ class PluginField : public Component,
   void childrenChanged() override;
   void handleAsyncUpdate() override;
   void refreshCableRouting();
+  void updateRubberBand(Point<int>);
+  Point<int> selectionAnchor;
+  Rectangle<int> selectionBounds;
+  bool rubberBandActive = false;
+  struct DraggedPlugin
+  {
+    Component::SafePointer<PluginComponent> component;
+    Point<int> position;
+  };
+  std::vector<DraggedPlugin> draggedPlugins;
+  Point<int> dragOrigin, groupTopLeft;
+  bool layoutMoved = false;
   bool deferCableRouting = false;
   uint64 nextCableOrder = 1;
   void dismissPluginSelector();

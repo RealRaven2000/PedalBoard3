@@ -68,6 +68,8 @@ class PluginComponent : public Component,
 	void timerUpdate();
   void refreshFavorite(const StringArray& favorites);
   void updateConnectedPorts(const std::vector<AudioProcessorGraph::Connection>&);
+  bool isLayoutSelected() const { return layoutSelected; }
+  void setLayoutSelected(bool selected);
 
 	///	Used to move the component about the PluginField.
 	void mouseDown(const MouseEvent& e);
@@ -209,6 +211,7 @@ class PluginComponent : public Component,
 
 	///	Used to move the component about the plugin field.
 	bool beingDragged;
+  bool layoutSelected = false;
 	///	Used to move the component about the plugin field.
 	int dragX;
 	///	Used to move the component about the plugin field.

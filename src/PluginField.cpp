@@ -166,8 +166,18 @@ void PluginField::mouseDown(const MouseEvent& e)
 {
   if (auto* pin = dynamic_cast<PluginPinComponent*>(getPinAt(e.x, e.y)))
   {
+    clearPluginSelection();
     if (pin->getDirection() && e.mods.isLeftButtonDown())
       addConnection(pin, e.mods.isShiftDown() && !pin->getParameterPin());
+    return;
+  }
+  clearPluginSelection();
+  if (e.mods.isLeftButtonDown() && e.getNumberOfClicks() == 1)
+  {
+    rubberBandActive = true;
+    selectionAnchor = e.getPosition();
+    selectionBounds = {};
+    beginDragAutoRepeat(30);
     return;
   }
   if (e.getNumberOfClicks() != 2 || !e.mods.isLeftButtonDown())
@@ -243,11 +253,29 @@ void PluginField::refreshPluginFavorites()
 
 void PluginField::mouseDrag(const MouseEvent& e)
 {
+  if (rubberBandActive)
+  {
+    if (auto* viewport = findParentComponentOfClass<Viewport>())
+    {
+      const auto event = e.getEventRelativeTo(viewport);
+      viewport->autoScroll(event.x, event.y, 20, 4);
+    }
+    updateRubberBand(e.getEventRelativeTo(this).getPosition());
+    return;
+  }
   dragConnection(e.x, e.y);
 }
 
 void PluginField::mouseUp(const MouseEvent& e)
 {
+  if (rubberBandActive)
+  {
+    if (e.mouseWasDraggedSinceMouseDown()) updateRubberBand(e.getPosition());
+    rubberBandActive = false;
+    selectionBounds = {};
+    repaint();
+    return;
+  }
   releaseConnection(e.x, e.y);
 }
 
@@ -256,6 +284,11 @@ bool PluginField::keyPressed(const KeyPress& key)
   if (key == KeyPress::escapeKey && (routingActive || draggingConnection != nullptr))
   {
     cancelRoutingDrag();
+    return true;
+  }
+  if (key == KeyPress::escapeKey)
+  {
+    clearPluginSelection();
     return true;
   }
   return false;
@@ -1082,6 +1115,16 @@ bool PluginField::quickUnpatch(const PluginComponent& plugin)
 
 void PluginField::paintOverChildren(Graphics& graphics)
 {
+  if (rubberBandActive && !selectionBounds.isEmpty())
+  {
+    Path outline, dashed;
+    outline.addRectangle(selectionBounds.toFloat());
+    const float dashes[] { 5.0f, 3.0f };
+    PathStrokeType(1.0f).createDashedStroke(dashed, outline, dashes, 2);
+    graphics.setColour(ColourScheme::getInstance().colours[L"Field Background"].contrasting());
+    graphics.fillPath(dashed);
+    return;
+  }
   const auto accent = ColourScheme::getInstance().colours[L"Audio Connection"];
   if (routingActive && routePointer != routeAnchor)
   {
@@ -1520,6 +1563,9 @@ struct NodeAndId
 //------------------------------------------------------------------------------
 void PluginField::loadFromXml(XmlElement *patch)
 {
+  clearPluginSelection();
+  draggedPlugins.clear();
+  deferCableRouting = false;
   dismissPluginSelector();
 	int i, j;
 	Array<uint32> paramConnections;
@@ -1872,6 +1918,8 @@ void PluginField::loadFromXml(XmlElement *patch)
 //------------------------------------------------------------------------------
 void PluginField::clear()
 {
+  clearPluginSelection();
+  draggedPlugins.clear();
   deferCableRouting = false;
   dismissPluginSelector();
 	cancelRoutingDrag();
@@ -2021,22 +2069,80 @@ void PluginField::handleAsyncUpdate()
 
 void PluginField::beginPluginDrag(PluginComponent& plugin)
 {
-  const auto id = plugin.getNode()->nodeID.uid;
+  if (!plugin.isLayoutSelected())
+  {
+    clearPluginSelection();
+    plugin.setLayoutSelected(true);
+  }
+  draggedPlugins.clear();
+  dragOrigin = groupTopLeft = plugin.getPosition();
+  layoutMoved = false;
+  std::set<uint32> ids;
+  for (auto* child : getChildren())
+    if (auto* member = dynamic_cast<PluginComponent*>(child))
+      if (member->isLayoutSelected())
+      {
+        draggedPlugins.push_back({ member, member->getPosition() });
+        groupTopLeft.x = jmin(groupTopLeft.x, member->getX());
+        groupTopLeft.y = jmin(groupTopLeft.y, member->getY());
+        ids.insert(member->getNode()->nodeID.uid);
+      }
   deferCableRouting = true;
   for (auto* child : getChildren())
     if (auto* cable = dynamic_cast<PluginConnection*>(child))
       if (cable->getDestination() != nullptr
-          && (cable->getSource()->getUid() == id || cable->getDestination()->getUid() == id))
+          && (ids.count(cable->getSource()->getUid()) || ids.count(cable->getDestination()->getUid())))
       {
         deferCableRouting = false;
         break;
       }
 }
 
+void PluginField::movePluginDrag(Point<int> position)
+{
+  auto delta = position - dragOrigin;
+  // Clamp the whole selection at the top and left edges of the canvas.
+  // Every member must receive the same translation.
+  delta.x = jmax(delta.x, -groupTopLeft.x);
+  delta.y = jmax(delta.y, -groupTopLeft.y);
+  for (const auto& member : draggedPlugins)
+    if (auto* plugin = member.component.getComponent())
+    {
+      const auto destination = member.position + delta;
+      if (plugin->getPosition() == destination) continue;
+      plugin->setTopLeftPosition(destination);
+      plugin->getNode()->properties.set("x", destination.x);
+      plugin->getNode()->properties.set("y", destination.y);
+      layoutMoved = true;
+    }
+}
+
 void PluginField::endPluginDrag()
 {
+  draggedPlugins.clear();
   deferCableRouting = false;
   triggerAsyncUpdate();
+  if (layoutMoved) sendChangeMessage();
+  layoutMoved = false;
+}
+
+void PluginField::clearPluginSelection()
+{
+  rubberBandActive = false;
+  selectionBounds = {};
+  for (auto* child : getChildren())
+    if (auto* plugin = dynamic_cast<PluginComponent*>(child))
+      plugin->setLayoutSelected(false);
+  repaint();
+}
+
+void PluginField::updateRubberBand(Point<int> position)
+{
+  selectionBounds = Rectangle<int>(selectionAnchor, position);
+  for (auto* child : getChildren())
+    if (auto* plugin = dynamic_cast<PluginComponent*>(child))
+      plugin->setLayoutSelected(plugin->isVisible() && selectionBounds.intersects(plugin->getBounds()));
+  repaint();
 }
 
 Colour PluginField::getPinColour(const PluginPinComponent& pin) const

@@ -307,6 +307,13 @@ void PluginComponent::moved()
 	sendChangeMessage();
 }
 
+void PluginComponent::setLayoutSelected(bool selected)
+{
+  if (layoutSelected == selected) return;
+  layoutSelected = selected;
+  repaint();
+}
+
 //------------------------------------------------------------------------------
 void PluginComponent::timerUpdate()
 {
@@ -331,8 +338,10 @@ void PluginComponent::refreshFavorite(const StringArray& favorites)
 //------------------------------------------------------------------------------
 void PluginComponent::mouseDown(const MouseEvent& e)
 {
+  auto* field = findParentComponentOfClass<PluginField>();
   if (e.mods.isPopupMenu())
   {
+    if (!isLayoutSelected() && field != nullptr) field->clearPluginSelection();
     showPluginMenu();
     return;
   }
@@ -341,7 +350,7 @@ void PluginComponent::mouseDown(const MouseEvent& e)
   {
     if (e.mods.isLeftButtonDown())
     {
-      auto* field = findParentComponentOfClass<PluginField>();
+      field->clearPluginSelection();
       if (handle >= 0)
       {
         routingMouseDown = true;
@@ -352,7 +361,20 @@ void PluginComponent::mouseDown(const MouseEvent& e)
     }
     return;
   }
-	if(e.y < 21)
+  if (e.mods.isLeftButtonDown())
+  {
+    if (e.mods.isShiftDown())
+    {
+      setLayoutSelected(!isLayoutSelected());
+      return;
+    }
+    if (!isLayoutSelected() && field != nullptr)
+    {
+      field->clearPluginSelection();
+      setLayoutSelected(true);
+    }
+  }
+	if(e.y < 21 && e.mods.isLeftButtonDown())
 	{
 		if(e.getNumberOfClicks() == 2)
 			titleLabel->showEditor();
@@ -363,7 +385,7 @@ void PluginComponent::mouseDown(const MouseEvent& e)
 			dragX = e.getPosition().getX();
 			dragY = e.getPosition().getY();
 			toFront(true);
-      if (auto* field = findParentComponentOfClass<PluginField>())
+      if (field != nullptr)
         field->beginPluginDrag(*this);
 		}
 	}
@@ -381,26 +403,16 @@ void PluginComponent::mouseDrag(const MouseEvent& e)
 	}
 	if(beingDragged)
 	{
-		MouseEvent eField = e.getEventRelativeTo(getParentComponent());
-
-		//parent = PluginField => parent = Viewport's contentHolder => parent = Viewport.
-		Viewport *viewport = dynamic_cast<Viewport *>(getParentComponent()->getParentComponent()->getParentComponent());
-
-		if(viewport)
-		{
-			MouseEvent tempEv = e.getEventRelativeTo(viewport);
-
-			viewport->autoScroll(tempEv.x, tempEv.y, 20, 4);
-		}
-
-		setTopLeftPosition(eField.x - dragX, eField.y - dragY);
-		if(getX() < 0)
-			setTopLeftPosition(0, getY());
-		if(getY() < 0)
-			setTopLeftPosition(getX(), 0);
-		node->properties.set("x", getX());
-		node->properties.set("y", getY());
-		sendChangeMessage();
+    if (auto* viewport = findParentComponentOfClass<Viewport>())
+    {
+      const auto event = e.getEventRelativeTo(viewport);
+      viewport->autoScroll(event.x, event.y, 20, 4);
+    }
+    if (auto* field = findParentComponentOfClass<PluginField>())
+    {
+      const auto event = e.getEventRelativeTo(field);
+      field->movePluginDrag({ event.x - dragX, event.y - dragY });
+    }
 	}
 }
 
@@ -453,6 +465,9 @@ void PluginComponent::mouseExit(const MouseEvent&)
 //------------------------------------------------------------------------------
 void PluginComponent::buttonClicked(Button *button)
 {
+  if (!isLayoutSelected())
+    if (auto* field = findParentComponentOfClass<PluginField>())
+      field->clearPluginSelection();
 	if((button == editButton) && !pluginWindow)
 	{
     auto* processor = node->getProcessor();
@@ -752,6 +767,9 @@ void PluginComponent::setRevealedPorts(bool output, Array<int> channels)
 
 void PluginComponent::showPortMenu(bool output)
 {
+  if (!isLayoutSelected())
+    if (auto* field = findParentComponentOfClass<PluginField>())
+      field->clearPluginSelection();
   const auto* processor = node->getProcessor();
   const auto count = getAudioChannelCount(output);
   const auto required = requiredPorts(output);
@@ -1241,6 +1259,15 @@ void PluginComponent::paintOverChildren(Graphics& g)
       drawHandle(static_cast<int>(i));
   if (hasInsertHandle())
     drawHandle(insertHandle);
+  if (layoutSelected)
+  {
+    Path outline, dashed;
+    outline.addRoundedRectangle(getLocalBounds().toFloat().reduced(3.0f), 5.0f);
+    const float dashes[] { 7.0f, 4.0f };
+    PathStrokeType(3.0f).createDashedStroke(dashed, outline, dashes, 2);
+    g.setColour(ColourScheme::getInstance().colours[L"Text Colour"]);
+    g.fillPath(dashed);
+  }
 }
 
 void PluginComponent::createPins()
@@ -1375,6 +1402,8 @@ void PluginPinComponent::mouseExit(const MouseEvent& e)
 //------------------------------------------------------------------------------
 void PluginPinComponent::mouseDown(const MouseEvent& e)
 {
+  if (auto* field = findParentComponentOfClass<PluginField>())
+    field->clearPluginSelection();
 	if(direction && e.mods.isLeftButtonDown())
 	{
 		PluginField *field = findParentComponentOfClass<PluginField>();
@@ -1650,6 +1679,7 @@ void PluginConnection::mouseDown(const MouseEvent& e)
   if (!e.mods.isLeftButtonDown())
     return;
   auto* field = findParentComponentOfClass<PluginField>();
+  field->clearPluginSelection();
   if (e.mods.isCtrlDown())
   {
     field->raiseCable(*this);
