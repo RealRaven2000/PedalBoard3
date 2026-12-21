@@ -294,8 +294,6 @@ namespace CableRouting
                                      jmax(a.x, b.x) + 48.0f };
       std::vector<float> leftLanes { b.x - sideClearance, b.x - wideSideClearance,
                                     jmin(a.x, b.x) - 48.0f };
-      std::vector<float> levels { (a.y + b.y) * 0.5f, field.getY() + 20.0f,
-                                  field.getBottom() - 20.0f };
       std::vector<float> jogLanes { (a.x + b.x) * 0.5f, a.x + sideClearance,
                                     b.x - sideClearance };
       for (const auto& box : obstacles)
@@ -304,10 +302,6 @@ namespace CableRouting
         rightLanes.push_back(box.getRight() + wideSideClearance);
         leftLanes.push_back(box.getX() - sideClearance);
         leftLanes.push_back(box.getX() - wideSideClearance);
-        levels.push_back(box.getY() - sideClearance);
-        levels.push_back(box.getBottom() + sideClearance);
-        levels.push_back(box.getY() - 24.0f);
-        levels.push_back(box.getBottom() + 24.0f);
         jogLanes.push_back(box.getX() - sideClearance);
         jogLanes.push_back(box.getRight() + sideClearance);
         jogLanes.push_back(box.getX() - wideSideClearance);
@@ -332,19 +326,31 @@ namespace CableRouting
         return y >= field.getY() + 12.0f && y <= field.getBottom() - 12.0f
           && std::abs(y - a.y) >= 24.0f && std::abs(y - b.y) >= 24.0f;
       };
-      levels.erase(std::remove_if(levels.begin(), levels.end(), [&](float y)
-      {
-        return !validLevel(y);
-      }), levels.end());
-      nearestLanes(levels, (a.y + b.y) * 0.5f);
       for (const auto right : rightLanes)
         for (const auto left : leftLanes)
         {
           if (std::abs(right - left) < 24.0f) continue;
+          // Only plugins along this horizontal leg can block its level.
+          // Unrelated boxes must not crowd nearby obstacle edges out of
+          // the bounded search and force a detour to the field boundary.
+          const auto spanLeft = jmin(right, left), spanRight = jmax(right, left);
+          std::vector<float> candidates { (a.y + b.y) * 0.5f, field.getY() + 20.0f,
+                                          field.getBottom() - 20.0f };
+          for (const auto& box : obstacles)
+            if (box.getX() < spanRight && box.getRight() > spanLeft)
+            {
+              candidates.push_back(box.getY() - sideClearance);
+              candidates.push_back(box.getBottom() + sideClearance);
+              candidates.push_back(box.getY() - 24.0f);
+              candidates.push_back(box.getBottom() + 24.0f);
+            }
           const auto gaps = verticalGaps(right, left, obstacles);
-          auto candidates = levels;
           for (const auto gap : gaps)
-            if (validLevel(gap.midpoint())) candidates.push_back(gap.midpoint());
+            candidates.push_back(gap.midpoint());
+          candidates.erase(std::remove_if(candidates.begin(), candidates.end(), [&](float y)
+          {
+            return !validLevel(y);
+          }), candidates.end());
           nearestLanes(candidates, (a.y + b.y) * 0.5f);
           for (const auto y : candidates)
           {
