@@ -37,36 +37,21 @@
 void App::initialise(const String& commandLine)
 {
 	bool useTrayIcon, startInTray;
-	PropertiesFile::Options opts;
-  const auto profileFolder = JuceHelperStuff::getProfileFolderOverride();
-  if (profileFolder != File())
+  const auto overrideFolder = JuceHelperStuff::getProfileFolderOverride();
+  const auto profileFolder = JuceHelperStuff::getAppDataFolder();
+  const auto result = profileFolder.createDirectory();
+  if (result.failed())
   {
-    const auto result = profileFolder.createDirectory();
-    if (result.failed())
-    {
-      AlertWindow::showMessageBox(AlertWindow::WarningIcon, "Cannot open Pedalboard2 profile",
-                                  profileFolder.getFullPathName() + "\n" + result.getErrorMessage());
-      setApplicationReturnValue(1);
-      quit();
-      return;
-    }
+    AlertWindow::showMessageBox(AlertWindow::WarningIcon, "Cannot open PedalBoard3 profile",
+                                profileFolder.getFullPathName() + "\n" + result.getErrorMessage());
+    setApplicationReturnValue(1);
+    quit();
+    return;
   }
 
 	//Initialise our settings file.
-	opts.applicationName = L"Pedalboard2";
-	opts.filenameSuffix = L"Settings";
-	opts.osxLibrarySubFolder = L"Application Support";
-#ifdef __APPLE__
-	opts.folderName = L"Pedalboard2";
-#endif
-  if (profileFolder != File())
-    opts.folderName = profileFolder.getFullPathName();
-	opts.commonToAllUsers = false;
-	opts.ignoreCaseOfKeyNames = false;
-	opts.millisecondsBeforeSaving = 1000;
-	opts.storageFormat = PropertiesFile::storeAsXML;
-	PropertiesSingleton::getInstance().setStorageParameters(opts);
-  if (profileFolder != File())
+  PropertiesSingleton::getInstance().setStorageParameters(JuceHelperStuff::getProfileSettingsOptions());
+  if (overrideFolder != File())
     PropertiesSingleton::getInstance().getUserSettings()->setFallbackPropertySet(nullptr);
 
 #ifndef __APPLE__

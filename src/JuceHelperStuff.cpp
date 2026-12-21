@@ -120,6 +120,11 @@ File JuceHelperStuff::getProfileFolderOverride()
   return path.isEmpty() ? File() : File::getCurrentWorkingDirectory().getChildFile(path);
 }
 
+namespace
+{
+  constexpr auto profileFolderName = "PedalBoard3";
+}
+
 File JuceHelperStuff::getAppDataFolder(bool useApplicationSupport)
 {
   const auto profileFolder = getProfileFolderOverride();
@@ -130,10 +135,34 @@ File JuceHelperStuff::getAppDataFolder(bool useApplicationSupport)
   if (useApplicationSupport)
   {
     const auto folder = File::getSpecialLocation(File::userApplicationDataDirectory)
-                          .getChildFile("Application Support").getChildFile("Pedalboard2");
+                          .getChildFile("Application Support").getChildFile(profileFolderName);
     folder.createDirectory();
     return folder;
   }
 #endif
-  return File::getSpecialLocation(File::userApplicationDataDirectory).getChildFile("Pedalboard2");
+  return File::getSpecialLocation(File::userApplicationDataDirectory).getChildFile(profileFolderName);
+}
+
+PropertiesFile::Options JuceHelperStuff::getProfileSettingsOptions()
+{
+  PropertiesFile::Options options;
+  const auto overrideFolder = getProfileFolderOverride();
+  options.applicationName = profileFolderName;
+  options.filenameSuffix = "Settings";
+  options.osxLibrarySubFolder = "Application Support";
+  options.folderName = profileFolderName;
+  if (overrideFolder != File())
+  {
+    options.folderName = overrideFolder.getFullPathName();
+    // Explicit test profiles may already contain the previous filename.
+    // Keep using it unless the new filename exists in that profile.
+    if (!overrideFolder.getChildFile("PedalBoard3.Settings").existsAsFile()
+        && overrideFolder.getChildFile("Pedalboard2.Settings").existsAsFile())
+      options.applicationName = "Pedalboard2";
+  }
+  options.commonToAllUsers = false;
+  options.ignoreCaseOfKeyNames = false;
+  options.millisecondsBeforeSaving = 1000;
+  options.storageFormat = PropertiesFile::storeAsXML;
+  return options;
 }

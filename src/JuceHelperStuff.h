@@ -51,8 +51,11 @@ void showNonModalDialog(const String& dialogTitle,
 /// Returns the optional profile folder selected for this process.
 File getProfileFolderOverride();
 
-/// Returns the profile folder, preserving the legacy macOS paths when no override is set.
+/// Returns the independent PedalBoard3 profile folder, or the explicit override.
 File getAppDataFolder(bool useApplicationSupport = true);
+
+/// Uses the same profile location for JUCE application preferences.
+PropertiesFile::Options getProfileSettingsOptions();
 
 };
 
