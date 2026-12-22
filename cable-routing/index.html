@@ -34,7 +34,12 @@
       position: relative; background: #ffda84; border: 1px solid #c5a35b;
       overflow: hidden;
     }
-    #board { display: block; width: 100%; touch-action: none; }
+    #board {
+      display: block; width: 100%; touch-action: none;
+      -webkit-tap-highlight-color: transparent;
+      -webkit-touch-callout: none;
+      -webkit-user-select: none; user-select: none;
+    }
     .node { cursor: default; outline: none; }
     .title-bar:active { cursor: grabbing; }
     .node:focus-visible .panel { stroke: #4231b4; stroke-width: 3; }
@@ -743,8 +748,9 @@
       function startPatch(event, n, output) {
         event.stopPropagation();
         if (patch || drag || event.button !== 0) return;
-        patch = { source: n.id, output, id: event.pointerId };
         svg.setPointerCapture(event.pointerId);
+        patch = { source: n.id, output, id: event.pointerId,
+          x: event.clientX, y: event.clientY, moving: false };
         if (output && outgoing(n.id).some(stereo)) {
           for (const button of svg.querySelectorAll('[data-insert]'))
             button.classList.toggle('eligible', free(button.dataset.insert));
@@ -754,6 +760,11 @@
 
       function movePatch(event) {
         if (!patch || patch.id !== event.pointerId) return;
+        // A tap on the source cancels without flashing a short dashed cable.
+        if (!patch.moving) {
+          if (Math.hypot(event.clientX - patch.x, event.clientY - patch.y) < 6) return;
+          patch.moving = true;
+        }
         const hit = document.elementFromPoint(event.clientX, event.clientY);
         const target = hit?.closest('.eligible, .pair-handle');
         if (target !== patch.target) {
@@ -807,10 +818,47 @@
       }
 
       svg.addEventListener('pointermove', movePatch);
-      for (const type of ['pointerup', 'pointercancel', 'lostpointercapture'])
-        svg.addEventListener(type, finishPatch);
+      function finishNodeDrag(event) {
+        if (!drag || (event?.pointerId != null && drag.id !== event.pointerId)) return;
+        const needsRouting = drag.routingPending;
+        drag = null;
+        if (needsRouting) scheduleRouting();
+      }
+
+      function cancelGesture() {
+        const owner = patch ? svg : drag?.n.group;
+        const id = patch?.id ?? drag?.id;
+        finishPatch({ type: 'cancel' });
+        finishNodeDrag();
+        if (owner?.hasPointerCapture(id)) owner.releasePointerCapture(id);
+      }
+
+      // Interruption can lose the final event, or deliver it outside the board.
+      for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) {
+        window.addEventListener(type, finishPatch, true);
+        window.addEventListener(type, finishNodeDrag, true);
+      }
+      window.addEventListener('pointerdown', event => {
+        if (!patch && !drag) return;
+        const handle = event.target.closest?.('.pair-handle');
+        const origin = patch && handle?.dataset.node === patch.source &&
+          (handle.dataset.side === 'out') === patch.output;
+        if (event.isPrimary || origin) {
+          cancelGesture();
+          if (origin) event.stopPropagation();
+        }
+      }, true);
+      window.addEventListener('blur', cancelGesture);
+      window.addEventListener('pagehide', cancelGesture);
+      document.addEventListener('visibilitychange', () => {
+        if (document.hidden) cancelGesture();
+      });
+      svg.addEventListener('contextmenu', event => {
+        event.preventDefault();
+        cancelGesture();
+      });
       document.addEventListener('keydown', e => {
-        if (e.key === 'Escape') finishPatch(e);
+        if (e.key === 'Escape') cancelGesture();
       });
 
       function renderNodes() {
@@ -963,14 +1011,6 @@
         const p = pointer(event);
         moveNode(drag.n, p.x - drag.dx, p.y - drag.dy);
       });
-      for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) {
-        svg.addEventListener(type, event => {
-          if (!drag || drag.id !== event.pointerId) return;
-          const needsRouting = drag.routingPending;
-          drag = null;
-          if (needsRouting) scheduleRouting();
-        });
-      }
       for (const mode of ['current', 'adaptive']) {
         $(mode).addEventListener('click', () => {
           adaptive = mode === 'adaptive';
