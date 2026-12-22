@@ -116,20 +116,20 @@
       const defaultColor = '#61cba0';
       const branchPalette = ['#f9ec3b', '#427dd2', '#c95f9e', '#e88a42', '#9d80da'];
       const initialNodes = [
-        { id: 'input', title: 'Audio Input', x: 65, y: 145, w: 132, h: 82,
+        { id: 'input', title: 'Audio Input', x: 44, y: 38, w: 132, h: 82,
           inputs: [], outputs: ['L', 'R'] },
-        { id: 'arc', title: 'ARC 4', x: 355, y: 45, w: 168, h: 136,
+        { id: 'arc', title: 'ARC 4', x: 493, y: 212, w: 168, h: 136,
           inputs: ['Input', 'Input'], outputs: ['Output', 'Output'],
           color: '#427dd2' },
-        { id: 'solo', title: 'bx_solo', x: 370, y: 225, w: 168, h: 136,
+        { id: 'solo', title: 'bx_solo', x: 67, y: 372, w: 168, h: 136,
           inputs: ['ST In', 'ST In'], outputs: ['ST Out', 'ST Out'],
           color: '#c95f9e' },
-        { id: 'eq', title: 'ReaEQ', x: 650, y: 225, w: 168, h: 136,
+        { id: 'eq', title: 'ReaEQ', x: 691, y: 33, w: 168, h: 136,
           inputs: ['Input', 'Input'], outputs: ['Output', 'Output'],
           color: '#e88a42' },
-        { id: 'compressor', title: 'ReaComp', x: 75, y: 390, w: 168, h: 136,
+        { id: 'compressor', title: 'ReaComp', x: 269, y: 219, w: 168, h: 136,
           inputs: ['Input', 'Input'], outputs: ['Output', 'Output'] },
-        { id: 'output', title: 'Audio Output', x: 403, y: 466, w: 132, h: 82,
+        { id: 'output', title: 'Audio Output', x: 775, y: 394, w: 132, h: 82,
           inputs: ['L', 'R'], outputs: [] }
       ];
       const initialRoutes = [
