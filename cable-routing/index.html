@@ -43,6 +43,14 @@
     .node text { fill: #151421; user-select: none; pointer-events: none; }
     .pin { stroke: #3a6956; stroke-width: 1; }
     .pair-handle { fill: #e0f7e9; stroke: #62a881; }
+    .pair-handle { cursor: crosshair; }
+    .insert { fill: #f8d7e5; stroke: #c480a1; cursor: default; }
+    .insert.ready { cursor: pointer; }
+    .eligible, .pair-handle.target { stroke: #f8790a; stroke-width: 3; }
+    .insert.target, .ready:hover { fill: #cf233d; stroke: #991329; }
+    .insert.target + text, .ready:hover + text { fill: white; }
+    .split .cable-wire { stroke: #ff922b; stroke-width: 10; }
+    .split .cable-outline { stroke: #782e00; stroke-width: 14; }
     .pair-symbol { fill: #317950; font-size: 12px; font-weight: 600; }
     .cable { fill: none; stroke-linecap: round; pointer-events: none; }
     .cable-hit { fill: none; stroke: transparent; stroke-width: 12; cursor: pointer; }
@@ -84,6 +92,9 @@
       <span id="selection" aria-live="polite">No cable selected</span>
       <button id="unplug" disabled>Unplug selected channel</button>
     </div>
+    <p class="help">Drag a green = to the opposite green connector to wire stereo.
+      Drag a connected output = to a free ⊥ to split the nearest orange-highlighted pair.
+      Tap ⊥ on a plugin with one stereo pair in and out to reconnect its neighbours.</p>
     <p class="help">Drag the plugin boxes or move a focused box with the arrow
       keys. Hover a cable to trace its stereo pair, then click a channel to
       select it. Switch routing modes to compare the same layout.</p>
@@ -629,6 +640,7 @@
       }
 
       function renderCables() {
+        if (patch) finishPatch({ type: "cancel" });
         const present = new Set(routes.flatMap(route =>
           route.channels.map(channel => route.id + ':' + channel)));
         for (const [key, g] of cableElements) {
@@ -659,9 +671,147 @@
             makeCable(route, channel, d, color);
           }
         });
+        for (const button of svg.querySelectorAll('[data-insert]')) {
+          button.classList.toggle('ready', unpatchable(button.dataset.insert));
+          button.nextElementSibling.textContent = '⊥';
+        }
         updatePinColors(colors);
         highlightCables();
       }
+
+      let patch;
+      const preview = element('g', { 'pointer-events': 'none' }, svg);
+      const incoming = id => routes.filter(r => r.to === id);
+      const outgoing = id => routes.filter(r => r.from === id);
+      const stereo = r => r.channels.length === 2;
+      const free = id => !incoming(id).length && !outgoing(id).length;
+
+      function connect(from, to) {
+        const existing = outgoing(from).find(r => r.to === to);
+        if (existing) existing.channels = [0, 1];
+        else routes.push({ id: from + '-' + to, from, to, channels: [0, 1] });
+      }
+
+      function reaches(from, to, seen = new Set()) {
+        if (from === to) return true;
+        if (seen.has(from)) return false;
+        seen.add(from);
+        return outgoing(from).some(r => reaches(r.to, to, seen));
+      }
+
+      function unpatchable(id) {
+        const a = incoming(id), b = outgoing(id);
+        return a.length === 1 && b.length === 1 && stereo(a[0]) && stereo(b[0]);
+      }
+
+      function refreshPatch() {
+        selected = hovered = null;
+        renderCables();
+        updateSelection();
+      }
+
+      function unpatch(id) {
+        if (patch || drag || !unpatchable(id)) return;
+        const [a] = incoming(id), [b] = outgoing(id);
+        routes = routes.filter(r => r !== a && r !== b);
+        connect(a.from, b.to);
+        refreshPatch();
+      }
+
+      // Measure both rendered wires, including detours, only on target entry.
+      function nearestPair(target) {
+        const n = node(target.dataset.insert);
+        const point = { x: n.x + n.w / 2, y: n.y + 30 };
+        let best = Infinity, closest;
+        for (const route of outgoing(patch.source).filter(stereo)) {
+          for (const channel of route.channels) {
+            const path = cableElements.get(route.id + ':' + channel).querySelector('.cable-wire');
+            const length = path.getTotalLength();
+            const steps = Math.max(1, Math.ceil(length / 3));
+            for (let i = 0; i <= steps; i++) {
+              const d = distance(point, path.getPointAtLength(length * i / steps));
+              if (d < best) {
+                best = d;
+                closest = route;
+              }
+            }
+          }
+        }
+        return closest;
+      }
+
+      function startPatch(event, n, output) {
+        event.stopPropagation();
+        if (patch || drag || event.button !== 0) return;
+        patch = { source: n.id, output, id: event.pointerId };
+        svg.setPointerCapture(event.pointerId);
+        if (output && outgoing(n.id).some(stereo)) {
+          for (const button of svg.querySelectorAll('[data-insert]'))
+            button.classList.toggle('eligible', free(button.dataset.insert));
+        }
+        movePatch(event);
+      }
+
+      function movePatch(event) {
+        if (!patch || patch.id !== event.pointerId) return;
+        const hit = document.elementFromPoint(event.clientX, event.clientY);
+        const target = hit?.closest('.eligible, .pair-handle');
+        if (target !== patch.target) {
+          patch.target?.classList.remove('target');
+          patch.target = target;
+          patch.split = patch.link = null;
+          if (target?.dataset.insert) patch.split = nearestPair(target);
+          else if (target && patch.output !== (target.dataset.side === 'out')) {
+            const other = target.dataset.node;
+            const [from, to] = patch.output ? [patch.source, other] : [other, patch.source];
+            if (!reaches(to, from)) patch.link = [from, to];
+          }
+          if (patch.split || patch.link) target.classList.add('target');
+          for (const g of cableLayer.children)
+            g.classList.toggle('split', g.dataset.route === patch.split?.id);
+          const r = patch.split;
+          if (r) $('selection').textContent = [r.from, target.dataset.insert, r.to]
+            .map(id => node(id).title).join(' → ');
+          else updateSelection();
+        }
+        preview.replaceChildren();
+        const p = pointer(event);
+        for (const channel of [0, 1]) {
+          const a = pin(node(patch.source), patch.output, channel);
+          const b = { x: p.x, y: p.y + (channel ? 5 : -5) };
+          element('path', { d: patch.output ? originalPath(a, b) : originalPath(b, a),
+            fill: 'none', stroke: '#167756', 'stroke-width': 4, 'stroke-dasharray': '7 5' }, preview);
+        }
+      }
+
+      function finishPatch(event) {
+        if (!patch || (event.pointerId != null && patch.id !== event.pointerId)) return;
+        if (event.type === 'pointerup') {
+          movePatch(event);
+          const { split, target, link } = patch;
+          if (split) {
+            routes = routes.filter(r => r !== split);
+            connect(split.from, target.dataset.insert);
+            connect(target.dataset.insert, split.to);
+          } else if (link) connect(...link);
+          if (split || link) {
+            patch = null;
+            refreshPatch();
+          }
+        }
+        patch = null;
+        preview.replaceChildren();
+        for (const el of svg.querySelectorAll('.eligible, .target, .split'))
+          el.classList.remove('eligible', 'target', 'split');
+        updateSelection();
+      }
+
+      svg.addEventListener('pointermove', movePatch);
+      for (const type of ['pointerup', 'pointercancel', 'lostpointercapture'])
+        svg.addEventListener(type, finishPatch);
+      document.addEventListener('keydown', e => {
+        if (e.key === 'Escape') finishPatch(e);
+      });
 
       function renderNodes() {
         nodeLayer.replaceChildren();
@@ -684,8 +834,14 @@
             'text-anchor': plugin ? 'start' : 'middle',
             'font-size': 14, 'font-weight': 700 }, g, n.title);
           if (plugin) {
-            element('circle', { cx: n.w / 2, cy: 30, r: 8,
-              fill: '#f8d7e5', stroke: '#c480a1' }, g);
+            const button = element('circle', { cx: n.w / 2, cy: 30, r: 10,
+              class: 'insert', 'data-insert': n.id }, g);
+            button.addEventListener('pointerdown', e => e.stopPropagation());
+            button.addEventListener('click', () => unpatch(n.id));
+            button.addEventListener('pointerenter', () => {
+              if (unpatchable(n.id)) button.nextElementSibling.textContent = '×';
+            });
+            button.addEventListener('pointerleave', () => button.nextElementSibling.textContent = '⊥');
             element('text', { x: n.w / 2, y: 34, 'text-anchor': 'middle',
               'font-size': 10 }, g, '⊥');
           }
@@ -694,8 +850,10 @@
             const x = output ? n.w : 0;
             if (ports.length) {
               const handleX = output ? n.w - 18 : 18;
-              element('circle', { class: 'pair-handle', cx: handleX, cy: 50.5,
-                r: 8.5 }, g);
+              const handle = element('circle', { 'data-node': n.id,
+                'data-side': output ? 'out' : 'in', class: 'pair-handle', cx: handleX, cy: 50.5,
+                r: 10 }, g);
+              handle.addEventListener('pointerdown', e => startPatch(e, n, output));
               element('text', { class: 'pair-symbol', x: handleX, y: 54.5,
                 'text-anchor': 'middle' }, g, '=');
             }
@@ -721,7 +879,7 @@
             }
           }
           g.addEventListener('pointerdown', event => {
-            if (event.button !== 0) return;
+            if (patch || drag || event.button !== 0) return;
             const p = pointer(event);
             const connected = routes.some(route => route.from === n.id || route.to === n.id);
             drag = { n, dx: p.x - n.x, dy: p.y - n.y, id: event.pointerId,
