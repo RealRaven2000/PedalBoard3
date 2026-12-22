@@ -193,6 +193,15 @@ dragY(0)
 		mappingsButton->addListener(this);
 		addAndMakeVisible(mappingsButton);
 
+    exchangeLeftButton = new FlatControlButton("ExchangeLeft", "Exchange with upstream plugin", FlatControlButton::Kind::exchangeLeft);
+    exchangeRightButton = new FlatControlButton("ExchangeRight", "Exchange with downstream plugin", FlatControlButton::Kind::exchangeRight);
+    for (auto* button : { exchangeLeftButton, exchangeRightButton })
+    {
+      button->setEnabled(false);
+      button->addListener(this);
+      addAndMakeVisible(button);
+    }
+
     bypassButton = new FlatControlButton("BypassFilterButton", "Bypass plugin", FlatControlButton::Kind::bypass);
 		bypassButton->setClickingTogglesState(true);
 		bypassButton->addListener(this);
@@ -312,6 +321,27 @@ void PluginComponent::setLayoutSelected(bool selected)
   if (layoutSelected == selected) return;
   layoutSelected = selected;
   repaint();
+}
+
+void PluginComponent::setExchangeHighlighted(bool highlighted)
+{
+  if (exchangeHighlighted == highlighted) return;
+  exchangeHighlighted = highlighted;
+  repaint();
+}
+
+void PluginComponent::updateExchangeControls()
+{
+  auto* field = findParentComponentOfClass<PluginField>();
+  if (field == nullptr || exchangeLeftButton == nullptr) return;
+  for (const bool upstream : { true, false })
+  {
+    auto* button = upstream ? exchangeLeftButton : exchangeRightButton;
+    const auto* neighbour = field->getExchangeNeighbour(*this, upstream);
+    button->setEnabled(neighbour != nullptr);
+    button->setTooltip(neighbour != nullptr ? "Exchange with " + neighbour->getUserName()
+      : String(upstream ? "No exchangeable upstream plugin" : "No exchangeable downstream plugin"));
+  }
 }
 
 //------------------------------------------------------------------------------
@@ -466,6 +496,12 @@ void PluginComponent::mouseExit(const MouseEvent&)
 //------------------------------------------------------------------------------
 void PluginComponent::buttonClicked(Button *button)
 {
+  if (button != nullptr && (button == exchangeLeftButton || button == exchangeRightButton))
+  {
+    if (auto* field = findParentComponentOfClass<PluginField>())
+      field->exchangePlugin(*this, button == exchangeLeftButton);
+    return;
+  }
   if (!isLayoutSelected())
     if (auto* field = findParentComponentOfClass<PluginField>())
       field->clearPluginSelection();
@@ -508,6 +544,13 @@ void PluginComponent::buttonClicked(Button *button)
 
 		delete this;
 	}
+}
+
+void PluginComponent::buttonStateChanged(Button* button)
+{
+  if (button != nullptr && (button == exchangeLeftButton || button == exchangeRightButton))
+    if (auto* field = findParentComponentOfClass<PluginField>())
+      field->exchangeButtonState(*this, button->isEnabled() && button->isDown());
 }
 
 //------------------------------------------------------------------------------
@@ -841,6 +884,8 @@ void PluginComponent::layoutControls()
   if (deleteButton) deleteButton->setBounds(getWidth() - 17, 5, 12, 12);
   if (editButton) editButton->setBounds(8, getHeight() - 34, 26, 26);
   if (mappingsButton) mappingsButton->setBounds(36, getHeight() - 34, 26, 26);
+  if (exchangeLeftButton) exchangeLeftButton->setBounds(64, getHeight() - 34, 22, 26);
+  if (exchangeRightButton) exchangeRightButton->setBounds(88, getHeight() - 34, 22, 26);
   if (bypassButton) bypassButton->setBounds(getWidth() - 34, getHeight() - 34, 26, 26);
   if (processorControls != nullptr)
     processorControls->setTopLeftPosition((getWidth() - processorControls->getWidth()) / 2, portTop() - 1);
@@ -1076,7 +1121,7 @@ void PluginComponent::determineSize(bool onlyUpdateWidth)
     }
     if (pluginName != "Audio Input" && !pluginName.equalsIgnoreCase("MIDI Input")
         && pluginName != "Audio Output" && pluginName != "OSC Input")
-      w = jmax(w, 104);
+      w = jmax(w, 146);
 
     // Reserve room beside the edge pins for the grouped stereo connectors.
     for (auto* text : inputText)
@@ -1112,6 +1157,7 @@ void PluginComponent::determineSize(bool onlyUpdateWidth)
 			w = (int)(nameWidth + 20.0f);
 		else
 			w = static_cast<int>(controlsWidth);
+		w = jmax(w, 146);
 		
 		h = compSize.getY() + 52;
 	}
@@ -1302,13 +1348,16 @@ void PluginComponent::paintOverChildren(Graphics& g)
       drawHandle(static_cast<int>(i));
   if (hasInsertHandle())
     drawHandle(insertHandle);
-  if (layoutSelected)
+  if (layoutSelected || exchangeHighlighted)
   {
     Path outline, dashed;
     outline.addRoundedRectangle(getLocalBounds().toFloat().reduced(3.0f), 5.0f);
     const float dashes[] { 7.0f, 4.0f };
     PathStrokeType(3.0f).createDashedStroke(dashed, outline, dashes, 2);
-    g.setColour(ColourScheme::getInstance().colours[L"Text Colour"]);
+    auto& colours = ColourScheme::getInstance().colours;
+    g.setColour(exchangeHighlighted
+      ? colours[L"Plugin Background"].contrasting(Colour(0xff4736a0), 0.55f)
+      : colours[L"Text Colour"]);
     g.fillPath(dashed);
   }
 }

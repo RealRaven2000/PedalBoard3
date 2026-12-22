@@ -70,6 +70,8 @@ class PluginComponent : public Component,
   void updateConnectedPorts(const std::vector<AudioProcessorGraph::Connection>&);
   bool isLayoutSelected() const { return layoutSelected; }
   void setLayoutSelected(bool selected);
+  void setExchangeHighlighted(bool highlighted);
+  void updateExchangeControls();
 
 	///	Used to move the component about the PluginField.
 	void mouseDown(const MouseEvent& e);
@@ -83,6 +85,7 @@ class PluginComponent : public Component,
 
 	///	Used to open the plugin's editor/delete the plugin.
 	void buttonClicked(Button *button);
+  void buttonStateChanged(Button* button) override;
 
 	///	Called when the user changes the plugin's name.
 	void labelTextChanged(Label *label);
@@ -181,6 +184,8 @@ class PluginComponent : public Component,
 	Button *editButton;
 	///	Button to open the plugin's mappings editor.
 	Button *mappingsButton;
+  Button* exchangeLeftButton = nullptr;
+  Button* exchangeRightButton = nullptr;
 	///	Button to bypass the plugin
 	Button *bypassButton;
 	///	Button to delete the plugin.
@@ -212,6 +217,7 @@ class PluginComponent : public Component,
 	///	Used to move the component about the plugin field.
 	bool beingDragged;
   bool layoutSelected = false;
+  bool exchangeHighlighted = false;
 	///	Used to move the component about the plugin field.
 	int dragX;
 	///	Used to move the component about the plugin field.

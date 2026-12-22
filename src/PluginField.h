@@ -74,6 +74,9 @@ class PluginField : public Component,
 	bool beginCableDrag(PluginConnection&, bool fromOutput, bool stereo, bool touch = false);
 	void raiseCable(PluginConnection&);
   void showCableMenu(PluginConnection&, Point<int> screenPosition);
+  PluginComponent* getExchangeNeighbour(const PluginComponent&, bool upstream) const;
+  bool exchangePlugin(PluginComponent&, bool upstream);
+  void exchangeButtonState(PluginComponent&, bool pressed);
   void beginPluginDrag(PluginComponent&);
   void movePluginDrag(Point<int> position);
   void endPluginDrag();
@@ -194,6 +197,10 @@ class PluginField : public Component,
   Point<int> dragOrigin, groupTopLeft;
   bool layoutMoved = false;
   bool deferCableRouting = false;
+  Component::SafePointer<PluginComponent> highlightedExchangePlugin;
+  double exchangeHighlightUntil = 0.0;
+  void showExchangeHighlight(PluginComponent&, double durationMs);
+  void clearExchangeHighlight();
   uint64 nextCableOrder = 1;
   void dismissPluginSelector();
   Component::SafePointer<CallOutBox> activePluginSelector;
@@ -215,6 +222,14 @@ class PluginField : public Component,
 	using Connection = AudioProcessorGraph::Connection;
 	using Route = std::vector<Connection>;
 	struct RoutingEdit { Route removed, added; };
+  struct ExchangePlan
+  {
+    PluginComponent* neighbour = nullptr;
+    RoutingEdit edit;
+  };
+  ExchangePlan makeExchangePlan(const PluginComponent&, bool upstream) const;
+  RoutingEdit makeExchangeEdit(const PluginComponent& first, const PluginComponent& second,
+                               const Route& connections) const;
   struct QuickUnpatchUndo
   {
     Component::SafePointer<PluginComponent> plugin;

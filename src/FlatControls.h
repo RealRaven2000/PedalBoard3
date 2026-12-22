@@ -6,7 +6,8 @@
 class FlatControlButton final : public Button
 {
 public:
-  enum class Kind { edit, midi, bypass, play, returnToZero, previousPatch, nextPatch };
+  enum class Kind { edit, midi, bypass, play, returnToZero, previousPatch, nextPatch,
+                    exchangeLeft, exchangeRight };
 
   FlatControlButton(const String& name, const String& tooltip, Kind type)
     : Button(name), kind(type)
@@ -40,6 +41,14 @@ public:
       case Kind::nextPatch:
         normal = makeIcon("<path d='M5 12h14 M12 5v14' fill='none' stroke='#000000' stroke-width='2'/>");
         break;
+      case Kind::exchangeLeft:
+        normal = makeIcon("<path d='M20 12H4 M11 5L4 12l7 7' fill='none' stroke='#000000' "
+                          "stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'/>");
+        break;
+      case Kind::exchangeRight:
+        normal = makeIcon("<path d='M4 12h16 M13 5l7 7-7 7' fill='none' stroke='#000000' "
+                          "stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'/>");
+        break;
     }
   }
 
@@ -48,10 +57,14 @@ public:
     auto& colours = ColourScheme::getInstance().colours;
     const bool patch = kind == Kind::previousPatch || kind == Kind::nextPatch;
     const bool transport = kind == Kind::play || kind == Kind::returnToZero || patch;
+    const bool exchange = kind == Kind::exchangeLeft || kind == Kind::exchangeRight;
     const auto background = colours[transport ? L"Window Background" : L"Plugin Background"];
     auto ink = background.contrasting(colours[L"Text Colour"], 0.55f);
+    if (exchange)
+      ink = isEnabled() ? background.contrasting(Colour(0xff4736a0), 0.55f)
+                        : background.interpolatedWith(background.contrasting(), 0.35f);
     const auto bounds = getLocalBounds().toFloat();
-    if (highlighted || down || hasKeyboardFocus(true))
+    if ((!exchange || isEnabled()) && (highlighted || down || hasKeyboardFocus(true)))
     {
       g.setColour(background.interpolatedWith(ink, down ? 0.17f : 0.09f));
       if (transport)
@@ -85,7 +98,7 @@ public:
       icon->replaceColour(previousInk, ink);
       previousInk = ink;
     }
-    const float size = patch ? 16.0f : transport ? 20.0f : kind == Kind::midi ? 18.432f : 15.36f;
+    const float size = patch ? 16.0f : transport || exchange ? 20.0f : kind == Kind::midi ? 18.432f : 15.36f;
     const auto origin = bounds.withSizeKeepingCentre(size, size).getPosition();
     icon->draw(g, 1.0f, AffineTransform::scale(size / 24.0f).translated(origin.x, origin.y));
   }
