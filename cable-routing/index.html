@@ -59,6 +59,37 @@
     .pair-symbol { fill: #317950; font-size: 12px; font-weight: 600; }
     .cable { fill: none; stroke-linecap: round; pointer-events: none; }
     .cable-hit { fill: none; stroke: transparent; stroke-width: 12; cursor: pointer; }
+    .plugin-control { color: #34333a; pointer-events: none; }
+    .node .edit-control { fill: #34333a; font: 700 24px Arial, sans-serif; }
+    .exchange { cursor: pointer; outline: none; }
+    .exchange rect { fill: transparent; stroke: none; }
+    .exchange path { fill: none; stroke: #4736a0; stroke-width: 2;
+      stroke-linecap: round; stroke-linejoin: round; pointer-events: none; }
+    .exchange[aria-disabled="true"] { cursor: default; }
+    .exchange[aria-disabled="true"] path { stroke: #b7b7bf; }
+    .exchange[aria-disabled="false"]:hover rect,
+    .exchange:focus-visible rect { fill: #dcd7ff; stroke: #7866cc; }
+    .exchange[aria-disabled="false"]:active rect { fill: #bfb3f6; stroke: #6554bb; }
+    .exchange-outline { display: none; fill: none; stroke: #4736a0;
+      stroke-width: 2.5; stroke-dasharray: 6 4; pointer-events: none; }
+    .node.exchange-highlight .exchange-outline { display: block; }
+    #menuOverlay { position: fixed; inset: 0; z-index: 10; }
+    #cableMenu {
+      position: absolute; width: min(280px, calc(100vw - 16px));
+      max-height: calc(100vh - 16px); overflow: auto;
+      border: 1px solid #d9d9e3; border-radius: 14px;
+      background: #fff; box-shadow: 0 6px 24px #29243a38;
+      text-align: center;
+    }
+    #menuTitle { padding: 11px 12px; color: #514682; font-weight: 700; }
+    #cableMenu button {
+      display: block; width: 100%; min-height: 44px; padding: 10px 12px;
+      border: 0; border-top: 1px solid #d9d9e3; border-radius: 0;
+    }
+    #cableMenu button:not(:disabled):hover,
+    #cableMenu button:focus-visible { background: #f1efff; }
+    #cableMenu button[data-disconnect="pair"] { font-weight: 700; }
+    #menuCancel { color: #5140ac; font-weight: 700; }
     .info {
       background: #fdfdff; border: 1px solid #c9c9d4; border-top: 0;
       border-radius: 0 0 9px 9px; display: flex; flex-wrap: wrap;
@@ -84,6 +115,7 @@
       <label><input id="colors" type="checkbox" checked> Conflict colors</label>
       <label><input id="pathColors" type="checkbox" checked> Signal path colors</label>
       <button id="parallelExample">Parallel example</button>
+      <button id="exchangeExample">Exchange example</button>
       <button id="reset" class="push">Reset layout</button>
     </div>
     <div class="board">
@@ -102,8 +134,20 @@
       Tap ⊥ on a plugin with one stereo pair in and out to reconnect its neighbours.</p>
     <p class="help">Drag a plugin by its caption bar or move a focused box with the arrow
       keys. Tap or click a cable to bring its stereo pair to the front and select
-      that channel. Tap again to clear the selection. Switch routing modes to compare the same layout.</p>
+      that channel. Tap again to clear the selection. Right-click or hold a cable
+      for half a second to disconnect either or both channels.</p>
+    <p class="help">Use the purple left and right arrows to exchange neighbouring
+      plugins in the signal chain. Try the exchange example to get started.</p>
   </main>
+  <div id="menuOverlay" hidden>
+    <div id="cableMenu" role="dialog" aria-modal="true" aria-labelledby="menuTitle">
+      <div id="menuTitle"></div>
+      <button type="button" data-disconnect="pair">Disconnect stereo pair</button>
+      <button type="button" data-disconnect="0">Disconnect left channel</button>
+      <button type="button" data-disconnect="1">Disconnect right channel</button>
+      <button type="button" id="menuCancel">Cancel</button>
+    </div>
+  </div>
 
   <script>
     (() => {
@@ -149,6 +193,8 @@
         output: { x: 700, y: 295 }
       };
       let nodes, routes, selected, hovered, drag, pendingFrame;
+      let cableHold, menuRoute, suppressHoldClick = false;
+      let highlightedExchangeNode, exchangeHighlightTimer, exchangePressId;
       let adaptive = true;
       const cableElements = new Map();
       const sampleSpacing = 16;
@@ -511,6 +557,7 @@
           hovered = null;
           highlightCables();
         });
+        hit.addEventListener('pointerdown', event => startCableHold(event, route.id));
         hit.addEventListener('click', () => {
           // Raise the pair in SVG paint order without changing routing priority.
           for (const sibling of [...cableLayer.children])
@@ -527,7 +574,7 @@
         for (const g of cableLayer.children) {
           const key = g.dataset.route + ':' + g.dataset.channel;
           const focus = selected === key;
-          const related = g.dataset.route === hovered;
+          const related = g.dataset.route === hovered || g.dataset.route === menuRoute;
           g.querySelector('.cable-outline').setAttribute('stroke-width',
             focus ? 13 : related ? 12 : 10);
           g.querySelector('.cable-outline').setAttribute('stroke',
@@ -535,6 +582,89 @@
           g.querySelector('.cable-wire').setAttribute('stroke-width',
             focus || related ? 9 : 8);
         }
+      }
+
+      function startCableHold(event, id) {
+        if (event.pointerType !== 'touch' || !event.isPrimary || patch || drag) return;
+        cancelCableHold();
+        const hold = { id: event.pointerId, x: event.clientX, y: event.clientY };
+        cableHold = hold;
+        hold.timer = setTimeout(() => {
+          if (cableHold !== hold) return;
+          suppressHoldClick = true;
+          openCableMenu(id, hold.x, hold.y);
+        }, 500);
+      }
+
+      function cancelCableHold(event) {
+        if (!cableHold || (event && event.pointerId !== cableHold.id)) return;
+        clearTimeout(cableHold.timer);
+        cableHold = null;
+      }
+
+      function openCableMenu(id, x, y) {
+        const route = routes.find(r => r.id === id);
+        if (!route) return;
+        menuRoute = id;
+        $('menuTitle').textContent = node(route.from).title + ' → ' + node(route.to).title;
+        for (const button of $('cableMenu').querySelectorAll('[data-disconnect]')) {
+          const action = button.dataset.disconnect;
+          button.disabled = action === 'pair' ? !stereo(route) :
+            !route.channels.includes(Number(action));
+        }
+        $('menuOverlay').hidden = false;
+        const menu = $('cableMenu');
+        const { width, height } = menu.getBoundingClientRect();
+        menu.style.left = clamp(x - width / 2, 8, window.innerWidth - width - 8) + 'px';
+        const top = y - height - 12 >= 8 ? y - height - 12 : y + 12;
+        menu.style.top = clamp(top, 8, window.innerHeight - height - 8) + 'px';
+        highlightCables();
+      }
+
+      function closeCableMenu() {
+        if (!menuRoute) return;
+        menuRoute = null;
+        $('menuOverlay').hidden = true;
+        highlightCables();
+      }
+
+      function disconnectChannels(id, channels) {
+        const route = routes.find(r => r.id === id);
+        if (!route) return;
+        route.channels = route.channels.filter(channel => !channels.includes(channel));
+        routes = routes.filter(r => r.channels.length);
+        refreshPatch();
+      }
+
+      window.addEventListener('pointerdown', event => {
+        if (event.isPrimary) suppressHoldClick = false;
+        cancelCableHold();
+      }, true);
+      window.addEventListener('pointermove', event => {
+        if (cableHold && event.pointerId === cableHold.id &&
+            Math.hypot(event.clientX - cableHold.x, event.clientY - cableHold.y) >= 6)
+          cancelCableHold(event);
+      }, true);
+      for (const type of ['pointerup', 'pointercancel', 'lostpointercapture'])
+        window.addEventListener(type, cancelCableHold, true);
+      window.addEventListener('click', event => {
+        if (!suppressHoldClick) return;
+        suppressHoldClick = false;
+        event.preventDefault();
+        event.stopImmediatePropagation();
+      }, true);
+      $('menuOverlay').addEventListener('click', event => {
+        if (event.target === $('menuOverlay')) closeCableMenu();
+      });
+      $('menuOverlay').addEventListener('contextmenu', event => event.preventDefault());
+      $('menuCancel').addEventListener('click', closeCableMenu);
+      for (const button of $('cableMenu').querySelectorAll('[data-disconnect]')) {
+        button.addEventListener('click', () => {
+          const id = menuRoute;
+          const action = button.dataset.disconnect;
+          closeCableMenu();
+          disconnectChannels(id, action === 'pair' ? [0, 1] : [Number(action)]);
+        });
       }
 
       function assignSignalPaths() {
@@ -651,6 +781,8 @@
 
       function renderCables() {
         if (patch) finishPatch({ type: "cancel" });
+        cancelCableHold();
+        closeCableMenu();
         const present = new Set(routes.flatMap(route =>
           route.channels.map(channel => route.id + ':' + channel)));
         for (const [key, g] of cableElements) {
@@ -685,6 +817,7 @@
           button.classList.toggle('ready', unpatchable(button.dataset.insert));
           button.querySelector('text').textContent = '⊥';
         }
+        updateExchangeButtons();
         updatePinColors();
         highlightCables();
       }
@@ -692,7 +825,7 @@
       let patch;
       const preview = element('g', { 'pointer-events': 'none' }, svg);
       const incoming = id => routes.filter(r => r.to === id);
-      const outgoing = id => routes.filter(r => r.from === id);
+      const outgoing = (id, graph = routes) => graph.filter(r => r.from === id);
       const stereo = r => r.channels.length === 2;
       const free = id => !incoming(id).length && !outgoing(id).length;
 
@@ -702,11 +835,11 @@
         else routes.push({ id: from + '-' + to, from, to, channels: [0, 1] });
       }
 
-      function reaches(from, to, seen = new Set()) {
+      function reaches(from, to, seen = new Set(), graph = routes) {
         if (from === to) return true;
         if (seen.has(from)) return false;
         seen.add(from);
-        return outgoing(from).some(r => reaches(r.to, to, seen));
+        return outgoing(from, graph).some(r => reaches(r.to, to, seen, graph));
       }
 
       function unpatchable(id) {
@@ -725,6 +858,108 @@
         const [a] = incoming(id), [b] = outgoing(id);
         routes = routes.filter(r => r !== a && r !== b);
         connect(a.from, b.to);
+        refreshPatch();
+      }
+
+      // Move all incoming branches to the first plugin and all outgoing
+      // branches to the last plugin after exchanging the two processors.
+      function exchangedRoutes(first, second) {
+        const pair = new Set([first, second]);
+        const graph = routes.map(route => {
+          let { from, to } = route;
+          if (pair.has(from) && pair.has(to)) {
+            [from, to] = [to, from];
+          } else if (pair.has(to)) {
+            to = second;
+          } else if (pair.has(from)) {
+            from = first;
+          }
+          if (from === route.from && to === route.to) return route;
+          return { ...route, id: from + '-' + to, from, to };
+        });
+        // A duplicate would collapse two original paths into one. A cycle
+        // can result from an alternative path between the two processors.
+        if (new Set(graph.map(route => route.id)).size !== graph.length ||
+            graph.some(route => reaches(route.to, route.from, new Set(), graph)))
+          return null;
+        return graph;
+      }
+
+      function exchangePlan(id, direction) {
+        const n = node(id);
+        const left = direction === 'left';
+        const candidates = (left ? incoming(id) : outgoing(id))
+          .filter(stereo)
+          .map(route => node(left ? route.from : route.to))
+          .filter(other => other.inputs.length === 2 && other.outputs.length === 2);
+        const displacement = other => ({
+          x: Math.abs(other.x + other.w / 2 - n.x - n.w / 2),
+          y: Math.abs(other.y + other.h / 2 - n.y - n.h / 2)
+        });
+        const angle = other => {
+          const { x, y } = displacement(other);
+          return x || y ? Math.atan2(y, x) : Math.PI / 2;
+        };
+        const separation = other => {
+          const { x, y } = displacement(other);
+          return Math.hypot(x, y);
+        };
+        candidates.sort((a, b) => angle(a) - angle(b) ||
+          separation(a) - separation(b) || a.id.localeCompare(b.id));
+        for (const other of candidates) {
+          const graph = left ? exchangedRoutes(other.id, id) : exchangedRoutes(id, other.id);
+          if (graph) return { other, graph };
+        }
+        return null;
+      }
+
+      function updateExchangeButtons() {
+        for (const button of svg.querySelectorAll('[data-exchange]')) {
+          const { node: id, exchange: direction } = button.dataset;
+          const plan = exchangePlan(id, direction);
+          button.setAttribute('aria-disabled', String(!plan));
+          const label = plan ? 'Exchange with ' + plan.other.title :
+            'No exchangeable ' + (direction === 'left' ? 'upstream' : 'downstream') + ' plugin';
+          button.setAttribute('aria-label', label);
+          button.querySelector('title').textContent = label;
+        }
+      }
+
+      function clearExchangeHighlight() {
+        clearTimeout(exchangeHighlightTimer);
+        highlightedExchangeNode?.group.classList.remove('exchange-highlight');
+        highlightedExchangeNode = exchangeHighlightTimer = null;
+      }
+
+      function highlightExchange(n, duration = 0) {
+        clearExchangeHighlight();
+        highlightedExchangeNode = n;
+        n.group.classList.add('exchange-highlight');
+        if (duration) exchangeHighlightTimer = setTimeout(clearExchangeHighlight, duration);
+      }
+
+      // Keep the outline on the pressed plugin until click moves it. A
+      // cancelled press clears its outline without changing the route.
+      for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) {
+        window.addEventListener(type, event => {
+          if (event.pointerId !== exchangePressId) return;
+          exchangePressId = null;
+          if (type === 'pointerup' && highlightedExchangeNode)
+            highlightExchange(highlightedExchangeNode, 300);
+          else clearExchangeHighlight();
+        }, true);
+      }
+
+      function exchange(id, direction) {
+        if (patch || drag) return;
+        const plan = exchangePlan(id, direction);
+        if (!plan) return;
+        const n = node(id);
+        const { x, y } = n;
+        highlightExchange(n, 1200);
+        routes = plan.graph;
+        moveNode(n, plan.other.x, plan.other.y);
+        moveNode(plan.other, x, y);
         refreshPatch();
       }
 
@@ -833,6 +1068,10 @@
       function cancelGesture() {
         const owner = patch ? svg : drag?.n.group;
         const id = patch?.id ?? drag?.id;
+        exchangePressId = null;
+        clearExchangeHighlight();
+        cancelCableHold();
+        closeCableMenu();
         finishPatch({ type: 'cancel' });
         finishNodeDrag();
         if (owner?.hasPointerCapture(id)) owner.releasePointerCapture(id);
@@ -860,13 +1099,19 @@
       });
       svg.addEventListener('contextmenu', event => {
         event.preventDefault();
+        if (event.pointerType === 'touch' || event.sourceCapabilities?.firesTouchEvents ||
+            cableHold || suppressHoldClick) return;
+        const hit = event.target.closest('.cable-hit');
         cancelGesture();
+        if (hit) openCableMenu(hit.parentElement.dataset.route, event.clientX, event.clientY);
       });
       document.addEventListener('keydown', e => {
         if (e.key === 'Escape') cancelGesture();
       });
 
       function renderNodes() {
+        clearExchangeHighlight();
+        exchangePressId = null;
         nodeLayer.replaceChildren();
         for (const n of nodes) {
           const g = element('g', { class: 'node', transform: 'translate(' +
@@ -929,12 +1174,53 @@
             element('text', { x: 30, y: 78, 'font-size': 11.5 }, g, 'param');
             element('circle', { cx: 0, cy: 77, r: 5.5, fill: '#e8b47d',
               stroke: '#76512d' }, g);
-            for (const [x, label] of [[12, 'e'], [40, 'm'], [n.w - 33, 'b']]) {
-              element('rect', { x, y: n.h - 32, width: 23, height: 23, rx: 5,
-                fill: '#dddddd', stroke: '#a2a19e' }, g);
-              element('text', { x: x + 11.5, y: n.h - 16,
-                'text-anchor': 'middle', 'font-size': 12 }, g, label);
+            // Match the flat edit, MIDI mapping and bypass controls in FlatControls.h.
+            const controlY = n.h - 20.5;
+            element('text', { class: 'edit-control', x: 23.5, y: controlY + 6,
+              'text-anchor': 'middle' }, g, 'e');
+            const midi = element('svg', { class: 'plugin-control', x: 54.5 - 9.216,
+              y: controlY - 9.216, width: 18.432, height: 18.432, viewBox: '0 0 24 24',
+              fill: 'none', stroke: 'currentColor', 'stroke-width': 1.7 }, g);
+            element('circle', { cx: 12, cy: 12, r: 9.3 }, midi);
+            element('path', { d: 'M10 3v2.2h4V3' }, midi);
+            for (const [cx, cy] of [[6.8, 10.3], [8.5, 14.5], [12, 16.3],
+              [15.5, 14.5], [17.2, 10.3]]) {
+              element('circle', { cx, cy, r: 1.35, fill: 'currentColor', stroke: 'none' }, midi);
             }
+            const bypass = element('svg', { class: 'plugin-control', x: n.w - 21.5 - 7.68,
+              y: controlY - 7.68, width: 15.36, height: 15.36, viewBox: '0 0 24 24',
+              fill: 'none', stroke: 'currentColor', 'stroke-width': 1.75,
+              'stroke-linecap': 'round', 'stroke-linejoin': 'round' }, g);
+            element('path', { d: 'M2 14h4 M18 14h4 M2 10V5h20v5' }, bypass);
+            element('rect', { x: 6, y: 10, width: 12, height: 9, rx: 1,
+              fill: '#f5f4f7' }, bypass);
+            for (const [x, direction] of [[74, 'left'], [104, 'right']]) {
+              const button = element('g', { class: 'exchange', role: 'button',
+                tabindex: 0, 'data-exchange': direction, 'data-node': n.id }, g);
+              element('title', {}, button);
+              element('rect', { x, y: n.h - 32, width: 25, height: 23, rx: 5 }, button);
+              const cy = n.h - 20.5, cx = x + 12.5;
+              const sign = direction === 'left' ? -1 : 1;
+              element('path', { d: 'M ' + (cx - sign * 7) + ',' + cy +
+                ' H ' + (cx + sign * 7) + ' M ' + (cx + sign * 1) + ',' + (cy - 6) +
+                ' L ' + (cx + sign * 7) + ',' + cy + ' L ' +
+                (cx + sign * 1) + ',' + (cy + 6) }, button);
+              button.addEventListener('pointerdown', event => {
+                if (event.button !== 0 || !event.isPrimary || patch || drag ||
+                    button.getAttribute('aria-disabled') !== 'false') return;
+                exchangePressId = event.pointerId;
+                highlightExchange(n);
+              });
+              button.addEventListener('click', () => exchange(n.id, direction));
+              button.addEventListener('keydown', event => {
+                event.stopPropagation();
+                if (event.key !== 'Enter' && event.key !== ' ') return;
+                event.preventDefault();
+                exchange(n.id, direction);
+              });
+            }
+            element('rect', { class: 'exchange-outline', x: -3, y: -3,
+              width: n.w + 6, height: n.h + 6, rx: 9 }, g);
           }
           caption.addEventListener('pointerdown', event => {
             if (patch || drag || event.button !== 0) return;
@@ -1000,11 +1286,17 @@
           'No cable selected';
       }
 
-      function reset() {
+      function reset(exchangeExample = false) {
+        cancelGesture();
         cableLayer.replaceChildren();
         cableElements.clear();
         nodes = copy(initialNodes);
         routes = copy(initialRoutes);
+        if (exchangeExample) {
+          routes = routes.filter(route => route.id !== 'input-arc');
+          connect('input', 'compressor');
+          connect('compressor', 'arc');
+        }
         selected = hovered = drag = null;
         renderNodes();
         renderCables();
@@ -1033,16 +1325,12 @@
         renderNodes();
         renderCables();
       });
-      $('reset').addEventListener('click', reset);
+      $('reset').addEventListener('click', () => reset());
+      $('exchangeExample').addEventListener('click', () => reset(true));
       $('unplug').addEventListener('click', () => {
         if (!selected) return;
         const [id, channel] = selected.split(':');
-        const route = routes.find(r => r.id === id);
-        route.channels = route.channels.filter(c => c !== Number(channel));
-        routes = routes.filter(r => r.channels.length);
-        selected = hovered = null;
-        renderCables();
-        updateSelection();
+        disconnectChannels(id, [Number(channel)]);
       });
       reset();
     })();
