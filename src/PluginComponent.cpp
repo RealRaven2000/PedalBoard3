@@ -30,6 +30,7 @@
 #include "PresetBar.h"
 #include "Vectors.h"
 #include "Images.h"
+#include "FlatControls.h"
 
 using namespace std;
 
@@ -171,30 +172,21 @@ dragY(0)
 																			 Vectors::closefilterbuttonover_svgSize));
 		ScopedPointer<Drawable> closeDown(JuceHelperStuff::loadSVGFromMemory(Vectors::closefilterbuttondown_svg,
 																			 Vectors::closefilterbuttondown_svgSize));
-		ScopedPointer<Drawable> bypassOff(JuceHelperStuff::loadSVGFromMemory(Vectors::bypassbuttonoff_svg,
-																		     Vectors::bypassbuttonoff_svgSize));
-		ScopedPointer<Drawable> bypassOn(JuceHelperStuff::loadSVGFromMemory(Vectors::bypassbuttonon_svg,
-																		    Vectors::bypassbuttonon_svgSize));
 
 		//So the audio I/O etc. don't get their titles squeezed by the
 		//non-existent close button.
 		titleLabel->setBounds(5, 0, getWidth()-17, 20);
 
-		editButton = new TextButton("e", "Open plugin editor");
-		editButton->setBounds(10, getHeight()-30, 20, 20);
+    editButton = new FlatControlButton("e", "Open plugin editor", FlatControlButton::Kind::edit);
 		editButton->addListener(this);
 		addAndMakeVisible(editButton);
 
-		mappingsButton = new TextButton("m", "Open mappings editor");
-		mappingsButton->setBounds(32, getHeight()-30, 24, 20);
+    mappingsButton = new FlatControlButton("m", "Open mappings editor", FlatControlButton::Kind::midi);
 		mappingsButton->addListener(this);
 		addAndMakeVisible(mappingsButton);
 
-		bypassButton = new DrawableButton("BypassFilterButton",
-										  DrawableButton::ImageOnButtonBackground);
-		bypassButton->setImages(bypassOff, nullptr, nullptr, nullptr, bypassOn);
+    bypassButton = new FlatControlButton("BypassFilterButton", "Bypass plugin", FlatControlButton::Kind::bypass);
 		bypassButton->setClickingTogglesState(true);
-		bypassButton->setBounds(getWidth()-30, getHeight()-30, 20, 20);
 		bypassButton->addListener(this);
 		addAndMakeVisible(bypassButton);
 
@@ -838,9 +830,9 @@ void PluginComponent::layoutControls()
   else
     titleLabel->setBounds(5, 0, getWidth() - (deleteButton ? 17 : 10), 20);
   if (deleteButton) deleteButton->setBounds(getWidth() - 17, 5, 12, 12);
-  if (editButton) editButton->setBounds(10, getHeight() - 30, 20, 20);
-  if (mappingsButton) mappingsButton->setBounds(32, getHeight() - 30, 24, 20);
-  if (bypassButton) bypassButton->setBounds(getWidth() - 30, getHeight() - 30, 20, 20);
+  if (editButton) editButton->setBounds(8, getHeight() - 34, 26, 26);
+  if (mappingsButton) mappingsButton->setBounds(36, getHeight() - 34, 26, 26);
+  if (bypassButton) bypassButton->setBounds(getWidth() - 34, getHeight() - 34, 26, 26);
   if (processorControls != nullptr)
     processorControls->setTopLeftPosition((getWidth() - processorControls->getWidth()) / 2, portTop() - 1);
 
@@ -1067,6 +1059,16 @@ void PluginComponent::determineSize(bool onlyUpdateWidth)
 		else
 			w = (int)(inputColumnWidth + outputColumnWidth + 30.0f + handleSpace);
 
+    if (hasInsertHandle() && compactPorts && !inputText.isEmpty() && !outputText.isEmpty())
+    {
+      const auto firstInputWidth = inputText[0]->getBoundingBox(0, -1, true).getWidth();
+      const auto firstOutputWidth = outputText[0]->getBoundingBox(0, -1, true).getWidth();
+      w = jmax(w, roundToInt(std::ceil(firstInputWidth + firstOutputWidth + 38.0f + handleSpace)));
+    }
+    if (pluginName != "Audio Input" && !pluginName.equalsIgnoreCase("MIDI Input")
+        && pluginName != "Audio Output" && pluginName != "OSC Input")
+      w = jmax(w, 104);
+
     // Reserve room beside the edge pins for the grouped stereo connectors.
     for (auto* text : inputText)
       text->moveRangeOfGlyphs(0, -1, static_cast<float>(inputHandleSpace), 0.0f);
@@ -1159,7 +1161,16 @@ bool PluginComponent::hasInsertHandle() const
 Point<int> PluginComponent::getRoutingHandleCentre(int index) const
 {
   if (index == insertHandle)
-    return { getWidth() / 2, 26 };
+  {
+    auto x = getWidth() / 2;
+    if (compactPorts && !inputText.isEmpty() && !outputText.isEmpty())
+    {
+      const auto left = roundToInt(std::ceil(inputText[0]->getBoundingBox(0, -1, true).getRight() + 8.0f));
+      const auto right = roundToInt(std::floor(outputText[0]->getBoundingBox(0, -1, true).getX() - 8.0f));
+      if (left <= right) x = jlimit(left, right, x);
+    }
+    return { x, 26 };
+  }
 
   const auto& port = stereoPorts[static_cast<size_t>(index)];
   const auto x = port.output ? getWidth() - stereoHandleInset : stereoHandleInset;

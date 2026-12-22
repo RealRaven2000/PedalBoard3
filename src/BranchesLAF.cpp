@@ -212,368 +212,26 @@ void BranchesLAF::drawButtonText(Graphics &g,
 }
 
 //------------------------------------------------------------------------------
-void BranchesLAF::drawScrollbarButton(Graphics &g,
-									  ScrollBar &scrollbar,
-									  int width,
-									  int height,
-									  int buttonDirection,
-									  bool isScrollbarVertical,
-									  bool isMouseOverButton,
-									  bool isButtonDown)
+void BranchesLAF::drawScrollbar(Graphics& g, ScrollBar& scrollbar,
+                                 int x, int y, int width, int height,
+                                 bool vertical, int thumbStartPosition,
+                                 int thumbSize, bool hovered, bool down)
 {
-	float inc;
-	Path highlight, shadow, tri;
-	map<String, Colour>& colours = ColourScheme::getInstance().colours;
+  const auto base = scrollbar.isColourSpecified(ScrollBar::backgroundColourId)
+    ? scrollbar.findColour(ScrollBar::backgroundColourId)
+    : ColourScheme::getInstance().colours[L"Window Background"];
+  const auto ink = base.contrasting();
+  g.setColour(base.interpolatedWith(ink, 0.13f));
+  g.fillRect(x, y, width, height);
+  if (thumbSize <= 0) return;
 
-	if(!isScrollbarVertical)
-	{
-		//Background behind the button.
-		//GradientBrush grad(Colour(0xFFDADCC6), 0.0f, 0.0f, Colour(0xFFEEECE1), 0.0f, (float)height, false);
-		ColourGradient grad(colours[L"Window Background"].darker(0.25f),
-							0.0f,
-							0.0f,
-							colours[L"Window Background"],
-							0.0f,
-							(float)height,
-							false);
-
-		if(buttonDirection == 3)
-		{
-			//g.setBrush(&grad);
-			g.setGradientFill(grad);
-			g.fillRect((float)3, (float)0, (float)width, (float)height);
-
-			g.setColour(Colour(0x30000000));
-			g.fillRect((float)width-3.0f, (float)0, 3.0f, 1.0f);
-			g.fillRect((float)width-3.0f, (float)height-1.0f, 3.0f, 1.0f);
-		}
-		else if(buttonDirection == 1)
-		{
-			//g.setBrush(&grad);
-			g.setGradientFill(grad);
-			g.fillRect((float)0, (float)0, (float)width-3.0f, (float)height);
-
-			g.setColour(Colour(0x30000000));
-			g.fillRect((float)0, (float)0, 3.0f, 1.0f);
-			g.fillRect((float)0, (float)height-1.0f, 3.0f, 1.0f);
-		}
-
-		g.setColour(Colour(0x80000000));
-		g.drawRoundedRectangle(1.0f,
-							   1.0f,
-							   (float)(width-2),
-							   (float)(height-2),
-							   2.0f,
-							   1.0f);
-		g.setColour(colours[L"Button Colour"]);
-		g.fillRoundedRectangle(1.0f,
-							   1.0f,
-							   (float)(width-2),
-							   (float)(height-2),
-							   2.0f);
-
-		g.setColour(Colour(0x08000000));
-		g.fillRoundedRectangle(1.0f,
-							   (float)(height/2),
-							   (float)(width-2),
-							   (float)(height-2),
-							   2.0f);
-
-		if(isMouseOverButton)
-		{
-			//Draw highlight.
-			highlight.startNewSubPath(2.0f, (float)(height-3));
-			highlight.lineTo(2.0f, 4.0f);
-			highlight.quadraticTo(2.0f, 2.0f, 4.0f, 2.0f);
-			highlight.lineTo((float)(width-3), 2.0f);
-			if(!isButtonDown)
-			{
-				g.setColour(Colour(0xB0FFFFFF));
-				g.strokePath(highlight, PathStrokeType(2.0f,
-													   PathStrokeType::curved,
-													   PathStrokeType::rounded));
-			}
-			else
-			{
-				g.setColour(Colour(0x20000000));
-				g.strokePath(highlight, PathStrokeType(1.0f,
-													   PathStrokeType::curved,
-													   PathStrokeType::rounded));
-			}
-
-			//Draw shadow.
-			shadow.startNewSubPath(3.0f, (float)(height-2));
-			shadow.lineTo((float)(width-4),
-						  (float)(height-2));
-			shadow.quadraticTo((float)(width-2),
-								  (float)(height-2),
-								  (float)(width-2),
-								  (float)(height-4));
-			shadow.lineTo((float)(width-2), 3.0f);
-			if(!isButtonDown)
-			{
-				g.setColour(Colour(0x20000000));
-				g.strokePath(shadow, PathStrokeType(1.0f,
-													PathStrokeType::curved,
-													PathStrokeType::rounded));
-			}
-			else
-			{
-				g.setColour(Colour(0xB0FFFFFF));
-				g.strokePath(shadow, PathStrokeType(2.0f,
-													PathStrokeType::curved,
-													PathStrokeType::rounded));
-			}
-		}
-	}
-	else
-	{
-		//Background behind the button.
-		//GradientBrush grad(Colour(0xFFDADCC6), 0.0f, 0.0f, Colour(0xFFEEECE1), (float)width, 0.0f, false);
-		ColourGradient grad(colours[L"Window Background"].darker(0.25f),
-							0.0f,
-							0.0f,
-							colours[L"Window Background"],
-							(float)width,
-							0.0f,
-							false);
-
-		if(buttonDirection == 2)
-		{
-			//g.setBrush(&grad);
-			g.setGradientFill(grad);
-			g.fillRect((float)0, (float)0, (float)width, (float)height-3.0f);
-
-			g.setColour(Colour(0x30000000));
-			g.fillRect((float)0, (float)0, 1.0f, 3.0f);
-			g.fillRect((float)width-1.0f, 0.0f, 1.0f, 3.0f);
-		}
-		else if(buttonDirection == 0)
-		{
-			//g.setBrush(&grad);
-			g.setGradientFill(grad);
-			g.fillRect((float)0, (float)3, (float)width, (float)height);
-
-			g.setColour(Colour(0x30000000));
-			g.fillRect((float)0, (float)height-3.0f, 1.0f, 3.0f);
-			g.fillRect((float)width-1.0f, (float)height-3.0f, 1.0f, 3.0f);
-		}
-
-		g.setColour(Colour(0x80000000));
-		g.drawRoundedRectangle(1.0f,
-							   1.0f,
-							   (float)(width-2),
-							   (float)(height-2),
-							   2.0f,
-							   1.0f);
-		g.setColour(colours[L"Button Colour"]);
-		g.fillRoundedRectangle(1.0f,
-							   1.0f,
-							   (float)(width-2),
-							   (float)(height-2),
-							   2.0f);
-
-		g.setColour(Colour(0x08000000));
-		g.fillRoundedRectangle((float)(width/2),
-							   1.0f,
-							   (float)(width-2),
-							   (float)(height-2),
-							   2.0f);
-
-		if(isMouseOverButton)
-		{
-			//Draw highlight.
-			highlight.startNewSubPath(2.0f, (float)(height-3));
-			highlight.lineTo(2.0f, 4.0f);
-			highlight.quadraticTo(2.0f, 2.0f, 4.0f, 2.0f);
-			highlight.lineTo((float)(width-3), 2.0f);
-			if(!isButtonDown)
-			{
-				g.setColour(Colour(0xB0FFFFFF));
-				g.strokePath(highlight, PathStrokeType(2.0f,
-													   PathStrokeType::curved,
-													   PathStrokeType::rounded));
-			}
-			else
-			{
-				g.setColour(Colour(0x20000000));
-				g.strokePath(highlight, PathStrokeType(1.0f,
-													   PathStrokeType::curved,
-													   PathStrokeType::rounded));
-			}
-
-			//Draw shadow.
-			shadow.startNewSubPath(3.0f, (float)(height-2));
-			shadow.lineTo((float)(width-4),
-						  (float)(height-2));
-			shadow.quadraticTo((float)(width-2),
-								  (float)(height-2),
-								  (float)(width-2),
-								  (float)(height-4));
-			shadow.lineTo((float)(width-2), 3.0f);
-			if(!isButtonDown)
-			{
-				g.setColour(Colour(0x20000000));
-				g.strokePath(shadow, PathStrokeType(1.0f,
-													PathStrokeType::curved,
-													PathStrokeType::rounded));
-			}
-			else
-			{
-				g.setColour(Colour(0xB0FFFFFF));
-				g.strokePath(shadow, PathStrokeType(2.0f,
-													PathStrokeType::curved,
-													PathStrokeType::rounded));
-			}
-		}
-	}
-
-	//Draw triangle.
-	if(isButtonDown)
-		inc = 1.0f;
-	else
-		inc = 0.0f;
-	switch(buttonDirection)
-	{
-		case 0:
-			tri.startNewSubPath((float)(width/2)-(float)(width/4)+inc,
-								(float)(height/2)+(float)(height/8)+inc);
-			tri.lineTo((float)(width/2)+inc,
-					   (float)(height/2)-(float)(height/8)+inc);
-			tri.lineTo((float)(width/2)+(float)(width/4)+inc,
-					   (float)(height/2)+(float)(height/8)+inc);
-			break;
-		case 1:
-			tri.startNewSubPath((float)(width/2)-(float)(width/8)+inc,
-								(float)(height/2)-(float)(height/4)+inc);
-			tri.lineTo((float)(width/2)+(float)(width/8)+inc,
-					   (float)(height/2)+inc);
-			tri.lineTo((float)(width/2)-(float)(width/8)+inc,
-					   (float)(height/2)+(float)(height/4)+inc);
-			break;
-		case 2:
-			tri.startNewSubPath((float)(width/2)-(float)(width/4)+inc,
-								(float)(height/2)-(float)(height/8)+inc);
-			tri.lineTo((float)(width/2)+inc,
-					   (float)(height/2)+(float)(height/8)+inc);
-			tri.lineTo((float)(width/2)+(float)(width/4)+inc,
-					   (float)(height/2)-(float)(height/8)+inc);
-			break;
-		case 3:
-			/*tri.addTriangle((float)(width/2)+(float)(width/6),
-							(float)(height/2)+(float)(height/4),
-							(float)(width/2)-(float)(width/6),
-							(float)(height/2),
-							(float)(width/2)+(float)(width/6),
-							(float)(height/2)-(float)(height/4));*/
-
-			tri.startNewSubPath((float)(width/2)+(float)(width/8)+inc,
-								(float)(height/2)+(float)(height/4)+inc);
-			tri.lineTo((float)(width/2)-(float)(width/8)+inc,
-					   (float)(height/2)+inc);
-			tri.lineTo((float)(width/2)+(float)(width/8)+inc,
-					   (float)(height/2)-(float)(height/4)+inc);
-			break;
-	}
-	g.setColour(colours[L"Vector Colour"]);
-	g.strokePath(tri, PathStrokeType(2.0f));
-}
-
-//------------------------------------------------------------------------------
-void BranchesLAF::drawScrollbar(Graphics &g,
-							    ScrollBar &scrollbar,
-							    int x,
-							    int y,
-							    int width,
-							    int height,
-							    bool isScrollbarVertical,
-							    int thumbStartPosition,
-							    int thumbSize,
-							    bool isMouseOver,
-							    bool isMouseDown)
-{
-	map<String, Colour>& colours = ColourScheme::getInstance().colours;
-
-	if(!isScrollbarVertical)
-	{
-		//GradientBrush grad(Colour(0xFFDADCC6), 0.0f, (float)y, Colour(0xFFEEECE1), 0.0f, (float)height, false);
-		ColourGradient grad(colours[L"Window Background"].darker(0.25f),
-							0.0f,
-							(float)y,
-							colours[L"Window Background"],
-							0.0f,
-							(float)height,
-							false);
-
-		//g.setBrush(&grad);
-		g.setGradientFill(grad);
-		g.fillRect((float)x, (float)y, (float)width, (float)height);
-
-		g.setColour(Colour(0x30000000));
-		g.fillRect((float)x, (float)y, (float)width, 1.0f);
-		g.fillRect((float)x, (float)height-1.0f, (float)width, 1.0f);
-
-		g.setColour(Colour(0x80000000));
-		g.drawRoundedRectangle((float)(thumbStartPosition+1),
-							   (float)(y+1),
-							   (float)(thumbSize-2),
-							   (float)(height-2),
-							   2.0f,
-							   1.0f);
-		g.setColour(colours[L"Button Colour"]);
-		g.fillRoundedRectangle((float)(thumbStartPosition+1),
-							   (float)(y+1),
-							   (float)(thumbSize-2),
-							   (float)(height-2),
-							   2.0f);
-
-		g.setColour(Colour(0x08000000));
-		g.fillRoundedRectangle((float)(thumbStartPosition+1),
-							   (float)(height/2),
-							   (float)(thumbSize-2),
-							   (float)(height-2),
-							   2.0f);
-	}
-	else
-	{
-		//GradientBrush grad(Colour(0xFFDADCC6), (float)x, (float)0.0f, Colour(0xFFEEECE1), (float)width, 0.0f, false);
-		ColourGradient grad(colours[L"Window Background"].darker(0.25f),
-							(float)x,
-							(float)0.0f,
-							colours[L"Window Background"],
-							(float)width,
-							0.0f,
-							false);
-
-		//g.setBrush(&grad);
-		g.setGradientFill(grad);
-		g.fillRect((float)x, (float)y, (float)width, (float)height);
-
-		g.setColour(Colour(0x30000000));
-		g.fillRect((float)x, (float)y, 1.0f, (float)height);
-		g.fillRect((float)width-1.0f, (float)y, 1.0f, (float)height);
-
-		g.setColour(Colour(0x80000000));
-		g.drawRoundedRectangle((float)(x+1),
-							   (float)(thumbStartPosition+1),
-							   (float)(width-2),
-							   (float)(thumbSize-2),
-							   2.0f,
-							   1.0f);
-		g.setColour(colours[L"Button Colour"]);
-		g.fillRoundedRectangle((float)(x+1),
-							   (float)(thumbStartPosition+1),
-							   (float)(width-2),
-							   (float)(thumbSize-2),
-							   2.0f);
-
-		g.setColour(Colour(0x08000000));
-		g.fillRoundedRectangle((float)(width/2),
-							   (float)(thumbStartPosition+1),
-							   (float)(width-2),
-							   (float)(thumbSize-2),
-							   2.0f);
-	}
+  const auto thumb = vertical
+    ? Rectangle<float>(static_cast<float>(x), static_cast<float>(thumbStartPosition),
+                       static_cast<float>(width), static_cast<float>(thumbSize))
+    : Rectangle<float>(static_cast<float>(thumbStartPosition), static_cast<float>(y),
+                       static_cast<float>(thumbSize), static_cast<float>(height));
+  g.setColour(base.interpolatedWith(ink, hovered || down ? 0.68f : 0.48f));
+  g.fillRoundedRectangle(thumb.reduced(2.0f), 4.0f);
 }
 
 //------------------------------------------------------------------------------
@@ -702,73 +360,30 @@ const Drawable *BranchesLAF::getDefaultFolderImage()
 }
 
 //------------------------------------------------------------------------------
-void BranchesLAF::drawComboBox(Graphics& g,
-							   int width,
-							   int height,
-							   bool isButtonDown,
-							   int buttonX,
-							   int buttonY,
-							   int buttonW,
-							   int buttonH,
-							   ComboBox& box)
+void BranchesLAF::drawComboBox(Graphics& g, int width, int height, bool buttonDown,
+                                int buttonX, int buttonY, int buttonW, int buttonH,
+                                ComboBox& box)
 {
-	float inc;
-	map<String, Colour>& colours = ColourScheme::getInstance().colours;
-
-	g.setColour(colours[L"Text Editor Colour"]);
-	g.fillRect(0, 0, width-buttonW+3, height);
-
-    if (box.isEnabled() && box.hasKeyboardFocus(false))
-    {
-        g.setColour(colours[L"Button Colour"]);
-        g.drawRect(0, 0, width, height, 2);
-    }
-    else
-    {
-        g.setColour(box.findColour(ComboBox::outlineColourId));
-        g.drawRect(0, 0, width-buttonW+3, height);
-    }
-
-    g.setColour(Colour(0x80000000));
-	g.drawRoundedRectangle(buttonX+1.0f,
-						   buttonY+1.0f,
-						   (float)(buttonW-2),
-						   (float)(buttonH-2),
-						   2.0f,
-						   1.0f);
-	g.setColour(colours[L"Button Colour"]);
-	g.fillRoundedRectangle(buttonX+1.0f,
-						   buttonY+1.0f,
-						   (float)(buttonW-2),
-						   (float)(buttonH-2),
-						   2.0f);
-
-	g.setColour(Colour(0x08000000));
-	g.fillRoundedRectangle(buttonX+1.0f,
-						   buttonY+(float)(buttonH/2),
-						   (float)(buttonW-2),
-						   (float)(buttonH-2),
-						   2.0f);
-
-	if(isButtonDown)
-		inc = 1.0f;
-	else
-		inc = 0.0f;
-
-    if(box.isEnabled())
-    {
-        Path tri;
-
-        tri.startNewSubPath(buttonX+(float)(buttonW/2)-(float)(buttonW/4)+inc,
-							buttonY+(float)(buttonH/2)-(float)(buttonH/8)+inc);
-		tri.lineTo(buttonX+(float)(buttonW/2)+inc,
-				   buttonY+(float)(buttonH/2)+(float)(buttonH/8)+inc);
-		tri.lineTo(buttonX+(float)(buttonW/2)+(float)(buttonW/4)+inc,
-				   buttonY+(float)(buttonH/2)-(float)(buttonH/8)+inc);
-
-        g.setColour(colours[L"Vector Colour"]);
-        g.strokePath(tri, PathStrokeType(2.0f));
-    }
+  const auto background = ColourScheme::getInstance().colours[L"Text Editor Colour"];
+  const auto ink = background.contrasting();
+  g.setColour(background);
+  g.fillRect(0, 0, width, height);
+  const bool focused = box.isEnabled() && box.hasKeyboardFocus(false);
+  g.setColour(focused ? ink : background.interpolatedWith(ink, 0.3f));
+  g.drawRect(0, 0, width, height, focused ? 2 : 1);
+  if (buttonDown)
+  {
+    g.setColour(background.interpolatedWith(ink, 0.1f));
+    g.fillRect(buttonX, buttonY + 1, buttonW - 1, buttonH - 2);
+  }
+  const auto cx = buttonX + buttonW * 0.5f;
+  const auto cy = buttonY + buttonH * 0.5f;
+  Path chevron;
+  chevron.startNewSubPath(cx - 4.5f, cy - 2.0f);
+  chevron.lineTo(cx, cy + 2.5f);
+  chevron.lineTo(cx + 4.5f, cy - 2.0f);
+  g.setColour(ink.withAlpha(box.isEnabled() ? 0.8f : 0.3f));
+  g.strokePath(chevron, PathStrokeType(1.7f, PathStrokeType::curved, PathStrokeType::rounded));
 }
 
 //------------------------------------------------------------------------------

@@ -1,0 +1,113 @@
+#pragma once
+
+#include "../JuceLibraryCode/JuceHeader.h"
+#include "ColourScheme.h"
+
+class FlatControlButton final : public Button
+{
+public:
+  enum class Kind { edit, midi, bypass, play, returnToZero, previousPatch, nextPatch };
+
+  FlatControlButton(const String& name, const String& tooltip, Kind type)
+    : Button(name), kind(type)
+  {
+    setTooltip(tooltip);
+    switch (kind)
+    {
+      case Kind::edit: break;
+      case Kind::midi:
+        normal = makeIcon(
+          "<circle cx='12' cy='12' r='9.3' fill='none' stroke='#000000' stroke-width='1.7'/>"
+          "<path d='M10 3v2.2h4V3' fill='none' stroke='#000000' stroke-width='1.7'/>"
+          "<g fill='#000000'><circle cx='6.8' cy='10.3' r='1.35'/>"
+          "<circle cx='8.5' cy='14.5' r='1.35'/><circle cx='12' cy='16.3' r='1.35'/>"
+          "<circle cx='15.5' cy='14.5' r='1.35'/><circle cx='17.2' cy='10.3' r='1.35'/></g>");
+        break;
+      case Kind::bypass:
+        normal = makeBypassIcon("#f5f4f7");
+        toggled = makeBypassIcon("#ffdb39");
+        break;
+      case Kind::play:
+        normal = makeIcon("<path fill='#000000' d='M7 4v16l13-8z'/>");
+        toggled = makeIcon("<path fill='#000000' d='M6 4h4v16H6z M14 4h4v16h-4z'/>");
+        break;
+      case Kind::returnToZero:
+        normal = makeIcon("<path fill='#000000' d='M4 5h2.5v14H4z M19 5v14L8 12z'/>");
+        break;
+      case Kind::previousPatch:
+        normal = makeIcon("<path d='M5 12h14' fill='none' stroke='#000000' stroke-width='2'/>");
+        break;
+      case Kind::nextPatch:
+        normal = makeIcon("<path d='M5 12h14 M12 5v14' fill='none' stroke='#000000' stroke-width='2'/>");
+        break;
+    }
+  }
+
+  void paintButton(Graphics& g, bool highlighted, bool down) override
+  {
+    auto& colours = ColourScheme::getInstance().colours;
+    const bool patch = kind == Kind::previousPatch || kind == Kind::nextPatch;
+    const bool transport = kind == Kind::play || kind == Kind::returnToZero || patch;
+    const auto background = colours[transport ? L"Window Background" : L"Plugin Background"];
+    auto ink = background.contrasting(colours[L"Text Colour"], 0.55f);
+    const auto bounds = getLocalBounds().toFloat();
+    if (highlighted || down || hasKeyboardFocus(true))
+    {
+      g.setColour(background.interpolatedWith(ink, down ? 0.17f : 0.09f));
+      if (transport)
+      {
+        g.fillRect(bounds);
+        g.setColour(ink);
+        g.drawRect(bounds, 2.0f);
+      }
+      else
+        g.fillRoundedRectangle(bounds.reduced(1.0f), 4.0f);
+    }
+    const bool active = getToggleState();
+    if (kind == Kind::bypass && active)
+    {
+      g.setColour(Colour(down || highlighted ? 0xffffdb39 : 0xffffe66a));
+      g.fillRoundedRectangle(bounds.withSizeKeepingCentre(20.0f, 20.0f), 3.0f);
+      ink = Colour(0xff715917);
+    }
+    if (kind == Kind::edit)
+    {
+      g.setColour(ink);
+      g.setFont(Font(24.0f, Font::bold));
+      g.drawText("e", getLocalBounds().translated(0, -2), Justification::centred);
+      return;
+    }
+    auto& icon = active && toggled != nullptr ? toggled : normal;
+    auto& previousInk = active && toggled != nullptr ? toggledInk : normalInk;
+    if (icon == nullptr) return;
+    if (previousInk != ink)
+    {
+      icon->replaceColour(previousInk, ink);
+      previousInk = ink;
+    }
+    const float size = patch ? 16.0f : transport ? 20.0f : kind == Kind::midi ? 18.432f : 15.36f;
+    const auto origin = bounds.withSizeKeepingCentre(size, size).getPosition();
+    icon->draw(g, 1.0f, AffineTransform::scale(size / 24.0f).translated(origin.x, origin.y));
+  }
+
+private:
+  static std::unique_ptr<Drawable> makeIcon(const String& content)
+  {
+    const auto xml = XmlDocument::parse(
+      "<svg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24'>"
+      + content + "</svg>");
+    return xml != nullptr ? Drawable::createFromSVG(*xml) : nullptr;
+  }
+
+  static std::unique_ptr<Drawable> makeBypassIcon(const String& fill)
+  {
+    return makeIcon("<g fill='none' stroke='#000000' stroke-width='1.75' "
+      "stroke-linecap='round' stroke-linejoin='round'><path d='M2 14h4 M18 14h4'/>"
+      "<rect x='6' y='10' width='12' height='9' rx='1' fill='" + fill + "'/>"
+      "<path d='M2 10V5h20v5'/></g>");
+  }
+
+  Kind kind;
+  std::unique_ptr<Drawable> normal, toggled;
+  Colour normalInk = Colours::black, toggledInk = Colours::black;
+};

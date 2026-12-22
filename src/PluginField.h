@@ -77,6 +77,7 @@ class PluginField : public Component,
   void movePluginDrag(Point<int> position);
   void endPluginDrag();
   void clearPluginSelection();
+  void resizeToFitPlugins();
   Colour getPinColour(const PluginPinComponent&) const;
 	enum class RoutingHighlight { idle, connected, available, hovered };
 	RoutingHighlight getRoutingHighlight(const PluginComponent&, int port) const;

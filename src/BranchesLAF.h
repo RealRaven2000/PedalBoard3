@@ -43,15 +43,8 @@ class BranchesLAF : public LookAndFeel_V2
 						bool isMouseOverButton,
 						bool isButtonDown);
 
-	///	Draws the scrollbar buttons.
-	void drawScrollbarButton(Graphics &g,
-							 ScrollBar &scrollbar,
-							 int width,
-							 int height,
-							 int buttonDirection,
-							 bool isScrollbarVertical,
-							 bool isMouseOverButton,
-							 bool isButtonDown);
+  bool areScrollbarButtonsVisible() override { return false; }
+  int getDefaultScrollbarWidth() override { return 11; }
 	///	Draws the scrollbar.
 	void drawScrollbar(Graphics &g,
 					   ScrollBar &scrollbar,

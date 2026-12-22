@@ -44,7 +44,7 @@ class App : public JUCEApplication
 	void shutdown();
 
 	///	Returns the name of the application (duh...).
-	const String getApplicationName() {return L"Pedalboard 2";};
+  const String getApplicationName() override { return PEDALBOARD_APPLICATION_NAME; }
 	///	Returns the current version.
   const String getApplicationVersion() override { return PEDALBOARD_PRODUCT_VERSION_TEXT; }
 	///	Whether or not we want to allow more than one instance to run.

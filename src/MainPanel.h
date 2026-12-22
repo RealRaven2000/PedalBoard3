@@ -215,8 +215,6 @@ private:
 	 */
 	void switchPatch(int newPatch, bool savePrev = true, bool reloadPatch = false);
 
-	///	Helper method to load an SVG file from a binary chunk of data.
-	Drawable *loadSVGFromMemory(const void *dataToInitialiseFrom, size_t sizeInBytes);
 
 	///	The IDs of the three timers.
 	enum
@@ -258,11 +256,6 @@ private:
 	///	Used to switch patches via Midi Program Changes.
 	int programChangePatch;
 
-	///	The two drawables we use for the playButton.
-	ScopedPointer<Drawable> playImage;
-	ScopedPointer<Drawable> pauseImage;
-	///	Whether the playPauseButton is currently displaying the play icon.
-	bool playing;
 
 	///	Used to compensate for the stupid way the combo box handles the user editing its text.
 	int lastCombo;
@@ -352,14 +345,14 @@ private:
 
     //==============================================================================
     Label* patchLabel;
-    TextButton* prevPatch;
-    TextButton* nextPatch;
+    Button* prevPatch;
+    Button* nextPatch;
     ComboBox* patchComboBox;
     Viewport* viewport;
     Slider* cpuSlider;
     Label* cpuLabel;
-    DrawableButton* playButton;
-    DrawableButton* rtzButton;
+    Button* playButton;
+    Button* rtzButton;
     Label* tempoLabel;
     TextEditor* tempoEditor;
     ArrowButton* tapTempoButton;

@@ -301,19 +301,42 @@ void PluginField::changeListenerCallback(ChangeBroadcaster *source)
 
 	if(pluginComp)
 	{
-		Point<int> fieldSize(getWidth(), getHeight());
-		Point<int> pluginPos = pluginComp->getPosition();
-		Point<int> pluginSize(pluginComp->getWidth(), pluginComp->getHeight());
-
-		if((pluginPos.getX()+pluginSize.getX()) > fieldSize.getX())
-			fieldSize.setX((pluginPos.getX()+pluginSize.getX()));
-		if((pluginPos.getY()+pluginSize.getY()) > fieldSize.getY())
-			fieldSize.setY((pluginPos.getY()+pluginSize.getY()));
-
-		setSize(fieldSize.getX(), fieldSize.getY());
     triggerAsyncUpdate();
 		repaint();
 	}
+}
+
+void PluginField::resizeToFitPlugins()
+{
+  Point<int> extent;
+  for (auto* child : getChildren())
+    if (auto* plugin = dynamic_cast<PluginComponent*>(child))
+      if (plugin->isVisible())
+      {
+        extent.x = jmax(extent.x, plugin->getRight());
+        extent.y = jmax(extent.y, plugin->getBottom());
+      }
+
+  auto available = Point<int>(getWidth(), getHeight());
+  if (auto* viewport = findParentComponentOfClass<Viewport>())
+  {
+    available = { viewport->getWidth(), viewport->getHeight() };
+    const auto bar = viewport->getScrollBarThickness();
+    // Account for the space occupied by a necessary scrollbar. Merely filling
+    // the viewport must never make the other scrollbar appear.
+    const bool horizontal = extent.x > available.x;
+    const bool vertical = extent.y > available.y;
+    const bool showHorizontal = horizontal || (vertical && extent.x > available.x - bar);
+    const bool showVertical = vertical || (horizontal && extent.y > available.y - bar);
+    if (showVertical) available.x = jmax(0, available.x - bar);
+    if (showHorizontal) available.y = jmax(0, available.y - bar);
+    // Clamp against the new scroll range before shrinking the component.
+    // Otherwise an old negative origin can make JUCE reserve both bars.
+    const auto position = viewport->getViewPosition();
+    viewport->setViewPosition(jlimit(0, jmax(0, extent.x - available.x), position.x),
+                              jlimit(0, jmax(0, extent.y - available.y), position.y));
+  }
+  setSize(jmax(extent.x, available.x), jmax(extent.y, available.y));
 }
 
 //------------------------------------------------------------------------------
@@ -2065,6 +2088,8 @@ void PluginField::handleAsyncUpdate()
 {
   if (!deferCableRouting)
     refreshCableRouting();
+  else
+    resizeToFitPlugins();
 }
 
 void PluginField::beginPluginDrag(PluginComponent& plugin)
@@ -2169,7 +2194,6 @@ void PluginField::refreshCableRouting()
 
   std::vector<PluginConnection*> cables;
   std::vector<Rectangle<float>> obstacles;
-  auto area = getLocalBounds().toFloat();
   const auto connections = signalPath->getConnections();
   for (auto* child : getChildren())
   {
@@ -2177,7 +2201,6 @@ void PluginField::refreshCableRouting()
     {
       plugin->updateConnectedPorts(connections);
       obstacles.push_back(plugin->getBounds().toFloat());
-      area = area.getUnion(plugin->getBounds().toFloat().expanded(100.0f));
     }
     else if (auto* cable = dynamic_cast<PluginConnection*>(child))
     {
@@ -2186,6 +2209,10 @@ void PluginField::refreshCableRouting()
       cables.push_back(cable);
     }
   }
+  resizeToFitPlugins();
+  auto area = getLocalBounds().toFloat();
+  for (const auto& obstacle : obstacles)
+    area = area.getUnion(obstacle.expanded(100.0f));
   std::sort(cables.begin(), cables.end(), [](const auto* a, const auto* b)
   {
     return a->routingOrder < b->routingOrder;
@@ -2240,10 +2267,9 @@ void PluginField::refreshCableRouting()
     groups.push_back(std::move(group));
   }
 
-  // Allow cable loops beyond the outermost plugin while keeping the route
-  // inside the scrollable field. Never force a loop into negative coordinates.
+  // Allow routing clearance near outermost plugins. Cable bounds do not
+  // enlarge the scrollable field.
   area = Rectangle<float>(0.0f, 0.0f, area.getRight(), area.getBottom());
-  auto fieldSize = Point<int>(getWidth(), getHeight());
   for (auto& group : groups)
   {
     const auto install = [&](size_t index, const Path& path)
@@ -2251,8 +2277,6 @@ void PluginField::refreshCableRouting()
       const auto& endpoints = group.endpoints[index];
       auto* cable = group.cables[index];
       cable->setRoutedPath(path, endpoints.start.x <= endpoints.end.x);
-      fieldSize.x = jmax(fieldSize.x, cable->getRight());
-      fieldSize.y = jmax(fieldSize.y, cable->getBottom());
     };
     const bool crossed = group.endpoints.size() == 2
       && (group.endpoints[0].start.y - group.endpoints[1].start.y)
@@ -2278,8 +2302,6 @@ void PluginField::refreshCableRouting()
         install(i, result.paths[i]);
     }
   }
-  if (fieldSize.x != getWidth() || fieldSize.y != getHeight())
-    setSize(fieldSize.x, fieldSize.y);
 
   // Follow the established signal path before assigning hues to additional
   // branches. At a merge the first path through the processor remains in use.

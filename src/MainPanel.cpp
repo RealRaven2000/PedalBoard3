@@ -22,7 +22,7 @@
 //[Headers] You can add your own extra header files here...
 #include "App.h"
 #include "Images.h"
-#include "Vectors.h"
+#include "FlatControls.h"
 #include "LogFile.h"
 #include "AboutPage.h"
 #include "LogDisplay.h"
@@ -54,6 +54,27 @@ File MainPanel::lastDocument = File();
 
 namespace
 {
+class CpuMeterSlider final : public Slider
+{
+public:
+  CpuMeterSlider() : Slider("cpuSlider") {}
+
+  void paint(Graphics& g) override
+  {
+    auto& colours = ColourScheme::getInstance().colours;
+    const auto background = colours[L"Window Background"];
+    const auto configured = background.overlaidWith(colours[L"CPU Meter Colour"]);
+    const auto foreground = background.contrasting(configured, 0.4f);
+    const auto bounds = getLocalBounds();
+    g.setColour(background);
+    g.fillRect(bounds);
+    g.setColour(foreground);
+    g.drawRect(bounds, 1);
+    const auto inside = bounds.reduced(1);
+    g.fillRect(inside.withWidth(roundToInt(inside.getWidth() * getValue())));
+  }
+};
+
 class PedalboardPluginListComponent final : public PluginListComponent
 {
 public:
@@ -204,14 +225,10 @@ MainPanel::MainPanel (ApplicationCommandManager *appManager)
     patchLabel->setColour (TextEditor::textColourId, Colours::black);
     patchLabel->setColour (TextEditor::backgroundColourId, Colour (0x0));
 
-    addAndMakeVisible (prevPatch = new TextButton (L"prevPatch"));
-    prevPatch->setButtonText (L"-");
-    prevPatch->setConnectedEdges (Button::ConnectedOnRight);
+    addAndMakeVisible (prevPatch = new FlatControlButton ("prevPatch", "Previous patch", FlatControlButton::Kind::previousPatch));
     prevPatch->addListener (this);
 
-    addAndMakeVisible (nextPatch = new TextButton (L"nextPatch"));
-    nextPatch->setButtonText (L"+");
-    nextPatch->setConnectedEdges (Button::ConnectedOnLeft);
+    addAndMakeVisible (nextPatch = new FlatControlButton ("nextPatch", "Next patch", FlatControlButton::Kind::nextPatch));
     nextPatch->addListener (this);
 
     addAndMakeVisible (patchComboBox = new ComboBox (L"patchComboBox"));
@@ -224,8 +241,11 @@ MainPanel::MainPanel (ApplicationCommandManager *appManager)
     patchComboBox->addListener (this);
 
     addAndMakeVisible (viewport = new Viewport (L"new viewport"));
+    viewport->setScrollBarThickness(11);
+    viewport->getHorizontalScrollBar().setAutoHide(true);
+    viewport->getVerticalScrollBar().setAutoHide(true);
 
-    addAndMakeVisible (cpuSlider = new Slider (L"cpuSlider"));
+    addAndMakeVisible (cpuSlider = new CpuMeterSlider());
     cpuSlider->setRange (0, 1, 0);
     cpuSlider->setSliderStyle (Slider::LinearBar);
     cpuSlider->setTextBoxStyle (Slider::NoTextBox, true, 80, 20);
@@ -239,10 +259,10 @@ MainPanel::MainPanel (ApplicationCommandManager *appManager)
     cpuLabel->setColour (TextEditor::textColourId, Colours::black);
     cpuLabel->setColour (TextEditor::backgroundColourId, Colour (0x0));
 
-    addAndMakeVisible (playButton = new DrawableButton ("playButton", DrawableButton::ImageOnButtonBackground));
+    addAndMakeVisible (playButton = new FlatControlButton ("playButton", "Play (main transport)", FlatControlButton::Kind::play));
     playButton->setName (L"playButton");
 
-    addAndMakeVisible (rtzButton = new DrawableButton ("rtzButton", DrawableButton::ImageOnButtonBackground));
+    addAndMakeVisible (rtzButton = new FlatControlButton ("rtzButton", "Return to zero (main transport)", FlatControlButton::Kind::returnToZero));
     rtzButton->setName (L"rtzButton");
 
     addAndMakeVisible (tempoLabel = new Label (L"tempoLabel",
@@ -257,9 +277,13 @@ MainPanel::MainPanel (ApplicationCommandManager *appManager)
     tempoEditor->setMultiLine (false);
     tempoEditor->setReturnKeyStartsNewLine (false);
     tempoEditor->setReadOnly (false);
-    tempoEditor->setScrollbarsShown (true);
+    tempoEditor->setScrollbarsShown (false);
     tempoEditor->setCaretVisible (true);
     tempoEditor->setPopupMenuEnabled (true);
+    tempoEditor->setFont (Font(14.0f, Font::bold));
+    tempoEditor->setBorder(BorderSize<int>(1));
+    tempoEditor->setIndents(1, 1);
+    tempoEditor->setJustification(Justification::centred);
     tempoEditor->setText (L"120.00");
 
     addAndMakeVisible (tapTempoButton = new ArrowButton (L"tapTempoButton", 0.0, Colour(0x40000000)));
@@ -270,7 +294,6 @@ MainPanel::MainPanel (ApplicationCommandManager *appManager)
 
 	//Logger::setCurrentLogger(this);
 
-	Colour buttonCol = ColourScheme::getInstance().colours[L"Button Colour"];
 
 	patches.add(0);
 
@@ -291,27 +314,7 @@ MainPanel::MainPanel (ApplicationCommandManager *appManager)
 
 	//So the user can't drag the cpu meter.
 	cpuSlider->setInterceptsMouseClicks(false, true);
-	cpuSlider->setColour(Slider::thumbColourId, ColourScheme::getInstance().colours[L"CPU Meter Colour"]);
-
-	//Setup the DrawableButton images.
-	playImage = loadSVGFromMemory(Vectors::playbutton_svg,
-								  Vectors::playbutton_svgSize);
-	pauseImage = loadSVGFromMemory(Vectors::pausebutton_svg,
-								   Vectors::pausebutton_svgSize);
-	playButton->setImages(playImage);
-	playButton->setColour(DrawableButton::backgroundColourId,
-						  buttonCol);
-	playButton->setColour(DrawableButton::backgroundOnColourId,
-						  buttonCol);
 	playButton->addListener(this);
-
-	ScopedPointer<Drawable> rtzImage(loadSVGFromMemory(Vectors::rtzbutton_svg,
-													   Vectors::rtzbutton_svgSize));
-	rtzButton->setImages(rtzImage);
-	rtzButton->setColour(DrawableButton::backgroundColourId,
-						 buttonCol);
-	rtzButton->setColour(DrawableButton::backgroundOnColourId,
-						 buttonCol);
 	rtzButton->addListener(this);
 
 	MainTransport::getInstance()->registerTransport(this);
@@ -494,17 +497,9 @@ MainPanel::~MainPanel()
 void MainPanel::paint (Graphics& g)
 {
     //[UserPrePaint] Add your own custom painting code here..
-
-	Colour tempCol = ColourScheme::getInstance().colours[L"Button Colour"];
-
-	playButton->setColour(DrawableButton::backgroundColourId,
-						  tempCol);
-	playButton->setColour(DrawableButton::backgroundOnColourId,
-						  tempCol);
-	rtzButton->setColour(DrawableButton::backgroundColourId,
-						 tempCol);
-	rtzButton->setColour(DrawableButton::backgroundOnColourId,
-						 tempCol);
+    const auto fieldColour = ColourScheme::getInstance().colours[L"Field Background"];
+    viewport->getHorizontalScrollBar().setColour(ScrollBar::backgroundColourId, fieldColour);
+    viewport->getVerticalScrollBar().setColour(ScrollBar::backgroundColourId, fieldColour);
 
     //[/UserPrePaint]
 
@@ -519,30 +514,27 @@ void MainPanel::paint (Graphics& g)
 
 void MainPanel::resized()
 {
-    patchLabel->setBounds (8, getHeight() - 33, 48, 24);
-    prevPatch->setBounds (264, getHeight() - 33, 24, 24);
-    nextPatch->setBounds (288, getHeight() - 33, 24, 24);
-    patchComboBox->setBounds (56, getHeight() - 33, 200, 24);
+    const auto toolbarY = getHeight() - 33;
+    patchLabel->setBounds (8, toolbarY, 48, 24);
+    patchComboBox->setBounds (56, toolbarY, 160, 24);
+    prevPatch->setBounds (222, toolbarY, 24, 24);
+    nextPatch->setBounds (248, toolbarY, 24, 24);
     viewport->setBounds (0, 0, getWidth() - 0, getHeight() - 40);
-    cpuSlider->setBounds (getWidth() - 156, getHeight() - 33, 150, 24);
-    cpuLabel->setBounds (getWidth() - 236, getHeight() - 33, 78, 24);
-    playButton->setBounds (proportionOfWidth (0.5000f) - ((36) / 2), getHeight() - 38, 36, 36);
-    rtzButton->setBounds ((proportionOfWidth (0.5000f) - ((36) / 2)) + 38, getHeight() - 32, 24, 24);
-    tempoLabel->setBounds ((proportionOfWidth (0.5000f) - ((36) / 2)) + -151, getHeight() - 33, 64, 24);
-    tempoEditor->setBounds ((proportionOfWidth (0.5000f) - ((36) / 2)) + -87, getHeight() - 33, 52, 24);
-    tapTempoButton->setBounds ((proportionOfWidth (0.5000f) - ((36) / 2)) + -31, getHeight() - 27, 10, 16);
+    const auto transportX = jmax(429, getWidth() / 2 - 32);
+    tempoLabel->setBounds (transportX - 151, toolbarY, 58, 24);
+    tempoEditor->setBounds (transportX - 93, toolbarY, 70, 24);
+    tapTempoButton->setBounds (transportX - 20, toolbarY + 4, 10, 16);
+    rtzButton->setBounds (transportX, toolbarY - 4, 32, 32);
+    playButton->setBounds (transportX + 34, toolbarY - 4, 32, 32);
+    const auto meterWidth = jlimit(0, 150, getWidth() - transportX - 160);
+    cpuSlider->setBounds (getWidth() - meterWidth - 6, toolbarY, meterWidth, 24);
+    cpuLabel->setBounds (getWidth() - meterWidth - 86, toolbarY, 78, 24);
+    cpuSlider->setVisible(meterWidth > 0);
+    cpuLabel->setVisible(meterWidth > 0);
     //[UserResized] Add your own custom resize handling here..
 
-	int x, y;
-	Component *field = viewport->getViewedComponent();
-
-	x = field->getWidth();
-	y = field->getHeight();
-	if(field->getWidth() < getWidth())
-		x = getWidth();
-	if(field->getHeight() < (getHeight()-40))
-		y = getHeight()-40;
-	field->setSize(x, y);
+    if (auto* field = dynamic_cast<PluginField*>(viewport->getViewedComponent()))
+      field->resizeToFitPlugins();
 
     //[/UserResized]
 }
@@ -1311,7 +1303,6 @@ void MainPanel::timerCallback(int timerId)
 	switch(timerId)
 	{
 		case CpuTimer:
-			cpuSlider->setColour(Slider::thumbColourId, ColourScheme::getInstance().colours[L"CPU Meter Colour"]);
 			cpuSlider->setValue(deviceManager.getCpuUsage());
 
 			/*if(programChangePatch != currentPatch)
@@ -1375,10 +1366,9 @@ void MainPanel::changeListenerCallback(ChangeBroadcaster *changedObject)
 
 	if(changedObject == MainTransport::getInstance())
 	{
-		if(MainTransport::getInstance()->getState())
-			playButton->setImages(pauseImage);
-		else
-			playButton->setImages(playImage);
+    const bool playing = MainTransport::getInstance()->getState();
+    playButton->setToggleState(playing, dontSendNotification);
+    playButton->setTooltip(playing ? "Pause (main transport)" : "Play (main transport)");
 
 		//To decrement the counter.
 		MainTransport::getInstance()->getReturnToZero();
@@ -1773,17 +1763,6 @@ void MainPanel::switchPatchFromProgramChange(int newPatch)
 	outFile.write(temp.getAddress(), temp.length());
 	outFile.write(endline.toUTF8().getAddress(), endline.toUTF8().length());
 }*/
-
-//------------------------------------------------------------------------------
-Drawable *MainPanel::loadSVGFromMemory(const void *dataToInitialiseFrom,
-									   size_t sizeInBytes)
-{
-	MemoryBlock memBlock(dataToInitialiseFrom, sizeInBytes);
-	XmlDocument doc(memBlock.toString());
-	auto svgData = doc.getDocumentElement();
-
-  return svgData ? Drawable::createFromSVG(*svgData).release() : nullptr;
-}
 
 //[/MiscUserCode]
 

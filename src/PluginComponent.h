@@ -167,7 +167,7 @@ class PluginComponent : public Component,
   Array<int> visibleInputs, visibleOutputs;
   TextButton* inputPortMenu = nullptr;
   TextButton* outputPortMenu = nullptr;
-	int portTop() const { return hasInsertHandle() ? 43 : 25; }
+  int portTop() const { return hasInsertHandle() ? (compactPorts ? 29 : 43) : 25; }
 	std::vector<StereoPort> stereoPorts;
 	bool routingMouseDown = false;
 	bool unpatchMouseDown = false, insertHandleHovered = false;
@@ -178,11 +178,11 @@ class PluginComponent : public Component,
 	///	The title label.
 	Label *titleLabel;
 	///	Button to open the plugin's editor.
-	TextButton *editButton;
+	Button *editButton;
 	///	Button to open the plugin's mappings editor.
-	TextButton *mappingsButton;
+	Button *mappingsButton;
 	///	Button to bypass the plugin
-	DrawableButton *bypassButton;
+	Button *bypassButton;
 	///	Button to delete the plugin.
 	DrawableButton *deleteButton;
 

@@ -125,7 +125,7 @@ void App::showTrayIcon(bool val)
 //------------------------------------------------------------------------------
 //------------------------------------------------------------------------------
 StupidWindow::StupidWindow(const String& commandLine, bool startHidden):
-DocumentWindow(L"Pedalboard 2", Colours::black, DocumentWindow::allButtons)
+DocumentWindow(PEDALBOARD_APPLICATION_NAME, Colours::black, DocumentWindow::allButtons)
 {
 	//Make sure we've loaded all the available plugin formats before we create
 	//the main panel.
