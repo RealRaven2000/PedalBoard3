@@ -35,20 +35,20 @@
       overflow: hidden;
     }
     #board { display: block; width: 100%; touch-action: none; }
-    .node { cursor: grab; outline: none; }
-    .node:active { cursor: grabbing; }
+    .node { cursor: default; outline: none; }
+    .title-bar:active { cursor: grabbing; }
     .node:focus-visible .panel { stroke: #4231b4; stroke-width: 3; }
     .panel { fill: #fff; stroke: #373145; stroke-width: 1; }
-    .title-bar { fill: #aaa5fa; }
+    .title-bar { cursor: grab; fill: #aaa5fa; }
     .node text { fill: #151421; user-select: none; pointer-events: none; }
-    .pin { stroke: #3a6956; stroke-width: 1; }
-    .pair-handle { fill: #e0f7e9; stroke: #62a881; }
+    .pin { pointer-events: none; stroke: #3a6956; stroke-width: 1; }
+    .pair-handle circle { fill: #e0f7e9; stroke: #62a881; }
     .pair-handle { cursor: crosshair; }
     .insert { fill: #f8d7e5; stroke: #c480a1; cursor: default; }
     .insert.ready { cursor: pointer; }
-    .eligible, .pair-handle.target { stroke: #f8790a; stroke-width: 3; }
-    .insert.target, .ready:hover { fill: #cf233d; stroke: #991329; }
-    .insert.target + text, .ready:hover + text { fill: white; }
+    .eligible circle, .pair-handle.target circle { stroke: #f8790a; stroke-width: 3; }
+    .insert.target circle, .ready:hover circle { fill: #cf233d; stroke: #991329; }
+    .insert.target text, .ready:hover text { fill: white; }
     .split .cable-wire { stroke: #ff922b; stroke-width: 10; }
     .split .cable-outline { stroke: #782e00; stroke-width: 14; }
     .pair-symbol { fill: #317950; font-size: 12px; font-weight: 600; }
@@ -95,7 +95,7 @@
     <p class="help">Drag a green = to the opposite green connector to wire stereo.
       Drag a connected output = to a free ⊥ to split the nearest orange-highlighted pair.
       Tap ⊥ on a plugin with one stereo pair in and out to reconnect its neighbours.</p>
-    <p class="help">Drag the plugin boxes or move a focused box with the arrow
+    <p class="help">Drag a plugin by its caption bar or move a focused box with the arrow
       keys. Hover a cable to trace its stereo pair, then click a channel to
       select it. Switch routing modes to compare the same layout.</p>
   </main>
@@ -673,7 +673,7 @@
         });
         for (const button of svg.querySelectorAll('[data-insert]')) {
           button.classList.toggle('ready', unpatchable(button.dataset.insert));
-          button.nextElementSibling.textContent = '⊥';
+          button.querySelector('text').textContent = '⊥';
         }
         updatePinColors(colors);
         highlightCables();
@@ -721,7 +721,7 @@
       // Measure both rendered wires, including detours, only on target entry.
       function nearestPair(target) {
         const n = node(target.dataset.insert);
-        const point = { x: n.x + n.w / 2, y: n.y + 30 };
+        const point = { x: n.x + n.w / 2, y: n.y + 36 };
         let best = Infinity, closest;
         for (const route of outgoing(patch.source).filter(stereo)) {
           for (const channel of route.channels) {
@@ -823,7 +823,7 @@
           n.audioPins = { input: [], output: [] };
           element('rect', { class: 'panel', width: n.w, height: n.h,
             rx: 7 }, g);
-          element('path', { class: 'title-bar',
+          const caption = element('path', { class: 'title-bar',
             d: 'M 7,1 H ' + (n.w - 7) + ' Q ' + (n.w - 1) +
                ',1 ' + (n.w - 1) + ',7 V 24 H 1 V 7 Q 1,1 7,1 Z' }, g);
           const plugin = n.inputs.length && n.outputs.length;
@@ -834,25 +834,30 @@
             'text-anchor': plugin ? 'start' : 'middle',
             'font-size': 14, 'font-weight': 700 }, g, n.title);
           if (plugin) {
-            const button = element('circle', { cx: n.w / 2, cy: 30, r: 10,
+            const button = element('g', {
               class: 'insert', 'data-insert': n.id }, g);
-            button.addEventListener('pointerdown', e => e.stopPropagation());
+            element('rect', { x: n.w / 2 - 24, y: 24, width: 48, height: 36,
+              fill: 'transparent', stroke: 'none' }, button);
+            element('circle', { cx: n.w / 2, cy: 36, r: 11 }, button);
             button.addEventListener('click', () => unpatch(n.id));
             button.addEventListener('pointerenter', () => {
-              if (unpatchable(n.id)) button.nextElementSibling.textContent = '×';
+              if (unpatchable(n.id)) button.querySelector('text').textContent = '×';
             });
-            button.addEventListener('pointerleave', () => button.nextElementSibling.textContent = '⊥');
-            element('text', { x: n.w / 2, y: 34, 'text-anchor': 'middle',
-              'font-size': 10 }, g, '⊥');
+            button.addEventListener('pointerleave', () => button.querySelector('text').textContent = '⊥');
+            element('text', { x: n.w / 2, y: 40, 'text-anchor': 'middle',
+              'font-size': 14 }, button, '⊥');
           }
           for (const output of [false, true]) {
             const ports = output ? n.outputs : n.inputs;
             const x = output ? n.w : 0;
             if (ports.length) {
               const handleX = output ? n.w - 18 : 18;
-              const handle = element('circle', { 'data-node': n.id,
-                'data-side': output ? 'out' : 'in', class: 'pair-handle', cx: handleX, cy: 50.5,
-                r: 10 }, g);
+              const handle = element('g', { 'data-node': n.id,
+                'data-side': output ? 'out' : 'in', class: 'pair-handle' }, g);
+              // Keep a finger-sized hit area below the caption at tablet scale.
+              element('rect', { x: handleX - 26, y: 24.5, width: 52, height: 52,
+                fill: 'transparent' }, handle);
+              element('circle', { cx: handleX, cy: 50.5, r: 11 }, handle);
               handle.addEventListener('pointerdown', e => startPatch(e, n, output));
               element('text', { class: 'pair-symbol', x: handleX, y: 54.5,
                 'text-anchor': 'middle' }, g, '=');
@@ -878,7 +883,7 @@
                 'text-anchor': 'middle', 'font-size': 12 }, g, label);
             }
           }
-          g.addEventListener('pointerdown', event => {
+          caption.addEventListener('pointerdown', event => {
             if (patch || drag || event.button !== 0) return;
             const p = pointer(event);
             const connected = routes.some(route => route.from === n.id || route.to === n.id);
