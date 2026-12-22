@@ -101,8 +101,8 @@
       Drag a connected output = to a free ⊥ to split the nearest orange-highlighted pair.
       Tap ⊥ on a plugin with one stereo pair in and out to reconnect its neighbours.</p>
     <p class="help">Drag a plugin by its caption bar or move a focused box with the arrow
-      keys. Hover a cable to trace its stereo pair, then click a channel to
-      select it. Switch routing modes to compare the same layout.</p>
+      keys. Tap or click a cable to bring its stereo pair to the front and select
+      that channel. Tap again to clear the selection. Switch routing modes to compare the same layout.</p>
   </main>
 
   <script>
@@ -512,6 +512,11 @@
           highlightCables();
         });
         hit.addEventListener('click', () => {
+          // Raise the pair in SVG paint order without changing routing priority.
+          for (const sibling of [...cableLayer.children])
+            if (sibling !== g && sibling.dataset.route === route.id) cableLayer.append(sibling);
+          cableLayer.append(g);
+          updatePinColors();
           selected = selected === key ? null : key;
           updateSelection();
           highlightCables();
@@ -627,7 +632,7 @@
             (node(route.from).color || defaultColor) : defaultColor]));
       }
 
-      function updatePinColors(colors) {
+      function updatePinColors() {
         for (const n of nodes) {
           for (const pinElement of [...n.audioPins.input, ...n.audioPins.output])
             pinElement.setAttribute('fill', defaultColor);
@@ -638,7 +643,7 @@
         for (const g of cableLayer.children) {
           const route = routeById.get(g.dataset.route);
           const channel = Number(g.dataset.channel);
-          const color = colors.get(route.id);
+          const color = g.querySelector('.cable-wire').getAttribute('stroke');
           node(route.from).audioPins.output[channel].setAttribute('fill', color);
           node(route.to).audioPins.input[channel].setAttribute('fill', color);
         }
@@ -680,7 +685,7 @@
           button.classList.toggle('ready', unpatchable(button.dataset.insert));
           button.querySelector('text').textContent = '⊥';
         }
-        updatePinColors(colors);
+        updatePinColors();
         highlightCables();
       }
 
