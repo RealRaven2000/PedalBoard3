@@ -51,6 +51,11 @@
     .pair-handle { cursor: crosshair; }
     .insert { fill: #f8d7e5; stroke: #c480a1; cursor: default; }
     .insert.ready { cursor: pointer; }
+    .insert.undo-ready { cursor: pointer; }
+    .insert.undo-ready circle { fill: #ffc471; stroke: #b86610; }
+    .insert.undo-ready text { fill: #663506; }
+    .insert.undo-ready:not(.eligible):hover circle { fill: #e8790d; stroke: #a55308; }
+    .insert.undo-ready:not(.eligible):hover text { fill: #fff; }
     .eligible circle, .pair-handle.target circle { stroke: #f8790a; stroke-width: 3; }
     .insert.target circle, .ready:hover circle { fill: #cf233d; stroke: #991329; }
     .insert.target text, .ready:hover text { fill: white; }
@@ -75,21 +80,24 @@
     .node.exchange-highlight .exchange-outline { display: block; }
     #menuOverlay { position: fixed; inset: 0; z-index: 10; }
     #cableMenu {
-      position: absolute; width: min(280px, calc(100vw - 16px));
+      position: absolute; width: min(232px, calc(100vw - 16px));
       max-height: calc(100vh - 16px); overflow: auto;
-      border: 1px solid #d9d9e3; border-radius: 14px;
-      background: #fff; box-shadow: 0 6px 24px #29243a38;
-      text-align: center;
+      border: 1px solid #d9d9e3; border-radius: 4px;
+      background: #fff; box-shadow: 0 3px 12px #29243a38;
+      text-align: left;
     }
-    #menuTitle { padding: 11px 12px; color: #514682; font-weight: 700; }
+    #menuTitle { padding: 4px 10px; background: #5140ac; color: #fff;
+      font-size: 13px; font-weight: 700; }
     #cableMenu button {
-      display: block; width: 100%; min-height: 44px; padding: 10px 12px;
-      border: 0; border-top: 1px solid #d9d9e3; border-radius: 0;
+      display: block; width: 100%; min-height: 31px; padding: 5px 12px;
+      border: 0; border-radius: 0; text-align: left;
     }
     #cableMenu button:not(:disabled):hover,
     #cableMenu button:focus-visible { background: #f1efff; }
     #cableMenu button[data-disconnect="pair"] { font-weight: 700; }
-    #menuCancel { color: #5140ac; font-weight: 700; }
+    @media (pointer: coarse) {
+      #cableMenu button { min-height: 40px; }
+    }
     .info {
       background: #fdfdff; border: 1px solid #c9c9d4; border-top: 0;
       border-radius: 0 0 9px 9px; display: flex; flex-wrap: wrap;
@@ -131,7 +139,8 @@
     </div>
     <p class="help">Drag a green = to the opposite green connector to wire stereo.
       Drag a connected output = to a free ⊥ to split the nearest orange-highlighted pair.
-      Tap ⊥ on a plugin with one stereo pair in and out to reconnect its neighbours.</p>
+      Tap ⊥ on a plugin with one stereo pair in and out to reconnect its neighbours.
+      Tap the orange ↶ to restore the previous connections before the next routing change.</p>
     <p class="help">Drag a plugin by its caption bar or move a focused box with the arrow
       keys. Tap or click a cable to bring its stereo pair to the front and select
       that channel. Tap again to clear the selection. Right-click or hold a cable
@@ -145,7 +154,6 @@
       <button type="button" data-disconnect="pair">Disconnect stereo pair</button>
       <button type="button" data-disconnect="0">Disconnect left channel</button>
       <button type="button" data-disconnect="1">Disconnect right channel</button>
-      <button type="button" id="menuCancel">Cancel</button>
     </div>
   </div>
 
@@ -615,8 +623,10 @@
         $('menuOverlay').hidden = false;
         const menu = $('cableMenu');
         const { width, height } = menu.getBoundingClientRect();
-        menu.style.left = clamp(x - width / 2, 8, window.innerWidth - width - 8) + 'px';
-        const top = y - height - 12 >= 8 ? y - height - 12 : y + 12;
+        const gap = 6;
+        const left = x + gap + width <= window.innerWidth - 8 ? x + gap : x - width - gap;
+        const top = y + gap + height <= window.innerHeight - 8 ? y + gap : y - height - gap;
+        menu.style.left = clamp(left, 8, window.innerWidth - width - 8) + 'px';
         menu.style.top = clamp(top, 8, window.innerHeight - height - 8) + 'px';
         highlightCables();
       }
@@ -656,8 +666,6 @@
       $('menuOverlay').addEventListener('click', event => {
         if (event.target === $('menuOverlay')) closeCableMenu();
       });
-      $('menuOverlay').addEventListener('contextmenu', event => event.preventDefault());
-      $('menuCancel').addEventListener('click', closeCableMenu);
       for (const button of $('cableMenu').querySelectorAll('[data-disconnect]')) {
         button.addEventListener('click', () => {
           const id = menuRoute;
@@ -814,15 +822,19 @@
           }
         });
         for (const button of svg.querySelectorAll('[data-insert]')) {
+          const canUndo = unpatchUndo?.id === button.dataset.insert;
           button.classList.toggle('ready', unpatchable(button.dataset.insert));
-          button.querySelector('text').textContent = '⊥';
+          button.classList.toggle('undo-ready', canUndo);
+          button.querySelector('text').textContent = canUndo ? '↶' : '⊥';
+          button.querySelector('title').textContent = canUndo ? 'Undo Quick Unpatch' :
+            unpatchable(button.dataset.insert) ? 'Quick Unpatch' : 'Insert into stereo route';
         }
         updateExchangeButtons();
         updatePinColors();
         highlightCables();
       }
 
-      let patch;
+      let patch, unpatchUndo;
       const preview = element('g', { 'pointer-events': 'none' }, svg);
       const incoming = id => routes.filter(r => r.to === id);
       const outgoing = (id, graph = routes) => graph.filter(r => r.from === id);
@@ -847,18 +859,28 @@
         return a.length === 1 && b.length === 1 && stereo(a[0]) && stereo(b[0]);
       }
 
-      function refreshPatch() {
+      function refreshPatch(undo = null) {
+        unpatchUndo = undo;
         selected = hovered = null;
         renderCables();
         updateSelection();
       }
 
       function unpatch(id) {
-        if (patch || drag || !unpatchable(id)) return;
+        if (patch || drag) return;
+        if (unpatchUndo?.id === id) {
+          routes = unpatchUndo.routes;
+          refreshPatch();
+          return;
+        }
+        if (!unpatchable(id)) return;
+        // Keep the entire route list (including any pre-existing direct
+        // connection) so undo restores the exact original channel masks.
+        const undo = { id, routes: copy(routes) };
         const [a] = incoming(id), [b] = outgoing(id);
         routes = routes.filter(r => r !== a && r !== b);
         connect(a.from, b.to);
-        refreshPatch();
+        refreshPatch(undo);
       }
 
       // Move all incoming branches to the first plugin and all outgoing
@@ -1097,14 +1119,19 @@
       document.addEventListener('visibilitychange', () => {
         if (document.hidden) cancelGesture();
       });
-      svg.addEventListener('contextmenu', event => {
+      // Capture the native menu event before the SVG or popup can retarget it.
+      window.addEventListener('contextmenu', event => {
+        const onBoard = svg.contains(event.target);
+        if (!onBoard && !$('menuOverlay').contains(event.target)) return;
         event.preventDefault();
+        event.stopImmediatePropagation();
+        if (!onBoard) return;
         if (event.pointerType === 'touch' || event.sourceCapabilities?.firesTouchEvents ||
             cableHold || suppressHoldClick) return;
         const hit = event.target.closest('.cable-hit');
         cancelGesture();
         if (hit) openCableMenu(hit.parentElement.dataset.route, event.clientX, event.clientY);
-      });
+      }, { capture: true, passive: false });
       document.addEventListener('keydown', e => {
         if (e.key === 'Escape') cancelGesture();
       });
@@ -1134,6 +1161,7 @@
           if (plugin) {
             const button = element('g', {
               class: 'insert', 'data-insert': n.id }, g);
+            element('title', {}, button);
             element('rect', { x: n.w / 2 - 24, y: 24, width: 48, height: 36,
               fill: 'transparent', stroke: 'none' }, button);
             element('circle', { cx: n.w / 2, cy: 36, r: 11 }, button);
@@ -1141,7 +1169,9 @@
             button.addEventListener('pointerenter', () => {
               if (unpatchable(n.id)) button.querySelector('text').textContent = '×';
             });
-            button.addEventListener('pointerleave', () => button.querySelector('text').textContent = '⊥');
+            button.addEventListener('pointerleave', () => {
+              button.querySelector('text').textContent = unpatchUndo?.id === n.id ? '↶' : '⊥';
+            });
             element('text', { x: n.w / 2, y: 40, 'text-anchor': 'middle',
               'font-size': 14 }, button, '⊥');
           }
@@ -1288,6 +1318,7 @@
 
       function reset(exchangeExample = false) {
         cancelGesture();
+        unpatchUndo = null;
         cableLayer.replaceChildren();
         cableElements.clear();
         nodes = copy(initialNodes);
