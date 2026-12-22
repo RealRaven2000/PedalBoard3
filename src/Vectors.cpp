@@ -1215,3 +1215,8 @@ const char* Vectors::pedalboard3_insert_glyph_svg =
   "<path fill=\"#707070\" d=\"M6.25 4H7.75V8.5H10V10H4V8.5H6.25Z\"/>"
   "</svg>";
 
+const char* Vectors::pedalboard3_undo_glyph_svg =
+  "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"14\" height=\"14\" viewBox=\"0 0 14 14\">"
+  "<path fill=\"#663506\" d=\"M6.2 3.1L2.7 6.5 6.2 9.9V7.5H8.2C9.7 7.5 10.5 8.5 10.5 10H12C12 7.6 10.5 5.9 8.2 5.9H6.2Z\"/>"
+  "</svg>";
+

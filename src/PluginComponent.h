@@ -49,7 +49,7 @@ class PluginComponent : public Component,
 	static constexpr int insertHandle = -2;
 	const std::vector<StereoPort>& getStereoPorts() const { return stereoPorts; }
 	int getMainStereoPort(bool output) const;
-	int getRoutingHandleAt(Point<int>) const;
+	int getRoutingHandleAt(Point<int>, bool touch = false) const;
 	Point<int> getRoutingHandleCentre(int index) const;
 	bool hasInsertHandle() const;
 	void paintOverChildren(Graphics&) override;
@@ -317,7 +317,8 @@ class PluginEditorWindow : public DocumentWindow
 //------------------------------------------------------------------------------
 ///	Component representing a connection between two plugins.
 class PluginConnection : public Component,
-						 public ChangeListener
+						 public ChangeListener,
+                         private Timer
 {
   public:
 	///	Constructor.
@@ -381,6 +382,7 @@ class PluginConnection : public Component,
 	int grabEndAt(float distanceFromSource) const;
 	float distanceAlongCable(Point<float>) const;
 	void paintGrabGrip(Graphics&, Colour) const;
+  void timerCallback() override;
 
 	///	The source plugin pin.
 	PluginPinComponent *source;
@@ -394,6 +396,7 @@ class PluginConnection : public Component,
 	float hoverDistance = 0.0f;
 	bool sourceIsOnLeft = true;
 	bool mayReroute = false, rerouting = false, grabOutput = false, stereoGrab = false;
+  Point<int> touchMenuPosition;
 	int hoverGrab = 0;
 
 	///	Whether the connection is selected or not.

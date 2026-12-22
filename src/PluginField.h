@@ -70,9 +70,10 @@ class PluginField : public Component,
 	void mouseMove(const MouseEvent&) override { repaint(); }
 	void paintOverChildren(Graphics&) override;
 	bool keyPressed(const KeyPress&) override;
-	void beginStereoDrag(PluginComponent&, int port);
-	bool beginCableDrag(PluginConnection&, bool fromOutput, bool stereo);
+	void beginStereoDrag(PluginComponent&, int port, bool touch = false);
+	bool beginCableDrag(PluginConnection&, bool fromOutput, bool stereo, bool touch = false);
 	void raiseCable(PluginConnection&);
+  void showCableMenu(PluginConnection&, Point<int> screenPosition);
   void beginPluginDrag(PluginComponent&);
   void movePluginDrag(Point<int> position);
   void endPluginDrag();
@@ -85,7 +86,8 @@ class PluginField : public Component,
 	bool isInsertCable(const PluginConnection&) const;
 	static Colour insertAccent() { return Colour(0xffbd4d14); }
 	bool canQuickUnpatch(const PluginComponent&) const;
-	bool quickUnpatch(const PluginComponent&);
+	bool canUndoQuickUnpatch(const PluginComponent&) const;
+	bool quickUnpatch(PluginComponent&);
 
 	///	So we're informed when PluginComponents are moved around, and can update our bounds accordingly.
 	void changeListenerCallback(ChangeBroadcaster *source);
@@ -213,6 +215,14 @@ class PluginField : public Component,
 	using Connection = AudioProcessorGraph::Connection;
 	using Route = std::vector<Connection>;
 	struct RoutingEdit { Route removed, added; };
+  struct QuickUnpatchUndo
+  {
+    Component::SafePointer<PluginComponent> plugin;
+    RoutingEdit edit;
+    Route expectedConnections;
+  };
+  QuickUnpatchUndo unpatchUndo;
+  void clearQuickUnpatchUndo();
 	RoutingEdit makeQuickUnpatchEdit(const PluginComponent&) const;
 	Route makeRoutingDrop(const PluginComponent&, int port) const;
 	const Route& routeToReplace(int port) const;
@@ -220,13 +230,14 @@ class PluginField : public Component,
 	void cancelRoutingDrag();
 	bool applyRoutingEdit(const Route& removed, const Route& added);
 	Route stereoRouteFor(const Connection&, bool fromOutput) const;
+  Route stereoRouteFor(const Connection&) const;
 	Point<int> portCentre(AudioProcessorGraph::NodeAndChannel, bool output) const;
 	Point<int> routePointer, routeAnchor;
 	Route originalRoute;
 	Route handleInsertRoute;
 	Component::SafePointer<PluginComponent> stereoStart;
 	int stereoStartPort = -1;
-	bool routingActive = false, looseOutput = false;
+	bool routingActive = false, looseOutput = false, routingTouch = false;
 
 	///	The signal path itself.
 	FilterGraph *signalPath;

@@ -8,9 +8,10 @@ Moving an existing cable used to mean deleting it and then drawing a replacement
 
 ### Connect or reroute a stereo pair
 
-- Drag from **(=)** on either end to connect a stereo pair. Each channel still has its own semicircular port and ordinary cable. Port labels use **ST**, **L**, and **R** where applicable.
+- Drag from **(=)** on either end to connect a stereo pair. These handles use a fixed green colour across all themes. Each channel still has its own semicircular port and ordinary cable. Port labels use **ST**, **L**, and **R** where applicable.
 - Hover over a cable to reveal its grip. The side of the midpoint where you grab determines which end comes loose. **Shift-drag** a cable to move both channels of a stereo route together.
 - The existing route carries audio during the drag. A compatible drop commits the new route, an empty-board drop disconnects it, and an incompatible drop or cancellation restores the original display.
+- Tap or click a cable to raise its stereo pair and select the individual channel. Right-click or hold an audio cable for 500 ms to open the context menu and disconnect either channel or the complete pair.
 
 > Screenshot to add — Stereo handles and the cable grip near the midpoint, with the hover arrow visible.
 
@@ -25,6 +26,8 @@ Drag from a connected **(=)** to the new plug-in’s **(+)**. The selected branc
 ### Quick Unpatch
 
 On a module with one complete main stereo route in and one out, the **(+)** is light pink at rest and becomes a red **×** on hover. Click it to remove the two stereo legs and reconnect the surrounding plug-ins in one graph update. The module stays on the board, and unrelated branches and sidechains stay connected. If the direct stereo route already exists, it is retained without duplicate cables.
+
+The insert control becomes an orange undo arrow after Quick Unpatch. Click it again to restore the original routing before the next connection change.
 
 > Screenshot to add — The light-pink **(+)** at rest and the red **×** on hover.
 

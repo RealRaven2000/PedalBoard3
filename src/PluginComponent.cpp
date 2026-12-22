@@ -64,14 +64,22 @@ namespace
     bool rightAligned;
   };
 
+  Path routingGlyph(const char* svgData)
+  {
+    const auto svg = XmlDocument::parse(String(svgData));
+    const auto* path = svg != nullptr ? svg->getChildByName("path") : nullptr;
+    return path != nullptr ? Drawable::parseSVGPath(path->getStringAttribute("d")) : Path {};
+  }
+
   void drawInsertGlyph(Graphics& g, Rectangle<float> bounds)
   {
-    static const Path glyph = []
-    {
-      const auto svg = XmlDocument::parse(String(Vectors::pedalboard3_insert_glyph_svg));
-      const auto* path = svg != nullptr ? svg->getChildByName("path") : nullptr;
-      return path != nullptr ? Drawable::parseSVGPath(path->getStringAttribute("d")) : Path {};
-    }();
+    static const Path glyph = routingGlyph(Vectors::pedalboard3_insert_glyph_svg);
+    g.fillPath(glyph, AffineTransform::translation(bounds.getX(), bounds.getY()));
+  }
+
+  void drawUndoGlyph(Graphics& g, Rectangle<float> bounds)
+  {
+    static const Path glyph = routingGlyph(Vectors::pedalboard3_undo_glyph_svg);
     g.fillPath(glyph, AffineTransform::translation(bounds.getX(), bounds.getY()));
   }
 
@@ -333,11 +341,12 @@ void PluginComponent::mouseDown(const MouseEvent& e)
   auto* field = findParentComponentOfClass<PluginField>();
   if (e.mods.isPopupMenu())
   {
+    if (e.source.isTouch()) return;
     if (!isLayoutSelected() && field != nullptr) field->clearPluginSelection();
     showPluginMenu();
     return;
   }
-  const auto handle = getRoutingHandleAt(e.getPosition());
+  const auto handle = getRoutingHandleAt(e.getPosition(), e.source.isTouch());
   if (handle != noRoutingHandle)
   {
     if (e.mods.isLeftButtonDown())
@@ -346,10 +355,10 @@ void PluginComponent::mouseDown(const MouseEvent& e)
       if (handle >= 0)
       {
         routingMouseDown = true;
-        field->beginStereoDrag(*this, handle);
+        field->beginStereoDrag(*this, handle, e.source.isTouch());
       }
       else
-        unpatchMouseDown = field->canQuickUnpatch(*this);
+        unpatchMouseDown = field->canQuickUnpatch(*this) || field->canUndoQuickUnpatch(*this);
     }
     return;
   }
@@ -414,7 +423,7 @@ void PluginComponent::mouseUp(const MouseEvent& e)
 	if (unpatchMouseDown)
 	{
 		unpatchMouseDown = false;
-		if (!e.mouseWasDraggedSinceMouseDown() && getRoutingHandleAt(e.getPosition()) == insertHandle)
+		if (!e.mouseWasDraggedSinceMouseDown() && getRoutingHandleAt(e.getPosition(), e.source.isTouch()) == insertHandle)
 			findParentComponentOfClass<PluginField>()->quickUnpatch(*this);
 	}
 	if (routingMouseDown)
@@ -1180,15 +1189,25 @@ Point<int> PluginComponent::getRoutingHandleCentre(int index) const
   return { x, y };
 }
 
-int PluginComponent::getRoutingHandleAt(Point<int> position) const
+int PluginComponent::getRoutingHandleAt(Point<int> position, bool touch) const
 {
-  if (hasInsertHandle() && getRoutingHandleCentre(insertHandle).getDistanceFrom(position) <= 8)
-    return insertHandle;
+  if (touch && position.y < 21) return noRoutingHandle;
+  const auto radius = touch ? 14 : 8;
+  int closest = noRoutingHandle;
+  auto closestDistance = radius + 1;
+  const auto check = [&](int handle)
+  {
+    const auto distance = getRoutingHandleCentre(handle).getDistanceFrom(position);
+    if (distance <= radius && distance < closestDistance)
+    {
+      closest = handle;
+      closestDistance = distance;
+    }
+  };
+  if (hasInsertHandle()) check(insertHandle);
   for (size_t i = 0; i < stereoPorts.size(); ++i)
-    if (isStereoPortVisible(stereoPorts[i])
-        && getRoutingHandleCentre(static_cast<int>(i)).getDistanceFrom(position) <= 8)
-      return static_cast<int>(i);
-  return noRoutingHandle;
+    if (isStereoPortVisible(stereoPorts[i])) check(static_cast<int>(i));
+  return closest;
 }
 
 void PluginComponent::paintOverChildren(Graphics& g)
@@ -1203,6 +1222,16 @@ void PluginComponent::paintOverChildren(Graphics& g)
     const auto state = field->getRoutingHighlight(*this, index);
     const auto centre = getRoutingHandleCentre(index).toFloat();
     const auto bounds = Rectangle<float>(14.0f, 14.0f).withCentre(centre);
+    if (index == insertHandle && field->canUndoQuickUnpatch(*this))
+    {
+      g.setColour(insertHandleHovered ? Colour(0xffe8790d) : Colour(0xffffc471));
+      g.fillEllipse(bounds);
+      g.setColour(Colour(0xffb86610));
+      g.drawEllipse(bounds, 1.0f);
+      g.setColour(insertHandleHovered ? Colours::white : Colour(0xff663506));
+      drawUndoGlyph(g, bounds);
+      return;
+    }
     if (index == insertHandle && field->canQuickUnpatch(*this))
     {
       const auto red = Colour(0xffb82538);
@@ -1226,12 +1255,25 @@ void PluginComponent::paintOverChildren(Graphics& g)
     }
     const bool active = state == Highlight::available || state == Highlight::hovered;
     const bool idle = state == Highlight::idle;
-    const auto accent = active && index == insertHandle ? PluginField::insertAccent()
-                                                       : ColourScheme::getInstance().colours[L"Audio Connection"];
+    if (index != insertHandle)
+    {
+      const auto green = Colour(0xff317950);
+      g.setColour(state == Highlight::hovered ? green : state == Highlight::connected
+        ? Colour(0xffb7ead0) : Colour(0xffe0f7e9));
+      g.fillEllipse(bounds);
+      g.setColour(Colour(0xff62a881));
+      g.drawEllipse(bounds, 1.0f);
+      if (active) g.drawEllipse(bounds.expanded(2.0f), 1.0f);
+      g.setColour(state == Highlight::hovered ? Colours::white : green);
+      g.drawHorizontalLine(roundToInt(centre.y) - 1, centre.x - 3.0f, centre.x + 3.0f);
+      g.drawHorizontalLine(roundToInt(centre.y) + 1, centre.x - 3.0f, centre.x + 3.0f);
+      return;
+    }
+    const auto accent = PluginField::insertAccent();
     const auto outline = accent.darker(0.65f);
     g.setColour(idle ? Colours::lightgrey.withAlpha(0.45f)
                      : (state == Highlight::hovered
-                          ? (index == insertHandle ? accent : outline) : accent.withAlpha(0.35f)));
+                          ? accent : accent.withAlpha(0.35f)));
     g.fillEllipse(bounds);
     g.setColour(idle ? Colours::grey : outline);
     if (idle)
@@ -1251,18 +1293,8 @@ void PluginComponent::paintOverChildren(Graphics& g)
 
     if (state == Highlight::hovered)
       g.setColour(Colours::white);
-    const auto x = centre.x, y = centre.y;
-    if (index == insertHandle)
-    {
-      if (idle)
-        g.setColour(Colour(0xff707070));
-      drawInsertGlyph(g, bounds);
-    }
-    else
-    {
-      g.drawHorizontalLine(roundToInt(y) - 1, x - 3.0f, x + 3.0f);
-      g.drawHorizontalLine(roundToInt(y) + 1, x - 3.0f, x + 3.0f);
-    }
+    if (idle) g.setColour(Colour(0xff707070));
+    drawInsertGlyph(g, bounds);
   };
 
   for (size_t i = 0; i < stereoPorts.size(); ++i)
@@ -1582,6 +1614,7 @@ representsAllOutputs(allOutputs)
 //------------------------------------------------------------------------------
 PluginConnection::~PluginConnection()
 {
+  stopTimer();
 	if(source)
 	{
 		PluginComponent *sourceComp = dynamic_cast<PluginComponent *>(source->getParentComponent());
@@ -1687,9 +1720,17 @@ void PluginConnection::paintGrabGrip(Graphics& graphics, Colour cableColour) con
 //------------------------------------------------------------------------------
 void PluginConnection::mouseDown(const MouseEvent& e)
 {
+  stopTimer();
+  auto* field = findParentComponentOfClass<PluginField>();
+  if (field == nullptr || destination == nullptr) return;
+  if (e.mods.isPopupMenu())
+  {
+    mayReroute = false;
+    field->showCableMenu(*this, e.getScreenPosition());
+    return;
+  }
   if (!e.mods.isLeftButtonDown())
     return;
-  auto* field = findParentComponentOfClass<PluginField>();
   field->clearPluginSelection();
   if (e.mods.isCtrlDown())
   {
@@ -1700,12 +1741,26 @@ void PluginConnection::mouseDown(const MouseEvent& e)
   const auto grab = grabEndAt(distanceAlongCable(e.position));
   grabOutput = grab < 0;
   mayReroute = grab != 0;
+  if (mayReroute && e.source.isTouch())
+  {
+    touchMenuPosition = e.getScreenPosition();
+    startTimer(500);
+  }
   repaint();
   if (!mayReroute)
   {
     selected = !selected;
     repaint();
   }
+}
+
+void PluginConnection::timerCallback()
+{
+  stopTimer();
+  if (!mayReroute || rerouting || !isMouseButtonDown()) return;
+  mayReroute = false;
+  if (auto* field = findParentComponentOfClass<PluginField>())
+    field->showCableMenu(*this, touchMenuPosition);
 }
 
 void PluginConnection::mouseMove(const MouseEvent& e)
@@ -1740,12 +1795,14 @@ void PluginConnection::mouseExit(const MouseEvent&)
 
 void PluginConnection::mouseDrag(const MouseEvent& e)
 {
-  if (!mayReroute || !e.mouseWasDraggedSinceMouseDown())
+  if (!mayReroute || (e.source.isTouch() ? e.getDistanceFromDragStart() < 6
+                                         : !e.mouseWasDraggedSinceMouseDown()))
     return;
+  stopTimer();
   auto* field = findParentComponentOfClass<PluginField>();
   if (!rerouting)
   {
-    rerouting = field->beginCableDrag(*this, grabOutput, stereoGrab);
+    rerouting = field->beginCableDrag(*this, grabOutput, stereoGrab, e.source.isTouch());
     if (!rerouting)
     {
       mayReroute = false;
@@ -1760,6 +1817,7 @@ void PluginConnection::mouseDrag(const MouseEvent& e)
 
 void PluginConnection::mouseUp(const MouseEvent& e)
 {
+  stopTimer();
   if (rerouting)
   {
     rerouting = mayReroute = false;
@@ -1771,8 +1829,18 @@ void PluginConnection::mouseUp(const MouseEvent& e)
   if (mayReroute)
   {
     mayReroute = false;
-    selected = !selected;
-    repaint();
+    if (e.source.isTouch() && e.getLengthOfMousePress() >= 500 && e.getDistanceFromDragStart() < 6)
+    {
+      if (auto* field = findParentComponentOfClass<PluginField>())
+        field->showCableMenu(*this, touchMenuPosition);
+      return;
+    }
+    if (e.getDistanceFromDragStart() < 6)
+    {
+      if (auto* field = findParentComponentOfClass<PluginField>()) field->raiseCable(*this);
+      selected = !selected;
+      repaint();
+    }
   }
   mouseMove(e);
 }
@@ -1786,10 +1854,17 @@ AudioProcessorGraph::Connection PluginConnection::getGraphConnection() const
 //------------------------------------------------------------------------------
 bool PluginConnection::hitTest(int x, int y)
 {
-  if (destination == nullptr || !drawnCurve.contains(static_cast<float>(x), static_cast<float>(y)))
+  if (destination == nullptr)
     return false;
 
   const Point<int> pointer(x, y);
+  if (!drawnCurve.contains(static_cast<float>(x), static_cast<float>(y)))
+  {
+    if (paramCon || cableLength <= 0.0f) return false;
+    Point<float> nearest;
+    centreLine.getNearestPoint(pointer.toFloat(), nearest);
+    if (nearest.getDistanceFrom(pointer.toFloat()) > 6.0f) return false;
+  }
   const auto from = getLocalPoint(source, source->getLocalBounds().getCentre());
   const auto to = getLocalPoint(destination, destination->getLocalBounds().getCentre());
   const auto clearance = jmin(7.0f, from.toFloat().getDistanceFrom(to.toFloat()) * 0.25f);

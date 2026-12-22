@@ -23,7 +23,8 @@ deletion, plus Shift-drag from an output to connect consecutive channels.
 ## Stereo connections
 
 - Show a circular **(=)** handle beside the labels for each available stereo
-  pair. An unconnected handle is light gray with a dotted outline.
+  pair. Use a fixed green fill, outline and symbol across all colour schemes,
+  including disconnected pairs, with stronger highlighting for active targets.
 - Start the drag from either an input pair or an output pair. Highlight every
   compatible **(=)** handle on the opposite side of the connection. Give the
   target under the pointer a stronger highlight.
@@ -55,9 +56,10 @@ Keeping the original route live during the drag removes that forced gap.
   hover and disappears when the drag begins.
 - If cables overlap at the grab area, pick the topmost cable under the
   pointer. Other cables feeding the same input stay connected.
-- **Ctrl+click** an exposed segment to raise that cable above all other cables.
-  The new order controls both drawing and hit-testing. Raising a cable changes
-  its display order only. A plain click still toggles cable selection.
+- Click or tap an exposed segment to raise its stereo pair and toggle selection
+  of the clicked channel. **Ctrl+click** raises the pair without changing its
+  selection. The new order controls both drawing and hit-testing and leaves
+  the graph and signal-path colour priorities unchanged.
 - Pulling a cable out of its input moves the loose end visually. The original
   route continues carrying audio until the drop is resolved, even when the
   pointer crosses empty space or an incompatible port.
@@ -72,6 +74,19 @@ Keeping the original route live during the drag removes that forced gap.
   input leaves the original route active and restores the cable there.
 - The existing **Edit → Delete selected connection(s)** command and its
   Delete and Backspace shortcuts remain the way to remove selected cables.
+
+## Cable context menu
+
+- Right-click an audio cable or hold it for 500 ms on a touchscreen to open a
+  compact popup. Show source and destination plugin names in a purple caption
+  bar with white text, and left-align the actions.
+- Offer *Disconnect stereo pair*, *Disconnect left channel* and
+  *Disconnect right channel*. Disable unavailable channels or pairs. A cable
+  without stereo grouping can be disconnected individually.
+- Apply the chosen disconnection in one audio graph edit. Escape or clicking
+  outside dismisses the menu. A touch hold consumes the original tap.
+- Keep caption-only plugin dragging, with enlarged touch targets for the
+  grouped stereo routing and insert controls.
 
 ![Cable rerouting mockup showing the grab area near the input and the top cable
 being dragged while the other cable stays connected](mockups/cable-reroute-mockup.png)
@@ -127,6 +142,10 @@ end of the original stereo lead, and the final routing](mockups/stereo-insert-mo
   the upstream source directly to the downstream destination. Apply the edit in
   one graph update, preserve any direct cables that are already present, and
   leave the module and its unrelated connections in place.
+- Immediately after Quick Unpatch, show an orange curved undo arrow (SVG) on
+  that module's insert control. Click it again to restore the original stereo
+  legs in one graph update, removing only the direct connections added by the
+  Quick Unpatch. A subsequent routing edit invalidates the undo.
 - A module whose main stereo ports are branched or partly connected has no
   quick-unpatch action. The existing **b** button bypasses processing with the
   wiring in place.
@@ -155,6 +174,7 @@ end of the original stereo lead, and the final routing](mockups/stereo-insert-mo
 | Pull the same lead loose at its Audio Input output and drop it onto Pro-Q 4's **(+)** handle | The lead inserts the plug-in in the same source-to-destination order. |
 | Try an insert whose output cannot feed the original destination | The **(+)** handle does not accept the drop. The direct stereo route stays active. |
 | Click the red **×** on an eligible module | The four main stereo cables are replaced with a direct stereo pair. The module stays on the board. |
+| Click the orange undo arrow on the just-unpatched module | Its original stereo legs are restored. Existing direct cables and unrelated branches are preserved. |
 | Hover over **(+)** on a module with several branches on its main stereo input or output | The quick-unpatch **×** stays unavailable. |
 
 ## Open decisions

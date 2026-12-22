@@ -752,6 +752,7 @@ void PluginField::addFilter(int index, bool broadcastChangeMessage)
 //------------------------------------------------------------------------------
 void PluginField::deleteFilter(AudioProcessorGraph::Node *node)
 {
+  clearQuickUnpatchUndo();
   deferCableRouting = false;
 	cancelRoutingDrag();
 	int i;
@@ -832,6 +833,30 @@ void PluginField::updateProcessorName(uint32 id, const String& val)
 namespace
 {
   using Graph = AudioProcessorGraph;
+
+  class CableMenuCaption final : public PopupMenu::CustomComponent
+  {
+  public:
+    explicit CableMenuCaption(String caption)
+      : CustomComponent(false), text(std::move(caption)) {}
+
+    void getIdealSize(int& width, int& height) override
+    {
+      width = jmax(190, Font(13.0f, Font::bold).getStringWidth(text) + 20);
+      height = 22;
+    }
+
+    void paint(Graphics& g) override
+    {
+      g.fillAll(Colour(0xff5140ac));
+      g.setColour(Colours::white);
+      g.setFont(Font(13.0f, Font::bold));
+      g.drawFittedText(text, getLocalBounds().reduced(10, 0), Justification::centredLeft, 1);
+    }
+
+  private:
+    String text;
+  };
 
   std::vector<Graph::Connection> connectStereo(Graph::NodeID sourceId, const PluginComponent::StereoPort& source,
                                                Graph::NodeID destId, const PluginComponent::StereoPort& destination)
@@ -914,9 +939,16 @@ PluginField::Route PluginField::stereoRouteFor(const Connection& connection, boo
   return route;
 }
 
-void PluginField::beginStereoDrag(PluginComponent& plugin, int port)
+PluginField::Route PluginField::stereoRouteFor(const Connection& connection) const
+{
+  auto route = stereoRouteFor(connection, true);
+  return route.empty() ? stereoRouteFor(connection, false) : route;
+}
+
+void PluginField::beginStereoDrag(PluginComponent& plugin, int port, bool touch)
 {
   cancelRoutingDrag();
+  routingTouch = touch;
   stereoStart = &plugin;
   stereoStartPort = port;
   const auto& pair = plugin.getStereoPorts()[static_cast<size_t>(port)];
@@ -942,16 +974,15 @@ void PluginField::beginStereoDrag(PluginComponent& plugin, int port)
   repaint();
 }
 
-bool PluginField::beginCableDrag(PluginConnection& cable, bool fromOutput, bool stereo)
+bool PluginField::beginCableDrag(PluginConnection& cable, bool fromOutput, bool stereo, bool touch)
 {
   cancelRoutingDrag();
   const auto connection = cable.getGraphConnection();
-  originalRoute = stereo ? stereoRouteFor(connection, true) : Route { connection };
-  if (stereo && originalRoute.empty())
-    originalRoute = stereoRouteFor(connection, false);
+  originalRoute = stereo ? stereoRouteFor(connection) : Route { connection };
   if (originalRoute.empty())
     return false;
 
+  routingTouch = touch;
   looseOutput = fromOutput;
   const auto fixedEnd = [&](const Connection& edge)
   {
@@ -1031,7 +1062,7 @@ PluginField::RoutingHighlight PluginField::getRoutingHighlight(const PluginCompo
 
     const auto edit = makeRoutingDrop(plugin, port);
     if (!edit.empty() && signalPath->getGraph().canReplaceConnections(routeToReplace(port), edit))
-      return plugin.getRoutingHandleAt(plugin.getLocalPoint(this, routePointer)) == port
+      return plugin.getRoutingHandleAt(plugin.getLocalPoint(this, routePointer), routingTouch) == port
            ? RoutingHighlight::hovered : RoutingHighlight::available;
   }
 
@@ -1125,11 +1156,37 @@ bool PluginField::canQuickUnpatch(const PluginComponent& plugin) const
   return !makeQuickUnpatchEdit(plugin).removed.empty();
 }
 
-bool PluginField::quickUnpatch(const PluginComponent& plugin)
+bool PluginField::canUndoQuickUnpatch(const PluginComponent& plugin) const
 {
+  return !routingActive && draggingConnection == nullptr && unpatchUndo.plugin.getComponent() == &plugin
+      && signalPath->getConnections() == unpatchUndo.expectedConnections;
+}
+
+void PluginField::clearQuickUnpatchUndo()
+{
+  if (auto* plugin = unpatchUndo.plugin.getComponent())
+    plugin->repaint();
+  unpatchUndo = {};
+}
+
+bool PluginField::quickUnpatch(PluginComponent& plugin)
+{
+  if (canUndoQuickUnpatch(plugin))
+  {
+    // applyRoutingEdit clears the stored undo. Copy the inverse before using it.
+    const auto edit = unpatchUndo.edit;
+    if (!applyRoutingEdit(edit.removed, edit.added)) return false;
+    if (LogFile::getInstance().getIsLogging())
+      LogFile::getInstance().logEvent("Pedalboard", "Repatched " + plugin.getUserName() + " into the stereo route.");
+    repaint();
+    return true;
+  }
   const auto edit = makeQuickUnpatchEdit(plugin);
   if (edit.removed.empty() || !applyRoutingEdit(edit.removed, edit.added))
     return false;
+  // Only remove direct connections that Quick Unpatch actually added.
+  // A pre-existing direct connection must survive the inverse edit.
+  unpatchUndo = { &plugin, { edit.added, edit.removed }, signalPath->getConnections() };
   if (LogFile::getInstance().getIsLogging())
     LogFile::getInstance().logEvent("Pedalboard", "Unpatched " + plugin.getUserName() + " from the stereo route.");
   repaint();
@@ -1155,7 +1212,7 @@ void PluginField::paintOverChildren(Graphics& graphics)
     auto previewColour = accent.darker(0.65f);
     if (auto* plugin = dynamic_cast<PluginComponent*>(getPinAt(endpoint.x, endpoint.y)))
     {
-      const auto handle = plugin->getRoutingHandleAt(plugin->getLocalPoint(this, endpoint));
+      const auto handle = plugin->getRoutingHandleAt(plugin->getLocalPoint(this, endpoint), routingTouch);
       if (handle != PluginComponent::noRoutingHandle && !makeRoutingDrop(*plugin, handle).empty()
           && getRoutingHighlight(*plugin, handle) == RoutingHighlight::hovered)
       {
@@ -1202,6 +1259,7 @@ void PluginField::cancelRoutingDrag()
   originalRoute.clear();
   handleInsertRoute.clear();
   routingActive = false;
+  routingTouch = false;
   repaint();
 }
 
@@ -1209,6 +1267,7 @@ bool PluginField::applyRoutingEdit(const Route& removed, const Route& added)
 {
   if (!signalPath->getGraph().replaceConnections(removed, added))
     return false;
+  clearQuickUnpatchUndo();
 
   for (int i = getNumChildComponents(); --i >= 0;)
     if (auto* cable = dynamic_cast<PluginConnection*>(getChildComponent(i)))
@@ -1270,7 +1329,7 @@ void PluginField::releaseConnection(int x, int y)
     auto handle = PluginComponent::noRoutingHandle;
     if (auto* plugin = dynamic_cast<PluginComponent*>(target))
     {
-      handle = plugin->getRoutingHandleAt(plugin->getLocalPoint(this, Point<int>(x, y)));
+      handle = plugin->getRoutingHandleAt(plugin->getLocalPoint(this, Point<int>(x, y)), routingTouch);
       added = makeRoutingDrop(*plugin, handle);
     }
     else if (pin != nullptr && originalRoute.size() == 1 && !pin->getParameterPin()
@@ -1311,6 +1370,7 @@ void PluginField::releaseConnection(int x, int y)
   // Parameter mappings can exist independently of a processor's MIDI audio-graph ports.
   if (audioGraphConnected || pin->getParameterPin())
   {
+    if (audioGraphConnected) clearQuickUnpatchUndo();
     auto* connection = draggingConnection;
     draggingConnection = nullptr;
     connection->setDestination(pin);
@@ -1341,6 +1401,7 @@ void PluginField::deleteConnection()
 		{
 			if(c->getSelected())
 			{
+        clearQuickUnpatchUndo();
 				const PluginPinComponent *s = c->getSource();
 				const PluginPinComponent *d = c->getDestination();
 				const bool isParamConnection = c->getParameterConnection();
@@ -1586,6 +1647,7 @@ struct NodeAndId
 //------------------------------------------------------------------------------
 void PluginField::loadFromXml(XmlElement *patch)
 {
+  clearQuickUnpatchUndo();
   clearPluginSelection();
   draggedPlugins.clear();
   deferCableRouting = false;
@@ -1941,6 +2003,7 @@ void PluginField::loadFromXml(XmlElement *patch)
 //------------------------------------------------------------------------------
 void PluginField::clear()
 {
+  clearQuickUnpatchUndo();
   clearPluginSelection();
   draggedPlugins.clear();
   deferCableRouting = false;
@@ -2074,9 +2137,76 @@ void PluginField::moveConnectionsBehind()
 
 void PluginField::raiseCable(PluginConnection& cable)
 {
+  if (!cable.getParameterConnection() && cable.getDestination() != nullptr)
+  {
+    const auto pair = stereoRouteFor(cable.getGraphConnection());
+    const auto children = getChildren();
+    for (auto* child : children)
+      if (auto* sibling = dynamic_cast<PluginConnection*>(child))
+        if (sibling != &cable && !sibling->getParameterConnection() && sibling->getDestination() != nullptr
+            && std::find(pair.begin(), pair.end(), sibling->getGraphConnection()) != pair.end())
+          sibling->toFront(false);
+  }
   cable.toFront(false);
   moveConnectionsBehind();
   repaint();
+}
+
+void PluginField::showCableMenu(PluginConnection& cable, Point<int> screenPosition)
+{
+  if (cable.getParameterConnection() || cable.getDestination() == nullptr) return;
+  const auto connection = cable.getGraphConnection();
+  auto* source = findPlugin(connection.source.nodeID);
+  auto* destination = findPlugin(connection.destination.nodeID);
+  if (source == nullptr || destination == nullptr) return;
+
+  const auto pair = stereoRouteFor(connection);
+  Route left, right;
+  const auto channelSide = [](const PluginComponent& plugin, bool output, int channel)
+  {
+    for (const auto& port : plugin.getStereoPorts())
+      if (port.output == output)
+      {
+        if (port.left == channel) return 0;
+        if (port.right == channel) return 1;
+      }
+    return -1;
+  };
+  int side = channelSide(*source, true, connection.source.channelIndex);
+  if (side < 0) side = channelSide(*destination, false, connection.destination.channelIndex);
+  if (pair.size() == 2)
+  {
+    left = { pair[0] };
+    right = { pair[1] };
+  }
+  else if (side == 1)
+    right = { connection };
+  else
+    left = { connection };
+
+  PopupMenu menu;
+  menu.addCustomItem(100, std::make_unique<CableMenuCaption>(source->getUserName() + " "
+    + String::charToString(0x2192) + " " + destination->getUserName()));
+  if (side >= 0 || !pair.empty())
+  {
+    menu.addItem(1, "Disconnect stereo pair", pair.size() == 2);
+    menu.addItem(2, "Disconnect left channel", !left.empty());
+    menu.addItem(3, "Disconnect right channel", !right.empty());
+  }
+  else
+    menu.addItem(2, "Disconnect cable");
+
+  const auto expected = signalPath->getConnections();
+  Component::SafePointer<PluginField> safe(this);
+  menu.showMenuAsync(PopupMenu::Options().withTargetScreenArea({ screenPosition.x, screenPosition.y, 1, 1 })
+    .withStandardItemHeight(26).withDeletionCheck(cable),
+    [safe, pair, left, right, expected](int result)
+    {
+      auto* field = safe.getComponent();
+      if (field == nullptr || field->signalPath->getConnections() != expected) return;
+      const auto removed = result == 1 ? pair : result == 2 ? left : result == 3 ? right : Route {};
+      if (!removed.empty()) field->applyRoutingEdit(removed, {});
+    });
 }
 
 void PluginField::childrenChanged()
@@ -2195,6 +2325,8 @@ void PluginField::refreshCableRouting()
   std::vector<PluginConnection*> cables;
   std::vector<Rectangle<float>> obstacles;
   const auto connections = signalPath->getConnections();
+  if (unpatchUndo.plugin.getComponent() != nullptr && connections != unpatchUndo.expectedConnections)
+    clearQuickUnpatchUndo();
   for (auto* child : getChildren())
   {
     if (auto* plugin = dynamic_cast<PluginComponent*>(child))
@@ -2447,6 +2579,13 @@ Component* PluginField::getPinAt(int x, int y)
     auto* plugin = dynamic_cast<PluginComponent*>(getChildComponent(i));
     if (plugin == nullptr || !plugin->isVisible())
       continue;
+
+    // During a touch stereo drag, give the enlarged grouped targets priority
+    // over the small individual pins next to them.
+    if (routingActive && routingTouch && (stereoStart.getComponent() != nullptr || originalRoute.size() == 2)
+        && plugin->getBounds().contains(position)
+        && plugin->getRoutingHandleAt(plugin->getLocalPoint(this, position), true) != PluginComponent::noRoutingHandle)
+      return plugin;
 
     const auto testPins = [&](int count, PluginPinComponent* (PluginComponent::*getPin)(int)) -> PluginPinComponent*
     {
