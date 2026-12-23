@@ -76,10 +76,10 @@ public:
   }
 };
 
-class PluginListLookAndFeel final : public LookAndFeel_V2
+class FlatDialogLookAndFeel : public LookAndFeel_V2
 {
 public:
-  PluginListLookAndFeel()
+  FlatDialogLookAndFeel()
   {
     setColour(PluginListComponent::toolbarColourId, Colour(0xffd7e8ee));
     setColour(PluginListComponent::footerColourId, Colour(0xfff2f6f7));
@@ -228,9 +228,122 @@ public:
                                                          : Justification::centredLeft, 1);
   }
 
-private:
+protected:
   const Colour ink { 0xff172633 }, border { 0xff9aafb9 }, line { 0xffbacbd3 },
                accent { 0xff537f94 }, focus { 0xff126188 };
+};
+
+class AudioSettingsLookAndFeel final : public FlatDialogLookAndFeel
+{
+public:
+  AudioSettingsLookAndFeel()
+  {
+    setColour(Label::textColourId, ink);
+    setColour(ListBox::outlineColourId, border);
+    setColour(ComboBox::backgroundColourId, Colours::white);
+    setColour(ComboBox::textColourId, ink);
+    setColour(ComboBox::outlineColourId, border);
+    setColour(ComboBox::focusedOutlineColourId, focus);
+    setColour(ComboBox::arrowColourId, Colour(0xff405562));
+  }
+
+  Font getComboBoxFont(ComboBox&) override { return Font(15.0f); }
+  Font getLabelFont(Label&) override { return Font(15.0f); }
+  Font getPopupMenuFont() override { return Font(15.0f); }
+
+  BorderSize<int> getLabelBorderSize(Label& label) override
+  {
+    return dynamic_cast<ComboBox*>(label.getParentComponent()) != nullptr
+      ? BorderSize<int>(0) : BorderSize<int>(0, 0, 0, 8);
+  }
+
+  void positionComboBoxText(ComboBox& box, Label& label) override
+  {
+    label.setBounds(10, 1, jmax(0, box.getWidth() - 40), box.getHeight() - 2);
+    label.setFont(getComboBoxFont(box));
+    label.setMinimumHorizontalScale(1.0f);
+  }
+
+  void drawComboBox(Graphics& g, int width, int height, bool down,
+                    int buttonX, int buttonY, int buttonW, int buttonH, ComboBox& box) override
+  {
+    const auto bounds = Rectangle<float>(float(width), float(height)).reduced(0.5f);
+    const bool focused = box.hasKeyboardFocus(true);
+    const float alpha = box.isEnabled() ? 1.0f : 0.5f;
+    g.setColour(box.findColour(ComboBox::backgroundColourId).withAlpha(alpha));
+    g.fillRoundedRectangle(bounds, 4.0f);
+    g.setColour((focused ? focus : down ? accent : border).withAlpha(alpha));
+    g.drawRoundedRectangle(bounds, 4.0f, focused ? 2.0f : 1.0f);
+
+    const auto arrow = Rectangle<float>(10.0f, 5.0f).withCentre({
+      buttonX + buttonW * 0.5f, buttonY + buttonH * 0.5f });
+    Path chevron;
+    chevron.startNewSubPath(arrow.getX(), arrow.getY());
+    chevron.lineTo(arrow.getCentreX(), arrow.getBottom());
+    chevron.lineTo(arrow.getRight(), arrow.getY());
+    g.setColour(box.findColour(ComboBox::arrowColourId).withAlpha(alpha));
+    g.strokePath(chevron, PathStrokeType(1.5f, PathStrokeType::curved, PathStrokeType::rounded));
+  }
+
+  void drawTickBox(Graphics& g, Component&, float x, float y, float w, float h,
+                   bool ticked, bool enabled, bool highlighted, bool down) override
+  {
+    const auto box = Rectangle<float>(x, y, w, h).withSizeKeepingCentre(18.0f, 18.0f);
+    const float alpha = enabled ? 1.0f : 0.5f;
+    g.setColour((ticked ? Colour(0xffffda80) : Colours::white).withAlpha(alpha));
+    g.fillRoundedRectangle(box, 2.0f);
+    g.setColour((ticked ? Colour(0xff634204) : border).withAlpha(alpha));
+    g.drawRoundedRectangle(box.reduced(0.8f), 2.0f, ticked ? 1.6f : 1.0f);
+    if (ticked)
+    {
+      Path check;
+      check.startNewSubPath(box.getX() + 4.0f, box.getCentreY());
+      check.lineTo(box.getX() + 7.5f, box.getBottom() - 4.0f);
+      check.lineTo(box.getRight() - 3.5f, box.getY() + 4.0f);
+      g.setColour(Colour(0xff382500).withAlpha(alpha));
+      g.strokePath(check, PathStrokeType(2.0f, PathStrokeType::curved, PathStrokeType::rounded));
+    }
+    if (highlighted || down)
+    {
+      g.setColour(accent.withAlpha(alpha));
+      g.drawRoundedRectangle(box.expanded(1.0f), 3.0f, 1.0f);
+    }
+  }
+
+  void drawLevelMeter(Graphics& g, int width, int height, float level) override
+  {
+    const auto bounds = Rectangle<float>(float(width), float(height)).reduced(0.5f);
+    g.setColour(Colour(0xfff8fbfc));
+    g.fillRoundedRectangle(bounds, 4.0f);
+    g.setColour(border);
+    g.drawRoundedRectangle(bounds, 4.0f, 1.0f);
+
+    static constexpr uint32 fills[] = {
+      0xff58b969, 0xff58b969, 0xff69bd55, 0xff7cc14b, 0xff94c549, 0xffaac946,
+      0xffd6ca39, 0xffe9c33b, 0xfff0aa3c, 0xffef8b38, 0xffe75b46, 0xffd93d3b
+    };
+    static constexpr uint32 edges[] = {
+      0xff39884a, 0xff39884a, 0xff458d39, 0xff528d35, 0xff6e9435, 0xff869735,
+      0xffa69b2b, 0xffb0962d, 0xffbb7b27, 0xffb96526, 0xffac4235, 0xffa73130
+    };
+    constexpr int segmentCount = 12;
+    const float gap = 1.5f;
+    const float segmentWidth = (bounds.getWidth() - 7.0f - gap * (segmentCount - 1)) / segmentCount;
+    const float segmentHeight = jmin(22.0f, bounds.getHeight() - 4.0f);
+    if (segmentWidth <= 0.0f || segmentHeight <= 0.0f) return;
+    const auto litCount = roundToInt(jlimit(0.0f, 1.0f, level) * segmentCount);
+    for (int i = 0; i < segmentCount; ++i)
+    {
+      const auto segment = Rectangle<float>(bounds.getX() + 3.5f + i * (segmentWidth + gap),
+        bounds.getCentreY() - segmentHeight / 2.0f, segmentWidth, segmentHeight);
+      const Colour fill(fills[i]);
+      const bool lit = i < litCount;
+      g.setColour(lit ? fill : Colour(0xffebeff0).interpolatedWith(fill, 0.15f));
+      g.fillRect(segment);
+      g.setColour(lit ? Colour(edges[i]) : Colour(0xffcbd9df).interpolatedWith(fill, 0.3f));
+      g.drawRect(segment, 0.8f);
+    }
+  }
 };
 
 class PedalboardPluginListComponent final : public PluginListComponent
@@ -345,7 +458,7 @@ public:
   }
 
 private:
-  PluginListLookAndFeel listLookAndFeel;
+  FlatDialogLookAndFeel listLookAndFeel;
   StringArray blacklistedVariants, favorites;
 };
 }
@@ -1247,6 +1360,7 @@ bool MainPanel::perform(const InvocationInfo &info)
 			break;
 		case OptionsAudio:
 			{
+        AudioSettingsLookAndFeel audioLookAndFeel;
 				AudioDeviceSelectorComponent win(deviceManager,
 												 1,
 												 16,
@@ -1256,16 +1370,29 @@ bool MainPanel::perform(const InvocationInfo &info)
 												 false,
 												 false,
 												 false);
-				win.setSize(380, 400);
+        win.setLookAndFeel(&audioLookAndFeel);
+        win.setItemHeight(33);
+        auto* settings = PropertiesSingleton::getInstance().getUserSettings();
+        const int savedWidth = settings->getIntValue("audioSettingsWidth");
+        const int preferredWidth = savedWidth > 0 ? savedWidth : win.getPreferredWidth();
+        const auto* display = Desktop::getInstance().getDisplays().getDisplayForPoint(getScreenBounds().getCentre());
+        const int maximumWidth = display != nullptr ? jmax(1, display->userArea.getWidth() - 40) : preferredWidth;
+        const int dialogWidth = jlimit(1, maximumWidth, preferredWidth);
+        win.setSize(dialogWidth, 520);
 
 				savePatch();
 
 				JuceHelperStuff::showModalDialog(L"Audio Settings",
 												 &win,
-												 0,
-												 ColourScheme::getInstance().colours[L"Window Background"],
+												 this,
+												 Colour(0xffe8f1f4),
 												 true,
 												 true);
+        if (win.getWidth() > 0 && win.getWidth() != dialogWidth)
+        {
+          settings->setValue("audioSettingsWidth", win.getWidth());
+          PropertiesSingleton::getInstance().saveIfNeeded();
+        }
 				switchPatch(patchComboBox->getSelectedId()-1, false, true);
 
 				auto audioState = deviceManager.createStateXml();

@@ -1,0 +1,300 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Pedalboard 3 – Audio Settings prototype</title>
+  <style>
+    * { box-sizing: border-box; }
+    :root {
+      font: 15px/1.35 "Segoe UI", Arial, sans-serif;
+      color: #172633;
+      --panel: #e8f1f4;
+      --border: #9aafb9;
+      --focus: #126188;
+    }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      padding: 18px;
+      display: grid;
+      place-items: center;
+      background: #dce5e9;
+    }
+    .window {
+      width: min(940px, 100%);
+      overflow: hidden;
+      border: 1px solid var(--border);
+      border-radius: 7px;
+      box-shadow: 0 12px 30px #182b4130;
+      background: var(--panel);
+    }
+    .titlebar {
+      background: #477a06;
+      color: white;
+      height: 36px;
+      display: flex;
+      align-items: center;
+      padding: 0 12px;
+      font-size: 14px;
+      justify-content: space-between;
+    }
+    .close { font-size: 21px; font-weight: 400; line-height: 1; }
+    .settings {
+      padding: 20px 24px 24px;
+      display: grid;
+      grid-template-columns: 180px minmax(0, 1fr);
+      gap: 7px 12px;
+      align-items: center;
+    }
+    .label { justify-self: end; text-align: right; }
+    .top-aligned { align-self: start; padding-top: 6px; }
+    .space { grid-column: 1 / -1; height: 9px; }
+    .device-row { display: grid; grid-template-columns: 1fr 123px; gap: 10px; }
+    .selectbox { position: relative; min-width: 0; }
+    .selectbox::after {
+      content: "";
+      position: absolute;
+      right: 12px;
+      top: 50%;
+      width: 7px;
+      height: 7px;
+      border-right: 1.8px solid #405562;
+      border-bottom: 1.8px solid #405562;
+      transform: translateY(-70%) rotate(45deg);
+      pointer-events: none;
+    }
+    select, button, input { font: inherit; color: inherit; }
+    select, .button, .channels {
+      background: white;
+      border: 1px solid var(--border);
+      border-radius: 4px;
+    }
+    select {
+      appearance: none;
+      display: block;
+      width: 100%;
+      height: 33px;
+      padding: 0 30px 0 10px;
+      text-overflow: ellipsis;
+      cursor: pointer;
+    }
+    .button { min-height: 33px; padding: 0 12px; cursor: pointer; }
+    .button:hover { background: #eaf3f7; border-color: #537f94; }
+    .button:active { background: #d7e8ee; }
+    select:focus-visible, button:focus-visible, input:focus-visible {
+      outline: 2px solid var(--focus);
+      outline-offset: 2px;
+    }
+    .channels {
+      min-height: 61px;
+      padding: 3px 4px;
+      display: grid;
+      gap: 1px;
+      align-content: start;
+    }
+    .channel {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      min-height: 26px;
+      padding: 2px 6px;
+      cursor: pointer;
+      border-radius: 3px;
+    }
+    .channel:hover { background: #f0f6f8; }
+    .channel input {
+      appearance: none;
+      width: 18px;
+      height: 18px;
+      flex: 0 0 18px;
+      margin: 0;
+      border: 1px solid var(--border);
+      border-radius: 2px;
+      background: white;
+      cursor: pointer;
+      position: relative;
+    }
+    .channel input:checked {
+      background: #ffda80;
+      border: 2px solid #634204;
+    }
+    .channel input:checked::after {
+      content: "";
+      position: absolute;
+      width: 5px;
+      height: 9px;
+      top: 0;
+      left: 4px;
+      border-right: 2px solid #382500;
+      border-bottom: 2px solid #382500;
+      transform: rotate(42deg);
+    }
+    .meter {
+      height: 33px;
+      display: grid;
+      grid-template-columns: repeat(12, 8.25px);
+      align-items: center;
+      justify-content: center;
+      gap: 1.5px;
+      position: relative;
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      background: #f8fbfc;
+    }
+    .led {
+      width: 8.25px;
+      height: 22px;
+      border-radius: 0;
+      background: color-mix(in srgb, var(--led) 15%, #ebeff0);
+      border: 1px solid color-mix(in srgb, var(--led) 30%, #cbd9df);
+    }
+    .led.lit { background: var(--led); border-color: var(--edge); }
+    .meter input {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      margin: 0;
+      opacity: 0;
+      cursor: ew-resize;
+    }
+    .meter:focus-within { outline: 2px solid var(--focus); outline-offset: 2px; }
+    @media (max-width: 650px) {
+      .settings { grid-template-columns: minmax(0, 1fr); gap: 5px; padding: 16px; }
+      .label { justify-self: start; text-align: left; }
+      .space { height: 4px; }
+      .device-row { grid-template-columns: minmax(0, 1fr) 123px; }
+    }
+  </style>
+</head>
+<body>
+  <main class="window" aria-label="Audio Settings">
+    <div class="titlebar">
+      <span>Audio Settings</span>
+      <span class="close" aria-hidden="true">×</span>
+    </div>
+    <div class="settings">
+      <label class="label" for="device-type">Audio device type:</label>
+      <div class="selectbox">
+        <select id="device-type">
+          <option>Windows Audio</option>
+          <option>Windows Audio (Exclusive Mode)</option>
+          <option>DirectSound</option>
+        </select>
+      </div>
+      <div class="space"></div>
+
+      <label class="label" for="output">Output:</label>
+      <div class="device-row">
+        <div class="selectbox">
+          <select id="output">
+            <option>Music (2- Steinberg UR44C)</option>
+            <option>Speakers (High Definition Audio Device)</option>
+            <option>None</option>
+          </select>
+        </div>
+        <button id="test" class="button" title="Output test (visual preview)">Test</button>
+      </div>
+
+      <label class="label" for="input">Input:</label>
+      <div class="device-row">
+        <div class="selectbox">
+          <select id="input">
+            <option>Hi-Fi Cable Output (VB-Audio Hi-Fi Cable)</option>
+            <option>Line (2- Steinberg UR44C)</option>
+            <option>None</option>
+          </select>
+        </div>
+        <div class="meter" title="Drag or click to preview different input levels">
+          <input id="level" type="range" min="0" max="12" value="11"
+            aria-label="Preview input level" aria-valuetext="11 of 12 LEDs">
+        </div>
+      </div>
+
+      <span class="label top-aligned" id="output-channels-label">Active output channels:</span>
+      <div class="channels" role="group" aria-labelledby="output-channels-label">
+        <label class="channel"><input type="checkbox" checked>Output channel 1</label>
+        <label class="channel"><input type="checkbox" checked>Output channel 2</label>
+      </div>
+
+      <span class="label top-aligned" id="input-channels-label">Active input channels:</span>
+      <div class="channels" role="group" aria-labelledby="input-channels-label">
+        <label class="channel"><input type="checkbox" checked>Input channel 1</label>
+        <label class="channel"><input type="checkbox" checked>Input channel 2</label>
+      </div>
+      <div class="space"></div>
+
+      <label class="label" for="sample-rate">Sample rate:</label>
+      <div class="selectbox">
+        <select id="sample-rate">
+          <option>44100 Hz</option>
+          <option selected>48000 Hz</option>
+          <option>96000 Hz</option>
+        </select>
+      </div>
+
+      <label class="label" for="buffer-size">Audio buffer size:</label>
+      <div class="selectbox">
+        <select id="buffer-size">
+          <option value="128">128 samples (2.7 ms)</option>
+          <option value="256">256 samples (5.3 ms)</option>
+          <option value="480" selected>480 samples (10.0 ms)</option>
+          <option value="640">640 samples (13.3 ms)</option>
+          <option value="1024">1024 samples (21.3 ms)</option>
+        </select>
+      </div>
+      <div class="space"></div>
+
+      <span class="label top-aligned" id="midi-label">Active MIDI inputs:</span>
+      <div class="channels" role="group" aria-labelledby="midi-label">
+        <label class="channel"><input type="checkbox">2- Steinberg UR44C-1</label>
+      </div>
+    </div>
+  </main>
+  <script>
+    const meter = document.querySelector(".meter");
+    const level = document.querySelector("#level");
+    const colors = [
+      ["#58b969", "#39884a"], ["#58b969", "#39884a"],
+      ["#69bd55", "#458d39"], ["#7cc14b", "#528d35"],
+      ["#94c549", "#6e9435"], ["#aac946", "#869735"],
+      ["#d6ca39", "#a69b2b"], ["#e9c33b", "#b0962d"],
+      ["#f0aa3c", "#bb7b27"], ["#ef8b38", "#b96526"],
+      ["#e75b46", "#ac4235"], ["#d93d3b", "#a73130"]
+    ];
+    const segments = colors.map(([fill, edge]) => {
+      const led = document.createElement("span");
+      led.className = "led";
+      led.setAttribute("aria-hidden", "true");
+      led.style.setProperty("--led", fill);
+      led.style.setProperty("--edge", edge);
+      meter.insertBefore(led, level);
+      return led;
+    });
+    function showLevel() {
+      const count = Number(level.value);
+      segments.forEach((led, i) => led.classList.toggle("lit", i < count));
+      level.setAttribute("aria-valuetext", `${count} of 12 LEDs`);
+    }
+    level.addEventListener("input", showLevel);
+    showLevel();
+
+    const rate = document.querySelector("#sample-rate");
+    const buffer = document.querySelector("#buffer-size");
+    rate.addEventListener("change", () => {
+      for (const option of buffer.options) {
+        const samples = Number(option.value);
+        const duration = (samples / Number.parseInt(rate.value, 10) * 1000).toFixed(1);
+        option.textContent = `${samples} samples (${duration} ms)`;
+      }
+    });
+    const test = document.querySelector("#test");
+    test.onclick = () => {
+      test.textContent = "Testing…";
+      test.disabled = true;
+      window.setTimeout(() => { test.textContent = "Test"; test.disabled = false; }, 800);
+    };
+  </script>
+</body>
+</html>

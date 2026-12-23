@@ -26,6 +26,63 @@
 namespace juce
 {
 
+static constexpr int audioSettingsLabelWidth = 216;
+static constexpr int audioSettingsRightMargin = 24;
+static constexpr int audioSettingsAuxiliaryWidth = 123;
+
+static Rectangle<int> getAudioSettingsControlArea (int width, int top)
+{
+  const int left = jmin (audioSettingsLabelWidth, width / 3);
+  const int right = jmin (audioSettingsRightMargin, width / 12);
+  return { left, top, jmax (0, width - left - right), 3000 };
+}
+
+static int getAudioSettingsAuxiliaryWidth (int rowWidth)
+{
+  return jmin (audioSettingsAuxiliaryWidth, rowWidth / 3);
+}
+
+static int getSelectedComboWidth (ComboBox* box)
+{
+  if (box == nullptr)
+    return 0;
+
+  const auto font = box->getLookAndFeel().getComboBoxFont (*box);
+  // Allow for padding, the drop-down arrow and a small text margin.
+  return int (std::ceil (font.getStringWidthFloat (box->getText()))) + 48;
+}
+
+class DeviceSelectorListBox : public ListBox
+{
+public:
+  DeviceSelectorListBox() : ListBox ({}, nullptr)
+  {
+    setOutlineThickness (4);
+    setOpaque (false);
+  }
+
+  void colourChanged() override
+  {
+    ListBox::colourChanged();
+    setOpaque (false);
+  }
+
+  void paint (Graphics& g) override
+  {
+    Graphics::ScopedSaveState save (g);
+    Path outline;
+    outline.addRoundedRectangle (getLocalBounds().toFloat(), 4.0f);
+    g.reduceClipRegion (outline);
+    ListBox::paint (g);
+  }
+
+  void paintOverChildren (Graphics& g) override
+  {
+    g.setColour (findColour (outlineColourId));
+    g.drawRoundedRectangle (getLocalBounds().toFloat().reduced (0.5f), 4.0f, 1.0f);
+  }
+};
+
 struct SimpleDeviceManagerInputLevelMeter  : public Component,
                                              public Timer
 {
@@ -73,18 +130,16 @@ struct SimpleDeviceManagerInputLevelMeter  : public Component,
 
 
 //==============================================================================
-class AudioDeviceSelectorComponent::MidiInputSelectorComponentListBox  : public ListBox,
+class AudioDeviceSelectorComponent::MidiInputSelectorComponentListBox  : public DeviceSelectorListBox,
                                                                          private ListBoxModel
 {
 public:
     MidiInputSelectorComponentListBox (AudioDeviceManager& dm, const String& noItems)
-        : ListBox ({}, nullptr),
-          deviceManager (dm),
+        : deviceManager (dm),
           noItemsMessage (noItems)
     {
         updateDevices();
         setModel (this);
-        setOutlineThickness (1);
     }
 
     void updateDevices()
@@ -112,10 +167,10 @@ public:
             auto tickW = (float) height * 0.75f;
 
             getLookAndFeel().drawTickBox (g, *this, (float) x - tickW, ((float) height - tickW) * 0.5f, tickW, tickW,
-                                          enabled, true, true, false);
+                                          enabled, true, false, false);
 
-            g.setFont ((float) height * 0.6f);
-            g.setColour (findColour (ListBox::textColourId, true).withMultipliedAlpha (enabled ? 1.0f : 0.6f));
+            g.setFont (15.0f);
+            g.setColour (findColour (ListBox::textColourId, true));
             g.drawText (item.name, x + 5, 0, width - x - 5, height, Justification::centredLeft, true);
         }
     }
@@ -140,7 +195,7 @@ public:
 
     void paint (Graphics& g) override
     {
-        ListBox::paint (g);
+        DeviceSelectorListBox::paint (g);
 
         if (items.isEmpty())
         {
@@ -223,11 +278,20 @@ public:
         setup.manager->removeChangeListener (this);
     }
 
+    int getPreferredControlWidth (int itemHeight) const
+    {
+      const auto auxiliaryAndGap = audioSettingsAuxiliaryWidth + itemHeight / 4;
+      return jmax (getSelectedComboWidth (outputDeviceDropDown.get()) + (testButton != nullptr ? auxiliaryAndGap : 0),
+                   getSelectedComboWidth (inputDeviceDropDown.get()) + (inputLevelMeter != nullptr ? auxiliaryAndGap : 0),
+                   getSelectedComboWidth (sampleRateDropDown.get()),
+                   getSelectedComboWidth (bufferSizeDropDown.get()));
+    }
+
     void resized() override
     {
         if (auto* parent = findParentComponentOfClass<AudioDeviceSelectorComponent>())
         {
-            Rectangle<int> r (proportionOfWidth (0.35f), 0, proportionOfWidth (0.6f), 3000);
+            auto r = getAudioSettingsControlArea (getWidth(), 0);
 
             const int maxListBoxHeight = 100;
             const int h = parent->getItemHeight();
@@ -239,8 +303,7 @@ public:
 
                 if (testButton != nullptr)
                 {
-                    testButton->changeWidthToFitText (h);
-                    testButton->setBounds (row.removeFromRight (testButton->getWidth()));
+                    testButton->setBounds (row.removeFromRight (getAudioSettingsAuxiliaryWidth (row.getWidth())));
                     row.removeFromRight (space);
                 }
 
@@ -252,7 +315,7 @@ public:
             {
                 auto row = r.removeFromTop (h);
 
-                inputLevelMeter->setBounds (row.removeFromRight (testButton != nullptr ? testButton->getWidth() : row.getWidth() / 6));
+                inputLevelMeter->setBounds (row.removeFromRight (getAudioSettingsAuxiliaryWidth (row.getWidth())));
                 row.removeFromRight (space);
                 inputDeviceDropDown->setBounds (row);
                 r.removeFromTop (space);
@@ -260,17 +323,17 @@ public:
 
             if (outputChanList != nullptr)
             {
-                outputChanList->setRowHeight (jmin (22, h));
+                outputChanList->setRowHeight (jmin (28, h));
                 outputChanList->setBounds (r.removeFromTop (outputChanList->getBestHeight (maxListBoxHeight)));
-                outputChanLabel->setBounds (0, outputChanList->getBounds().getCentreY() - h / 2, r.getX(), h);
+                outputChanLabel->setBounds (0, outputChanList->getY(), r.getX(), h);
                 r.removeFromTop (space);
             }
 
             if (inputChanList != nullptr)
             {
-                inputChanList->setRowHeight (jmin (22, h));
+                inputChanList->setRowHeight (jmin (28, h));
                 inputChanList->setBounds (r.removeFromTop (inputChanList->getBestHeight (maxListBoxHeight)));
-                inputChanLabel->setBounds (0, inputChanList->getBounds().getCentreY() - h / 2, r.getX(), h);
+                inputChanLabel->setBounds (0, inputChanList->getY(), r.getX(), h);
                 r.removeFromTop (space);
             }
 
@@ -717,7 +780,7 @@ private:
 
 public:
     //==============================================================================
-    class ChannelSelectorListBox  : public ListBox,
+    class ChannelSelectorListBox  : public DeviceSelectorListBox,
                                     private ListBoxModel
     {
     public:
@@ -729,11 +792,10 @@ public:
 
         //==============================================================================
         ChannelSelectorListBox (const AudioDeviceSetupDetails& setupDetails, BoxType boxType, const String& noItemsText)
-           : ListBox ({}, nullptr), setup (setupDetails), type (boxType), noItemsMessage (noItemsText)
+           : setup (setupDetails), type (boxType), noItemsMessage (noItemsText)
         {
             refresh();
             setModel (this);
-            setOutlineThickness (1);
         }
 
         void refresh()
@@ -774,11 +836,13 @@ public:
             return items.size();
         }
 
-        void paintListBoxItem (int row, Graphics& g, int width, int height, bool) override
+        void paintListBoxItem (int row, Graphics& g, int width, int height, bool rowIsSelected) override
         {
             if (isPositiveAndBelow (row, items.size()))
             {
                 g.fillAll (findColour (ListBox::backgroundColourId));
+                if (rowIsSelected)
+                    g.fillAll (findColour (TextEditor::highlightColourId).withMultipliedAlpha (0.3f));
 
                 auto item = items[row];
                 bool enabled = false;
@@ -803,10 +867,10 @@ public:
                 auto tickW = (float) height * 0.75f;
 
                 getLookAndFeel().drawTickBox (g, *this, (float) x - tickW, ((float) height - tickW) * 0.5f, tickW, tickW,
-                                              enabled, true, true, false);
+                                              enabled, true, false, false);
 
-                g.setFont ((float) height * 0.6f);
-                g.setColour (findColour (ListBox::textColourId, true).withMultipliedAlpha (enabled ? 1.0f : 0.6f));
+                g.setFont (15.0f);
+                g.setColour (findColour (ListBox::textColourId, true));
                 g.drawText (item, x + 5, 0, width - x - 5, height, Justification::centredLeft, true);
             }
         }
@@ -831,7 +895,7 @@ public:
 
         void paint (Graphics& g) override
         {
-            ListBox::paint (g);
+            DeviceSelectorListBox::paint (g);
 
             if (items.isEmpty())
             {
@@ -1004,7 +1068,7 @@ AudioDeviceSelectorComponent::AudioDeviceSelectorComponent (AudioDeviceManager& 
         addAndMakeVisible (midiInputsList.get());
 
         midiInputsLabel.reset (new Label ({}, TRANS ("Active MIDI inputs:")));
-        midiInputsLabel->setJustificationType (Justification::topRight);
+        midiInputsLabel->setJustificationType (Justification::centredRight);
         midiInputsLabel->attachToComponent (midiInputsList.get(), true);
 
         if (BluetoothMidiDevicePairingDialogue::isAvailable())
@@ -1052,15 +1116,27 @@ void AudioDeviceSelectorComponent::setItemHeight (int newItemHeight)
     resized();
 }
 
+int AudioDeviceSelectorComponent::getPreferredWidth() const
+{
+  auto controlsWidth = jmax (getSelectedComboWidth (deviceTypeDropDown.get()),
+                             getSelectedComboWidth (midiOutputSelector.get()));
+  if (auto* panel = dynamic_cast<AudioDeviceSettingsPanel*> (audioDeviceSettingsComp.get()))
+    controlsWidth = jmax (controlsWidth, panel->getPreferredControlWidth (itemHeight));
+
+  const auto required = controlsWidth + audioSettingsRightMargin;
+  // The label column uses one third of the width until it reaches its cap.
+  return jmax (560, jmin (required + audioSettingsLabelWidth, (required * 3 + 1) / 2));
+}
+
 void AudioDeviceSelectorComponent::resized()
 {
-    Rectangle<int> r (proportionOfWidth (0.35f), 15, proportionOfWidth (0.6f), 3000);
+    auto r = getAudioSettingsControlArea (getWidth(), 20);
     auto space = itemHeight / 4;
 
     if (deviceTypeDropDown != nullptr)
     {
         deviceTypeDropDown->setBounds (r.removeFromTop (itemHeight));
-        r.removeFromTop (space * 3);
+        r.removeFromTop (space * 2 + 7);
     }
 
     if (audioDeviceSettingsComp != nullptr)
@@ -1073,9 +1149,10 @@ void AudioDeviceSelectorComponent::resized()
 
     if (midiInputsList != nullptr)
     {
-        midiInputsList->setRowHeight (jmin (22, itemHeight));
+        midiInputsList->setRowHeight (jmin (28, itemHeight));
         midiInputsList->setBounds (r.removeFromTop (midiInputsList->getBestHeight (jmin (itemHeight * 8,
                                                                                          getHeight() - r.getY() - space - itemHeight))));
+        midiInputsLabel->setBounds (0, midiInputsList->getY(), r.getX(), itemHeight);
         r.removeFromTop (space);
     }
 
@@ -1088,7 +1165,7 @@ void AudioDeviceSelectorComponent::resized()
     if (midiOutputSelector != nullptr)
         midiOutputSelector->setBounds (r.removeFromTop (itemHeight));
 
-    r.removeFromTop (itemHeight);
+    r.removeFromTop (16);
     setSize (getWidth(), r.getY());
 }
 

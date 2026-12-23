@@ -26,6 +26,19 @@ GitHub issue: https://github.com/RealRaven2000/PedalBoard3/issues/9
 
 ![Refreshed native plugin controls in 3.0pre30](flat-controls.png)
 
+## Audio Settings dialog
+
+- Fit the initial window width to the selected interface names, within the
+  available screen area. Remember a width chosen by resizing the dialog.
+- Use a light blue background, rounded flat controls and amber square
+  checkboxes for enabled audio and MIDI channels.
+- Display input activity as twelve rectangular LEDs in a green, yellow and red
+  progression. Keep the meter compact and aligned with the *Test* button.
+
+[Approved interactive Audio Settings prototype](audio-settings-prototype.html)
+
+![Audio Settings prototype](audio-settings-prototype.png)
+
 ## Acceptance criteria
 
 - Scrollbars disappear when all plugin rectangles fit, including after moving,
@@ -38,6 +51,11 @@ GitHub issue: https://github.com/RealRaven2000/PedalBoard3/issues/9
   insert controls and channel links.
 - Transport, patch selection and tempo editing continue to work with the
   refreshed controls.
+- Device selection, audio and MIDI channel selection, input metering, sample
+  rate and buffer size remain functional in the wider *Audio Settings* dialog.
+- With no saved width, select long interface names and reopen the dialog.
+  Verify that the initial width accommodates them. Resize manually and verify
+  that the chosen width is restored on subsequent openings.
 
 ## Shared plug-in category colors (future extension)
 
