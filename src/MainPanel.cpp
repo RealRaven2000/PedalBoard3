@@ -28,6 +28,7 @@
 #include "LogDisplay.h"
 #include "TapTempoBox.h"
 #include "PluginField.h"
+#include "PluginSelector.h"
 #include "MainTransport.h"
 #include "PatchOrganiser.h"
 #include "AudioSingletons.h"
@@ -75,6 +76,163 @@ public:
   }
 };
 
+class PluginListLookAndFeel final : public LookAndFeel_V2
+{
+public:
+  PluginListLookAndFeel()
+  {
+    setColour(PluginListComponent::toolbarColourId, Colour(0xffd7e8ee));
+    setColour(PluginListComponent::footerColourId, Colour(0xfff2f6f7));
+    setColour(PluginListComponent::alternateRowColourId, Colour(0xfff5f8f9));
+    setColour(PluginListComponent::selectedRowColourId, Colour(0xffc7dfe9));
+    setColour(PluginListComponent::selectedRowEdgeColourId, accent);
+    setColour(PluginListComponent::secondaryTextColourId, Colour(0xff405562));
+    setColour(ListBox::backgroundColourId, Colours::white);
+    setColour(ListBox::textColourId, ink);
+    setColour(ListBox::outlineColourId, line);
+    setColour(TableHeaderComponent::backgroundColourId, Colour(0xffe4eef2));
+    setColour(TableHeaderComponent::textColourId, ink);
+    setColour(TableHeaderComponent::outlineColourId, line);
+    setColour(Label::textColourId, Colour(0xff405562));
+    setColour(TextEditor::backgroundColourId, Colours::white);
+    setColour(TextEditor::textColourId, ink);
+    setColour(TextEditor::outlineColourId, border);
+    setColour(TextEditor::focusedOutlineColourId, focus);
+    setColour(TextEditor::highlightColourId, Colour(0xffc7dfe9));
+    setColour(TextEditor::highlightedTextColourId, ink);
+    setColour(TextEditor::shadowColourId, Colours::transparentBlack);
+    setColour(PopupMenu::backgroundColourId, Colours::white);
+    setColour(PopupMenu::textColourId, ink);
+    setColour(PopupMenu::highlightedBackgroundColourId, Colour(0xffc7dfe9));
+    setColour(PopupMenu::highlightedTextColourId, ink);
+  }
+
+  int getDefaultScrollbarWidth() override { return 11; }
+  bool areScrollbarButtonsVisible() override { return false; }
+  ImageEffectFilter* getScrollbarEffect() override { return nullptr; }
+
+  void drawScrollbar(Graphics& g, ScrollBar&, int x, int y, int width, int height,
+                     bool vertical, int thumbStart, int thumbSize, bool hovered, bool down) override
+  {
+    g.setColour(Colour(0xffe8eff2));
+    g.fillRect(x, y, width, height);
+    const auto thumb = vertical ? Rectangle<int>(x, thumbStart, width, thumbSize)
+                                : Rectangle<int>(thumbStart, y, thumbSize, height);
+    g.setColour(hovered || down ? Colour(0xff607e8e) : Colour(0xff8ca4b0));
+    if (thumbSize > 4)
+      g.fillRect(thumb.reduced(2));
+  }
+
+  Font getTextButtonFont(TextButton&, int) override { return Font(15.0f); }
+
+  void drawButtonBackground(Graphics& g, Button& button, const Colour&, bool hovered, bool down) override
+  {
+    const auto bounds = button.getLocalBounds().toFloat().reduced(0.5f);
+    const auto alpha = button.isEnabled() ? 1.0f : 0.48f;
+    g.setColour((hovered || down ? Colour(0xffeaf3f7) : Colours::white).withAlpha(alpha));
+    g.fillRoundedRectangle(bounds, 4.0f);
+    g.setColour((button.hasKeyboardFocus(false) ? focus : hovered ? accent : border).withAlpha(alpha));
+    g.drawRoundedRectangle(bounds, 4.0f, button.hasKeyboardFocus(false) ? 2.0f : 1.0f);
+  }
+
+  void drawButtonText(Graphics& g, TextButton& button, bool, bool) override
+  {
+    g.setColour(ink.withAlpha(button.isEnabled() ? 1.0f : 0.48f));
+    g.setFont(getTextButtonFont(button, button.getHeight()));
+    g.drawText(button.getButtonText(), button.getLocalBounds(), Justification::centred);
+  }
+
+  void fillTextEditorBackground(Graphics& g, int, int, TextEditor&) override
+  {
+    g.fillAll(Colours::white);
+  }
+
+  void drawTextEditorOutline(Graphics& g, int width, int height, TextEditor& editor) override
+  {
+    const bool focused = editor.hasKeyboardFocus(true);
+    g.setColour(focused ? focus : border);
+    g.drawRoundedRectangle(Rectangle<float>(width, height).reduced(0.5f), 3.0f, focused ? 2.0f : 1.0f);
+  }
+
+  void drawToggleButton(Graphics& g, ToggleButton& button, bool hovered, bool down) override
+  {
+    const bool labelled = button.getButtonText().isNotEmpty();
+    auto bounds = button.getLocalBounds().toFloat();
+    auto box = Rectangle<float>(17.0f, 17.0f).withCentre({
+      labelled ? bounds.getX() + 10.0f : bounds.getCentreX(), bounds.getCentreY() });
+    if (button.getToggleState())
+    {
+      g.setColour(Colour(0xffffda80));
+      g.fillRoundedRectangle(box, 2.0f);
+      g.setColour(Colour(0xff634204));
+      g.drawRoundedRectangle(box.reduced(0.8f), 2.0f, 1.6f);
+      const auto cross = box.reduced(5.0f);
+      g.setColour(Colour(0xff382500));
+      g.drawLine(cross.getX(), cross.getY(), cross.getRight(), cross.getBottom(), 2.0f);
+      g.drawLine(cross.getRight(), cross.getY(), cross.getX(), cross.getBottom(), 2.0f);
+    }
+    else
+    {
+      g.setColour(border);
+      g.drawRoundedRectangle(box.reduced(0.5f), 2.0f, 1.0f);
+    }
+    if (hovered || down || button.hasKeyboardFocus(false))
+    {
+      g.setColour(button.hasKeyboardFocus(false) ? focus : accent);
+      g.drawRoundedRectangle(box.expanded(1.0f), 3.0f, 1.0f);
+    }
+    if (labelled)
+    {
+      g.setColour(ink);
+      g.setFont(Font(15.0f));
+      g.drawText(button.getButtonText(), bounds.withTrimmedLeft(23.0f), Justification::centredLeft);
+    }
+  }
+
+  void drawTableHeaderBackground(Graphics& g, TableHeaderComponent& header) override
+  {
+    g.fillAll(header.findColour(TableHeaderComponent::backgroundColourId));
+    g.setColour(line);
+    g.drawHorizontalLine(header.getHeight() - 1, 0.0f, float(header.getWidth()));
+  }
+
+  void drawTableHeaderColumn(Graphics& g, TableHeaderComponent& header, const String& name,
+                             int columnId, int width, int height, bool hovered, bool down, int flags) override
+  {
+    const bool ascending = (flags & TableHeaderComponent::sortedForwards) != 0;
+    const bool sorted = ascending || (flags & TableHeaderComponent::sortedBackwards) != 0;
+    if (hovered || down || sorted)
+      g.fillAll(Colour(hovered || down ? 0xffc4dae4 : 0xffcddfe7));
+    g.setColour(line);
+    g.drawVerticalLine(width - 1, 0.0f, float(height));
+    g.drawHorizontalLine(height - 1, 0.0f, float(width));
+    auto area = Rectangle<int>(width, height).reduced(4, 0);
+    if (sorted)
+    {
+      auto arrow = area.removeFromRight(9).toFloat().withSizeKeepingCentre(8.0f, 5.0f);
+      Path triangle;
+      triangle.addTriangle(arrow.getX(), ascending ? arrow.getBottom() : arrow.getY(),
+                           arrow.getRight(), ascending ? arrow.getBottom() : arrow.getY(),
+                           arrow.getCentreX(), ascending ? arrow.getY() : arrow.getBottom());
+      g.setColour(accent);
+      g.fillPath(triangle);
+    }
+    if (columnId == PluginListComponent::favoriteColumnId)
+    {
+      drawFavoriteStarGlyph(g, area.toFloat().withSizeKeepingCentre(22.0f, 22.0f), false, accent);
+      return;
+    }
+    g.setColour(header.findColour(TableHeaderComponent::textColourId));
+    g.setFont(Font(13.0f));
+    g.drawFittedText(name, area.reduced(4, 0), name == "BL" ? Justification::centred
+                                                         : Justification::centredLeft, 1);
+  }
+
+private:
+  const Colour ink { 0xff172633 }, border { 0xff9aafb9 }, line { 0xffbacbd3 },
+               accent { 0xff537f94 }, focus { 0xff126188 };
+};
+
 class PedalboardPluginListComponent final : public PluginListComponent
 {
 public:
@@ -86,6 +244,10 @@ public:
                           PropertiesSingleton::getInstance().getUserSettings()),
       blacklistedVariants(PropertiesSingleton::getBlacklistedPluginVariants())
   {
+    setLookAndFeel(&listLookAndFeel);
+    getTableListBox().getViewport()->setScrollBarThickness(11);
+    PropertiesSingleton::normalizeFavoritePluginVariants(pluginList.getTypes());
+    favorites = PropertiesSingleton::getFavoritePluginVariants();
     setPluginFlagColumn("BL", "Blacklist",
       [this](const PluginDescription& plugin)
       {
@@ -96,6 +258,35 @@ public:
         blacklistedVariants = PropertiesSingleton::setPluginVariantsBlacklisted(
           { plugin.createIdentifierString() }, blacklisted);
       });
+    setPluginFavoriteColumn(String::charToString(0x2606),
+      [](bool rowButton)
+      {
+        auto star = std::make_unique<FavoriteStarButton>(rowButton ? "Favorite" : "Favorites only (*)", rowButton);
+        star->setColour(TextButton::textColourOffId, Colour(0xff426d81));
+        star->setColour(TextButton::buttonColourId, Colour(0xffe4eef2));
+        return star;
+      },
+      [this](const PluginDescription& plugin)
+      {
+        return favorites.contains(PropertiesSingleton::getFavoriteVariantIdentifier(plugin));
+      },
+      [this](const PluginDescription& plugin, bool favorite)
+      {
+        favorites = PropertiesSingleton::setPluginVariantFavorite(
+          PropertiesSingleton::getFavoriteVariantIdentifier(plugin), favorite);
+      });
+  }
+
+  ~PedalboardPluginListComponent() override { setLookAndFeel(nullptr); }
+
+  void favoritesChanged()
+  {
+    const auto updated = PropertiesSingleton::getFavoritePluginVariants();
+    if (updated != favorites)
+    {
+      favorites = updated;
+      refreshPluginFavorites();
+    }
   }
 
   PopupMenu createMenuForRow(int rowNumber) override
@@ -154,7 +345,8 @@ public:
   }
 
 private:
-  StringArray blacklistedVariants;
+  PluginListLookAndFeel listLookAndFeel;
+  StringArray blacklistedVariants, favorites;
 };
 }
 
@@ -171,9 +363,9 @@ public:
         setContentOwned(new PedalboardPluginListComponent(knownPluginList), true);
 
         setResizable(true, false);
-        //setResizeLimits(300, 400, 800, 1500);
+        setResizeLimits(420, 230, 2400, 1800);
         //setTopLeftPosition(60, 60);
-		centreWithSize(300, 400);
+		centreWithSize(1050, 500);
 		setUsingNativeTitleBar(true);
 		//setDropShadowEnabled(false);
 		getPeer()->setIcon(ImageCache::getFromMemory(Images::icon512_png,
@@ -194,6 +386,12 @@ public:
     {
         delete this;
     }
+
+  void favoritesChanged()
+  {
+    if (auto* content = dynamic_cast<PedalboardPluginListComponent*>(getContentComponent()))
+      content->favoritesChanged();
+  }
   private:
 	///	The 'parent' main panel.
 	MainPanel *panel;
@@ -367,6 +565,7 @@ MainPanel::MainPanel (ApplicationCommandManager *appManager)
 		pluginList.addType(desc);
 	}
 	pluginList.addChangeListener(this);
+  PropertiesSingleton::getFavoritePluginChanges().addChangeListener(this);
 
 	pluginList.sort(KnownPluginList::sortAlphabetically, true);
 
@@ -448,6 +647,7 @@ MainPanel::MainPanel (ApplicationCommandManager *appManager)
 MainPanel::~MainPanel()
 {
     //[Destructor_pre]. You can add your own custom destruction code here..
+  PropertiesSingleton::getFavoritePluginChanges().removeChangeListener(this);
 
 	int i;
 	StringArray midiDevices = MidiInput::getDevices();
@@ -1373,6 +1573,13 @@ void MainPanel::changeListenerCallback(ChangeBroadcaster *changedObject)
 		//To decrement the counter.
 		MainTransport::getInstance()->getReturnToZero();
 	}
+  else if (changedObject == &PropertiesSingleton::getFavoritePluginChanges())
+  {
+    if (auto* field = dynamic_cast<PluginField*>(viewport->getViewedComponent()))
+      field->refreshPluginFavorites();
+    if (listWindow != nullptr)
+      listWindow->favoritesChanged();
+  }
 	else if(changedObject == dynamic_cast<PluginField *>(viewport->getViewedComponent()))
 		changed();
 	else if(ed) //The colour scheme editor's updated our colour scheme.

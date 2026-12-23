@@ -41,6 +41,9 @@ public:
     StringArray terms;
     terms.addTokens (query, " \t\r\n", {});
     terms.removeEmptyStrings();
+    const bool favoritesOnly = owner.isPluginFavorite && terms.contains ("*");
+    if (favoritesOnly)
+      terms.removeString ("*");
     const auto matches = [&terms](const String& searchText)
     {
       return std::all_of (terms.begin(), terms.end(), [&searchText](const String& term)
@@ -51,12 +54,11 @@ public:
 
     visiblePlugins = list.getTypes();
     visibleBlacklistFiles = list.getBlacklistedFiles();
-    if (terms.isEmpty() && includeBlacklisted)
-      return;
-
-    visiblePlugins.removeIf ([this, &terms, &matches, includeBlacklisted](const PluginDescription& plugin)
+    visiblePlugins.removeIf ([this, &terms, &matches, includeBlacklisted, favoritesOnly](const PluginDescription& plugin)
     {
       if (! includeBlacklisted && owner.isPluginFlagSet && owner.isPluginFlagSet (plugin))
+        return true;
+      if (favoritesOnly && ! owner.isPluginFavorite (plugin))
         return true;
 
       return ! terms.isEmpty() && ! matches (plugin.name + "\n" + plugin.descriptiveName + "\n"
@@ -64,12 +66,25 @@ public:
                                              + plugin.category);
     });
 
-    if (! includeBlacklisted)
+    if (! includeBlacklisted || favoritesOnly)
       visibleBlacklistFiles.clear();
     else
       for (int i = visibleBlacklistFiles.size(); --i >= 0;)
         if (! matches (visibleBlacklistFiles[i]))
           visibleBlacklistFiles.remove (i);
+
+    const auto& header = owner.table.getHeader();
+    if (header.getSortColumnId() == favoriteColumnId && owner.isPluginFavorite)
+    {
+      const auto forwards = header.isSortedForwards();
+      std::stable_sort (visiblePlugins.begin(), visiblePlugins.end(), [this, forwards](const PluginDescription& a,
+                                                                                    const PluginDescription& b)
+      {
+        const auto first = owner.isPluginFavorite (a);
+        const auto second = owner.isPluginFavorite (b);
+        return first != second ? (forwards ? first : second) : a.name.compareNatural (b.name) < 0;
+      });
+    }
   }
 
   const PluginDescription* getPlugin (int row) const
@@ -79,16 +94,20 @@ public:
 
   String getScanBlacklistFile (int row) const
   {
-    return visibleBlacklistFiles[row - visiblePlugins.size()];
+    const int index = row - visiblePlugins.size();
+    return isPositiveAndBelow (index, visibleBlacklistFiles.size()) ? visibleBlacklistFiles[index] : String();
   }
 
-    void paintRowBackground (Graphics& g, int /*rowNumber*/, int /*width*/, int /*height*/, bool rowIsSelected) override
+    void paintRowBackground (Graphics& g, int rowNumber, int, int height, bool rowIsSelected) override
     {
-        const auto defaultColour = owner.findColour (ListBox::backgroundColourId);
-        const auto c = rowIsSelected ? defaultColour.interpolatedWith (owner.findColour (ListBox::textColourId), 0.5f)
-                                     : defaultColour;
-
-        g.fillAll (c);
+        g.fillAll (owner.findColour (rowIsSelected ? selectedRowColourId
+                                                   : rowNumber % 2 == 0 ? ListBox::backgroundColourId
+                                                                        : alternateRowColourId));
+        if (rowIsSelected)
+        {
+          g.setColour (owner.findColour (selectedRowEdgeColourId));
+          g.fillRect (0, 0, 3, height);
+        }
     }
 
     enum
@@ -103,7 +122,7 @@ public:
 
   Component* refreshComponentForCell (int row, int columnId, bool, Component* existing) override
   {
-    if (columnId != flagCol)
+    if (columnId != flagCol && columnId != favoriteColumnId)
       return nullptr;
 
     const auto* plugin = getPlugin (row);
@@ -113,22 +132,35 @@ public:
       return nullptr;
     }
 
-    auto* button = static_cast<ToggleButton*> (existing);
+    const bool favorite = columnId == favoriteColumnId;
+    auto* button = static_cast<Button*> (existing);
     if (button == nullptr)
-      button = new ToggleButton();
+      button = favorite ? owner.createFavoriteButton (true).release() : new ToggleButton();
 
-    button->setTooltip (owner.pluginFlagTooltip + ": " + plugin->name);
-    button->setToggleState (owner.isPluginFlagSet (*plugin), dontSendNotification);
-    button->onClick = [this, button, description = *plugin]
+    const auto label = (favorite ? String ("Favorite") : owner.pluginFlagTooltip) + ": " + plugin->name;
+    button->setName (label);
+    button->setTooltip (label);
+    button->setToggleState (favorite ? owner.isPluginFavorite (*plugin) : owner.isPluginFlagSet (*plugin),
+                            dontSendNotification);
+    button->onClick = [this, button, description = *plugin, favorite]
     {
-      owner.setPluginFlag (description, button->getToggleState());
-      if (! owner.includeBlacklistedButton.getToggleState())
+      if (favorite)
+        owner.setPluginFavorite (description, button->getToggleState());
+      else
+        owner.setPluginFlag (description, button->getToggleState());
+
+      if (favorite || ! owner.includeBlacklistedButton.getToggleState())
       {
         // Refresh after the click because the filter can remove this button.
-        MessageManager::callAsync ([component = Component::SafePointer<PluginListComponent> (&owner)]
+        MessageManager::callAsync ([component = Component::SafePointer<PluginListComponent> (&owner), favorite]
         {
           if (auto* listComponent = component.getComponent())
-            listComponent->refreshPluginFlags();
+          {
+            if (favorite)
+              listComponent->refreshPluginFavorites();
+            else
+              listComponent->refreshPluginFlags();
+          }
         });
       }
     };
@@ -137,7 +169,7 @@ public:
 
     void paintCell (Graphics& g, int row, int columnId, int width, int height, bool /*rowIsSelected*/) override
     {
-      if (columnId == flagCol)
+      if (columnId == flagCol || columnId == favoriteColumnId)
         return;
 
         String text;
@@ -169,13 +201,19 @@ public:
 
         if (text.isNotEmpty())
         {
-            const auto defaultTextColour = owner.findColour (ListBox::textColourId);
-            g.setColour (isBlacklisted ? Colours::red
-                                       : columnId == nameCol ? defaultTextColour
-                                                             : defaultTextColour.interpolatedWith (Colours::transparentBlack, 0.3f));
-            g.setFont (Font ((float) height * 0.7f, Font::bold));
-            g.drawFittedText (text, 4, 0, width - 6, height, Justification::centredLeft, 1, 0.9f);
+            g.setColour (isBlacklisted ? Colour (0xffa43e32)
+                                       : owner.findColour (columnId == nameCol ? ListBox::textColourId
+                                                                              : secondaryTextColourId));
+            g.setFont (Font (15.0f));
+            g.drawFittedText (text, 8, 0, jmax (0, width - 16), height, Justification::centredLeft, 1, 1.0f);
         }
+    }
+
+    String getCellTooltip (int row, int) override
+    {
+      if (auto* plugin = getPlugin (row))
+        return plugin->name + "\n" + plugin->fileOrIdentifier;
+      return getScanBlacklistFile (row);
     }
 
     void cellClicked (int rowNumber, int columnId, const juce::MouseEvent& e) override
@@ -200,9 +238,12 @@ public:
             case categoryCol:     list.sort (KnownPluginList::sortByCategory, isForwards); break;
             case manufacturerCol: list.sort (KnownPluginList::sortByManufacturer, isForwards); break;
             case descCol:         break;
+            case favoriteColumnId: break;
 
             default: jassertfalse; break;
         }
+        owner.table.deselectAllRows();
+        owner.updateList();
     }
 
     static String getPluginDescription (const PluginDescription& desc)
@@ -244,20 +285,21 @@ PluginListComponent::PluginListComponent (AudioPluginFormatManager& manager, Kno
 
     TableHeaderComponent& header = table.getHeader();
 
-    header.addColumn (TRANS("Name"),         TableModel::nameCol,         200, 100, 700, TableHeaderComponent::defaultFlags | TableHeaderComponent::sortedForwards);
-    header.addColumn (TRANS("Format"),       TableModel::typeCol,         80, 80, 80,    TableHeaderComponent::notResizable);
-    header.addColumn (TRANS("Category"),     TableModel::categoryCol,     100, 100, 200);
-    header.addColumn (TRANS("Manufacturer"), TableModel::manufacturerCol, 200, 100, 300);
-    header.addColumn (TRANS("Description"),  TableModel::descCol,         300, 100, 500, TableHeaderComponent::notSortable);
+    header.addColumn (TRANS("Name"),         TableModel::nameCol,         260, 100, 700, TableHeaderComponent::defaultFlags | TableHeaderComponent::sortedForwards);
+    header.addColumn (TRANS("Format"),       TableModel::typeCol,         90, 90, 90,    TableHeaderComponent::notResizable);
+    header.addColumn (TRANS("Category"),     TableModel::categoryCol,     150, 100, 300);
+    header.addColumn (TRANS("Manufacturer"), TableModel::manufacturerCol, 220, 100, 500);
+    header.addColumn (TRANS("Description"),  TableModel::descCol,         250, 100, 700, TableHeaderComponent::notSortable);
 
-    table.setHeaderHeight (22);
-    table.setRowHeight (20);
+    table.setHeaderHeight (28);
+    table.setRowHeight (25);
     table.setModel (tableModel.get());
     table.setMultipleSelectionEnabled (true);
     addAndMakeVisible (table);
 
-  filterEditor.setTextToShowWhenEmpty (TRANS("Filter plug-ins"),
-                                       filterEditor.findColour (TextEditor::textColourId).withAlpha (0.6f));
+  filterEditor.setFont (Font (15.0f));
+  filterEditor.setIndents (8, 3);
+  lookAndFeelChanged();
   filterEditor.onTextChange = [this]
   {
     clearFilterButton.setEnabled (filterEditor.getText().isNotEmpty());
@@ -275,6 +317,9 @@ PluginListComponent::PluginListComponent (AudioPluginFormatManager& manager, Kno
   addAndMakeVisible (filterEditor);
   addAndMakeVisible (clearFilterButton);
   addAndMakeVisible (includeBlacklistedButton);
+  resultCount.setJustificationType (Justification::centredRight);
+  resultCount.setFont (Font (13.0f));
+  addAndMakeVisible (resultCount);
 
     addAndMakeVisible (optionsButton);
     optionsButton.onClick = [this]
@@ -313,9 +358,59 @@ void PluginListComponent::setPluginFlagColumn (const String& columnName, const S
   pluginFlagTooltip = tooltip;
   isPluginFlagSet = std::move (isSet);
   setPluginFlag = std::move (setFlag);
-  table.getHeader().addColumn (columnName, TableModel::flagCol, 28, 28, 28,
+  table.getHeader().addColumn (columnName, TableModel::flagCol, 36, 36, 36,
                                TableHeaderComponent::visible, 0);
   updateList();
+}
+
+void PluginListComponent::setPluginFavoriteColumn (const String& columnName,
+                                                    std::function<std::unique_ptr<Button> (bool)> createButton,
+                                                    std::function<bool (const PluginDescription&)> isSet,
+                                                    std::function<void (const PluginDescription&, bool)> setFlag)
+{
+  createFavoriteButton = std::move (createButton);
+  isPluginFavorite = std::move (isSet);
+  setPluginFavorite = std::move (setFlag);
+  table.getHeader().addColumn (columnName, favoriteColumnId, 36, 36, 36,
+                               TableHeaderComponent::visible | TableHeaderComponent::sortable, 1);
+  favoriteFilterButton = createFavoriteButton (false);
+  favoriteFilterButton->setTooltip (TRANS("Favorites only (*)"));
+  favoriteFilterButton->onClick = [this]
+  {
+    StringArray terms;
+    terms.addTokens (filterEditor.getText(), " \t\r\n", {});
+    terms.removeEmptyStrings();
+    terms.removeString ("*");
+    if (favoriteFilterButton->getToggleState())
+      terms.insert (0, "*");
+    filterEditor.setText (terms.joinIntoString (" "), true);
+    filterEditor.grabKeyboardFocus();
+  };
+  addAndMakeVisible (*favoriteFilterButton);
+  resized();
+  updateList();
+}
+
+void PluginListComponent::lookAndFeelChanged()
+{
+  filterEditor.setTextToShowWhenEmpty (TRANS("Filter plug-ins"),
+                                       filterEditor.findColour (TextEditor::textColourId).withAlpha (0.6f));
+}
+
+void PluginListComponent::paint (Graphics& g)
+{
+  auto area = getLocalBounds();
+  g.fillAll (findColour (ListBox::backgroundColourId));
+  if (filterEditor.isVisible())
+  {
+    g.setColour (findColour (toolbarColourId));
+    g.fillRect (area.removeFromTop (41));
+  }
+  if (optionsButton.isVisible())
+  {
+    g.setColour (findColour (footerColourId));
+    g.fillRect (area.removeFromBottom (41));
+  }
 }
 
 void PluginListComponent::setScanDialogText (const String& title, const String& content)
@@ -331,24 +426,28 @@ void PluginListComponent::setNumberOfThreadsForScanning (int num)
 
 void PluginListComponent::resized()
 {
-    auto r = getLocalBounds().reduced (2);
+    auto r = getLocalBounds();
 
   if (filterEditor.isVisible())
   {
-    auto filterRow = r.removeFromTop (24);
-    includeBlacklistedButton.setBounds (filterRow.removeFromRight (142));
-    filterRow.removeFromRight (4);
-    clearFilterButton.setBounds (filterRow.removeFromRight (50));
-    filterRow.removeFromRight (4);
+    auto filterRow = r.removeFromTop (41).reduced (9, 6);
+    includeBlacklistedButton.setBounds (filterRow.removeFromRight (157));
+    filterRow.removeFromRight (8);
+    if (favoriteFilterButton != nullptr && favoriteFilterButton->isVisible())
+    {
+      favoriteFilterButton->setBounds (filterRow.removeFromRight (29));
+      filterRow.removeFromRight (8);
+    }
+    clearFilterButton.setBounds (filterRow.removeFromRight (60));
+    filterRow.removeFromRight (8);
     filterEditor.setBounds (filterRow);
-    r.removeFromTop (4);
   }
 
     if (optionsButton.isVisible())
     {
-        optionsButton.setBounds (r.removeFromBottom (24));
-        optionsButton.changeWidthToFitText (24);
-        r.removeFromBottom (3);
+        auto footer = r.removeFromBottom (41).reduced (9, 6);
+        optionsButton.setBounds (footer.removeFromLeft (108));
+        resultCount.setBounds (footer);
     }
 
     table.setBounds (r);
@@ -368,6 +467,32 @@ void PluginListComponent::updateList()
 
     table.updateContent();
     table.repaint();
+    if (favoriteFilterButton != nullptr)
+      favoriteFilterButton->setToggleState (isFavoritesOnly(), dontSendNotification);
+    resultCount.setText (String (table.getNumRows()) + " of "
+                         + String (list.getNumTypes() + list.getBlacklistedFiles().size()) + " plug-ins",
+                         dontSendNotification);
+}
+
+bool PluginListComponent::isFavoritesOnly() const
+{
+  StringArray terms;
+  terms.addTokens (filterEditor.getText(), " \t\r\n", {});
+  return terms.contains ("*");
+}
+
+void PluginListComponent::refreshPluginFavorites()
+{
+  if (isFavoritesOnly() || table.getHeader().getSortColumnId() == favoriteColumnId)
+  {
+    table.deselectAllRows();
+    updateList();
+  }
+  else
+  {
+    table.updateContent();
+    table.repaint();
+  }
 }
 
 void PluginListComponent::applyListFilter()
@@ -420,6 +545,9 @@ void PluginListComponent::setTableModel (TableListBoxModel* model)
     filterEditor.setVisible (false);
     clearFilterButton.setVisible (false);
     includeBlacklistedButton.setVisible (false);
+    if (favoriteFilterButton != nullptr)
+      favoriteFilterButton->setVisible (false);
+    resultCount.setVisible (false);
     resized();
 
     table.getHeader().reSortTable();

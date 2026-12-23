@@ -408,7 +408,7 @@ namespace
     bool dragging = false;
   };
 
-  class PluginSelector final : public Component
+  class PluginSelector final : public Component, private ChangeListener
   {
   public:
     PluginSelector(Array<PluginDescription> source,
@@ -421,6 +421,7 @@ namespace
         favoriteFilter("Favorites only (*)")
     {
       auto* settings = PropertiesSingleton::getInstance().getUserSettings();
+      PropertiesSingleton::getFavoritePluginChanges().addChangeListener(this);
       // Retain the settings keys used by the earlier test builds.
       categoryMode = settings->getBoolValue("PluginChooserCategoryMode", false);
       showStatus = settings->getBoolValue("PluginChooserStatusBar", false);
@@ -484,11 +485,22 @@ namespace
 
     ~PluginSelector() override
     {
+      PropertiesSingleton::getFavoritePluginChanges().removeChangeListener(this);
       viewport.setViewedComponent(nullptr, false);
       if (!committed && dismissed) dismissed();
     }
 
     void focusSearch() { search.grabKeyboardFocus(); }
+
+    void changeListenerCallback(ChangeBroadcaster*) override
+    {
+      const auto updated = PropertiesSingleton::getFavoritePluginVariants();
+      if (updated != favorites)
+      {
+        favorites = updated;
+        scheduleRebuild();
+      }
+    }
     LookAndFeel& getSelectorLookAndFeel() { return selectorLookAndFeel; }
     void attachWindowControls(SelectorCallOutBox& box, Rectangle<int> limits, Rectangle<int> workArea)
     {
@@ -819,10 +831,13 @@ void FavoriteStarButton::paintButton(Graphics& g, bool highlighted, bool down)
   const auto bounds = Rectangle<float>(side, side).withCentre(getLocalBounds().toFloat().getCentre());
   const bool active = getToggleState();
   const bool showFrame = !frameOnHover || highlighted || down || hasKeyboardFocus(false);
-  const auto ink = active ? activeInk : textColour();
+  const auto ink = active ? activeInk : isColourSpecified(TextButton::textColourOffId)
+    ? findColour(TextButton::textColourOffId) : textColour();
   if (showFrame)
   {
-    g.setColour(active ? activeFill : panelColour().contrasting(highlighted || down ? 0.13f : 0.03f));
+    const auto background = isColourSpecified(TextButton::buttonColourId)
+      ? findColour(TextButton::buttonColourId) : panelColour();
+    g.setColour(active ? activeFill : background.contrasting(highlighted || down ? 0.13f : 0.03f));
     g.fillRoundedRectangle(bounds, 3.0f);
     g.setColour(ink.withAlpha(active || highlighted || hasKeyboardFocus(false) ? 1.0f : 0.55f));
     g.drawRoundedRectangle(bounds, 3.0f, active || hasKeyboardFocus(false) ? 1.9f : 1.25f);
@@ -833,6 +848,11 @@ void FavoriteStarButton::paintButton(Graphics& g, bool highlighted, bool down)
 void drawFavoriteStarIndicator(Graphics& g, Rectangle<float> bounds)
 {
   drawStarGlyph(g, bounds, true, favoriteOutline);
+}
+
+void drawFavoriteStarGlyph(Graphics& g, Rectangle<float> bounds, bool active, Colour ink)
+{
+  drawStarGlyph(g, bounds, active, ink);
 }
 
 CallOutBox& launchPluginSelector(Array<PluginDescription> plugins, Rectangle<int> screenAnchor,

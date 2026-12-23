@@ -841,12 +841,14 @@ namespace
   class CableMenuCaption final : public PopupMenu::CustomComponent
   {
   public:
-    explicit CableMenuCaption(String caption)
-      : CustomComponent(false), text(std::move(caption)) {}
+      CableMenuCaption(String source, String destination)
+        : CustomComponent(false), sourceName(std::move(source)), destinationName(std::move(destination)) {}
 
     void getIdealSize(int& width, int& height) override
     {
-      width = jmax(190, Font(13.0f, Font::bold).getStringWidth(text) + 20);
+        const Font font(13.0f, Font::bold);
+        width = jmax(190, font.getStringWidth(sourceName) + font.getStringWidth(destinationName)
+                          + arrowWidth + 20);
       height = 22;
     }
 
@@ -854,12 +856,31 @@ namespace
     {
       g.fillAll(Colour(0xff5140ac));
       g.setColour(Colours::white);
-      g.setFont(Font(13.0f, Font::bold));
-      g.drawFittedText(text, getLocalBounds().reduced(10, 0), Justification::centredLeft, 1);
+        const Font font(13.0f, Font::bold);
+        g.setFont(font);
+        auto bounds = getLocalBounds().reduced(10, 0);
+        const int sourceWidth = font.getStringWidth(sourceName);
+        const int destinationWidth = font.getStringWidth(destinationName);
+        const int available = jmax(0, bounds.getWidth() - arrowWidth);
+        const int sourceSpace = jmin(sourceWidth, roundToInt(float(available) * sourceWidth
+          / jmax(1, sourceWidth + destinationWidth)));
+        g.drawFittedText(sourceName, bounds.removeFromLeft(sourceSpace), Justification::centredLeft, 1);
+
+        const auto arrow = bounds.removeFromLeft(arrowWidth).toFloat().withSizeKeepingCentre(12.0f, 9.0f);
+        Path symbol;
+        symbol.startNewSubPath(arrow.getX(), arrow.getCentreY());
+        symbol.lineTo(arrow.getRight(), arrow.getCentreY());
+        symbol.startNewSubPath(arrow.getRight() - 4.5f, arrow.getY());
+        symbol.lineTo(arrow.getRight(), arrow.getCentreY());
+        symbol.lineTo(arrow.getRight() - 4.5f, arrow.getBottom());
+        g.strokePath(symbol, PathStrokeType(1.6f, PathStrokeType::curved, PathStrokeType::rounded));
+
+        g.drawFittedText(destinationName, bounds, Justification::centredLeft, 1);
     }
 
   private:
-    String text;
+      static constexpr int arrowWidth = 24;
+      String sourceName, destinationName;
   };
 
   std::vector<Graph::Connection> connectStereo(Graph::NodeID sourceId, const PluginComponent::StereoPort& source,
@@ -2348,8 +2369,8 @@ void PluginField::showCableMenu(PluginConnection& cable, Point<int> screenPositi
     left = { connection };
 
   PopupMenu menu;
-  menu.addCustomItem(100, std::make_unique<CableMenuCaption>(source->getUserName() + " "
-    + String::charToString(0x2192) + " " + destination->getUserName()));
+  menu.addCustomItem(100, std::make_unique<CableMenuCaption>(source->getUserName(),
+                                                          destination->getUserName()));
   if (side >= 0 || !pair.empty())
   {
     menu.addItem(1, "Disconnect stereo pair", pair.size() == 2);

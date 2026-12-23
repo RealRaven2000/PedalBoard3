@@ -35,6 +35,7 @@ class PropertiesSingleton
   static String getFavoriteVariantIdentifier(const PluginDescription& plugin);
   static bool normalizeFavoritePluginVariants(const Array<PluginDescription>& plugins);
   static StringArray setPluginVariantFavorite(const String& pluginId, bool favorite);
+  static ChangeBroadcaster& getFavoritePluginChanges();
 	///	Kills the ApplicationProperties instance.
 	/*!
 		****ONLY CALL THIS ONCE, WHEN YOU'RE CLOSING THE PROGRAM.****

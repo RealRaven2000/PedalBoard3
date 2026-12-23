@@ -109,6 +109,18 @@ public:
     */
     TextButton& getOptionsButton()                      { return optionsButton; }
 
+  enum ColourIds
+  {
+    toolbarColourId = 0x2100100,
+    footerColourId,
+    alternateRowColourId,
+    selectedRowColourId,
+    selectedRowEdgeColourId,
+    secondaryTextColourId
+  };
+
+  static constexpr int favoriteColumnId = 7;
+
 protected:
   /** Adds a compact checkbox column for flags stored by the host. */
   void setPluginFlagColumn (const String& columnName, const String& tooltip,
@@ -116,6 +128,12 @@ protected:
                             std::function<void (const PluginDescription&, bool)> setFlag);
   bool getPluginForRow (int row, PluginDescription& plugin) const;
   void refreshPluginFlags();
+  void setPluginFavoriteColumn (const String& columnName,
+                                std::function<std::unique_ptr<Button> (bool)> createButton,
+                                std::function<bool (const PluginDescription&)> isSet,
+                                std::function<void (const PluginDescription&, bool)> setFlag);
+  void refreshPluginFavorites();
+  void lookAndFeelChanged() override;
 
 private:
     //==============================================================================
@@ -125,6 +143,8 @@ private:
   TextEditor filterEditor;
   TextButton clearFilterButton;
   ToggleButton includeBlacklistedButton;
+  std::unique_ptr<Button> favoriteFilterButton;
+  Label resultCount;
     TableListBox table;
     TextButton optionsButton;
     PropertiesFile* propertiesToUse;
@@ -134,6 +154,9 @@ private:
   String pluginFlagTooltip;
   std::function<bool (const PluginDescription&)> isPluginFlagSet;
   std::function<void (const PluginDescription&, bool)> setPluginFlag;
+  std::function<std::unique_ptr<Button> (bool)> createFavoriteButton;
+  std::function<bool (const PluginDescription&)> isPluginFavorite;
+  std::function<void (const PluginDescription&, bool)> setPluginFavorite;
 
     class TableModel;
     std::unique_ptr<TableListBoxModel> tableModel;
@@ -143,11 +166,13 @@ private:
 
     void scanFinished (const StringArray&);
   void applyListFilter();
+  bool isFavoritesOnly() const;
     void updateList();
     void removeMissingPlugins();
   String getScanBlacklistFileForRow (int row) const;
 
     void resized() override;
+    void paint (Graphics&) override;
     bool isInterestedInFileDrag (const StringArray&) override;
     void filesDropped (const StringArray&, int, int) override;
     void changeListenerCallback (ChangeBroadcaster*) override;

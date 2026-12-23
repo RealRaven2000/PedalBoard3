@@ -15,6 +15,7 @@ private:
 
 // A passive marker for favorited graph nodes, sharing the selector's SVG glyph.
 void drawFavoriteStarIndicator(Graphics&, Rectangle<float> bounds);
+void drawFavoriteStarGlyph(Graphics&, Rectangle<float> bounds, bool active, Colour ink);
 
 CallOutBox& launchPluginSelector(Array<PluginDescription> plugins,
                                Rectangle<int> screenAnchor,

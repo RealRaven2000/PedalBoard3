@@ -88,6 +88,12 @@ StringArray PropertiesSingleton::getFavoritePluginVariants()
   return readPluginVariants(pluginVariantFavoritesKey);
 }
 
+ChangeBroadcaster& PropertiesSingleton::getFavoritePluginChanges()
+{
+  static ChangeBroadcaster changes;
+  return changes;
+}
+
 String PropertiesSingleton::getFavoriteVariantIdentifier(const PluginDescription& plugin)
 {
   // Windows may scan the same file with different path casing. Preserve the
@@ -119,17 +125,21 @@ bool PropertiesSingleton::normalizeFavoritePluginVariants(const Array<PluginDesc
   }
   if (favorites == original) return false;
   savePluginVariants(pluginVariantFavoritesKey, "PLUGINVARIANTFAVORITES", favorites);
+  getFavoritePluginChanges().sendChangeMessage();
   return true;
 }
 
 StringArray PropertiesSingleton::setPluginVariantFavorite(const String& pluginId, bool favorite)
 {
   auto ids = getFavoritePluginVariants();
+  if (ids.contains(pluginId) == favorite)
+    return ids;
   if (favorite)
     ids.addIfNotAlreadyThere(pluginId);
   else
     ids.removeString(pluginId);
   savePluginVariants(pluginVariantFavoritesKey, "PLUGINVARIANTFAVORITES", ids);
+  getFavoritePluginChanges().sendChangeMessage();
   return ids;
 }
 
