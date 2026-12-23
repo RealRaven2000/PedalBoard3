@@ -204,6 +204,7 @@ dragY(0)
 
     bypassButton = new FlatControlButton("BypassFilterButton", "Bypass plugin", FlatControlButton::Kind::bypass);
 		bypassButton->setClickingTogglesState(true);
+    bypassButton->setToggleState(bypassable != nullptr && bypassable->getBypass(), dontSendNotification);
 		bypassButton->addListener(this);
 		addAndMakeVisible(bypassButton);
 
@@ -349,8 +350,16 @@ void PluginComponent::timerUpdate()
 {
 	BypassableInstance *bypassable = dynamic_cast<BypassableInstance *>(node->getProcessor());
 
-	if(bypassable)
-		bypassButton->setToggleState(bypassable->getBypass(), false);
+  if (bypassable != nullptr && bypassButton != nullptr)
+  {
+    const bool bypassed = bypassable->getBypass();
+    if (bypassButton->getToggleState() != bypassed)
+    {
+      bypassButton->setToggleState(bypassed, dontSendNotification);
+      if (auto* field = findParentComponentOfClass<PluginField>())
+        field->sendChangeMessage();
+    }
+  }
 }
 
 void PluginComponent::refreshFavorite(const StringArray& favorites)
@@ -527,8 +536,12 @@ void PluginComponent::buttonClicked(Button *button)
 	{
 		BypassableInstance *bypassable = dynamic_cast<BypassableInstance *>(node->getProcessor());
 
-		if(bypassable)
-			bypassable->setBypass(bypassButton->getToggleState());
+    if (bypassable != nullptr)
+    {
+      bypassable->setBypass(bypassButton->getToggleState());
+      if (auto* field = findParentComponentOfClass<PluginField>())
+        field->sendChangeMessage();
+    }
 	}
 	else if(button == deleteButton)
 	{

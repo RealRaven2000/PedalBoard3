@@ -209,7 +209,8 @@ private:
     //ReferenceCountedArray <FilterInGraph> filters;
     //OwnedArray <FilterConnection> connections;
 
-  std::unique_ptr<AudioPluginInstance> createGraphPlugin(const PluginDescription&, String& error);
+  std::unique_ptr<AudioPluginInstance> createGraphPlugin(const PluginDescription&, String& error,
+                                                        bool initiallyBypassed = false);
 
     AudioProcessorGraph graph;
     AudioProcessorPlayer player;

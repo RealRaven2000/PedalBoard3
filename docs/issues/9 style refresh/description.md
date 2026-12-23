@@ -10,6 +10,10 @@ GitHub issue: https://github.com/RealRaven2000/PedalBoard3/issues/9
 - Replace the raised plugin buttons with a bold, borderless *e*, a small
   five-pin MIDI socket and a bypass symbol that lights up yellow when engaged.
   Retain their existing editor, mapping and bypass functions.
+- Persist each plug-in instance's host bypass state when saving ordinary patches
+  or using *File > Save As Default*. Restore both the audio bypass and the yellow
+  indicator when loading a patch or starting Pedalboard. Older patches without
+  a stored bypass state open with their plug-ins enabled.
 - Reduce the vertical gap between the insert control and the audio I/O rows
   by 14 pixels. Keep additional channel links clear of the parameter input.
 - Place *Return to zero* to the left of *Play*, with square hover areas and
@@ -27,6 +31,9 @@ GitHub issue: https://github.com/RealRaven2000/PedalBoard3/issues/9
 - Scrollbars disappear when all plugin rectangles fit, including after moving,
   deleting or collapsing a plugin and after resizing the application window.
 - Plugin controls remain usable with existing patches and colour schemes.
+- Save a mixture of enabled and bypassed plug-ins as the default patch, restart
+  Pedalboard and verify that each instance restores its saved state. Repeat with
+  an ordinary patch and with bypass changes made via MIDI or OSC mappings.
 - Compact, expanded and forced-stereo port layouts retain accessible pins,
   insert controls and channel links.
 - Transport, patch selection and tempo editing continue to work with the

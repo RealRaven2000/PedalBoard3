@@ -121,7 +121,7 @@ const AudioProcessorGraph::Node::Ptr FilterGraph::getNodeForId (const uint32 uid
 }
 
 std::unique_ptr<AudioPluginInstance> FilterGraph::createGraphPlugin(const PluginDescription& description,
-                                                                   String& error)
+                                                                   String& error, bool initiallyBypassed)
 {
   const auto sampleRate = graph.getSampleRate() > 0.0 ? graph.getSampleRate() : 44100.0;
   const auto blockSize = graph.getBlockSize() > 0 ? graph.getBlockSize() : 512;
@@ -131,7 +131,7 @@ std::unique_ptr<AudioPluginInstance> FilterGraph::createGraphPlugin(const Plugin
               || dynamic_cast<MidiInterceptor*>(plugin.get()) || dynamic_cast<OscInput*>(plugin.get()))
     return plugin;
 
-  auto wrapped = std::make_unique<BypassableInstance>(plugin.get());
+  auto wrapped = std::make_unique<BypassableInstance>(plugin.get(), initiallyBypassed);
   plugin.release();
   return wrapped;
 }
@@ -410,6 +410,7 @@ static XmlElement* createNodeXml(AudioProcessorGraph::Node* const node,
 	e->setAttribute("program", node->getProcessor()->getCurrentProgram());
 	if(bypassable)
 	{
+	  e->setAttribute("bypassed", bypassable->getBypass());
 		e->setAttribute("oscMIDIAddress", oscManager.getMIDIProcessorAddress(bypassable));
 		e->setAttribute("MIDIChannel", bypassable->getMIDIChannel());
 	}
@@ -442,7 +443,7 @@ void FilterGraph::createNodeFromXml(const XmlElement& xml,
             break;
     }
 
-  auto instance = createGraphPlugin(pd, errorMessage);
+  auto instance = createGraphPlugin(pd, errorMessage, xml.getBoolAttribute("bypassed", false));
   if (!instance)
     return;
 

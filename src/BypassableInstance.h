@@ -22,13 +22,14 @@
 #define BYPASSABLEINSTANCE_H_
 
 #include "../JuceLibraryCode/JuceHeader.h"
+#include <atomic>
 
 ///	Wrapper class to provide a bypass to AudioPluginInstance.
 class BypassableInstance : public AudioPluginInstance
 {
   public:
 	///	Constructor.
-	BypassableInstance(AudioPluginInstance *plug);
+	BypassableInstance(AudioPluginInstance *plug, bool initiallyBypassed = false);
 	///	Destructor.
 	~BypassableInstance();
 
@@ -42,7 +43,7 @@ class BypassableInstance : public AudioPluginInstance
 	///	Sets the bypass state.
 	void setBypass(bool val);
 	///	Returns the bypass state.
-	bool getBypass() const {return bypass;};
+	bool getBypass() const {return bypass.load(std::memory_order_relaxed);};
 
 	///	Sets the MIDI channel the plugin responds to.
 	void setMIDIChannel(int val);
@@ -122,7 +123,7 @@ class BypassableInstance : public AudioPluginInstance
 	AudioSampleBuffer tempBuffer;
 
 	///	Whether we are currently bypassing the plugin or not.
-	bool bypass;
+	std::atomic<bool> bypass;
 	///	Used to ramp the bypass audio.
 	float bypassRamp;
 

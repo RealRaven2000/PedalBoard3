@@ -33,12 +33,12 @@ auto BypassableInstance::copyBusLayout(const AudioPluginInstance& plugin) -> Bus
 }
 
 //------------------------------------------------------------------------------
-BypassableInstance::BypassableInstance(AudioPluginInstance *plug):
+BypassableInstance::BypassableInstance(AudioPluginInstance *plug, bool initiallyBypassed):
 AudioPluginInstance(copyBusLayout(*plug)),
 plugin(plug),
 tempBuffer(2, 4096),
-bypass(false),
-bypassRamp(0.0f),
+bypass(initiallyBypassed),
+bypassRamp(initiallyBypassed ? 1.0f : 0.0f),
 midiChannel(0)
 {
 	jassert(plugin);
@@ -87,6 +87,7 @@ void BypassableInstance::processBlock(AudioSampleBuffer &buffer,
 									  MidiBuffer &midiMessages)
 {
 	int i, j;
+  const bool bypassed = getBypass();
 	float rampVal = bypassRamp;
 	MidiBuffer tempMidi;
 	MidiBuffer::Iterator it(midiMessages);
@@ -137,13 +138,13 @@ void BypassableInstance::processBlock(AudioSampleBuffer &buffer,
 		{
 			newData[i] = (origData[i] * rampVal) + (newData[i] * (1.0f-rampVal));
 
-			if(bypass && (rampVal < 1.0f))
+			if(bypassed && (rampVal < 1.0f))
 			{
 				rampVal += 0.001f;
 				if(rampVal > 1.0f)
 					rampVal = 1.0f;
 			}
-			else if(!bypass && (rampVal > 0.0f))
+			else if(!bypassed && (rampVal > 0.0f))
 			{
 				rampVal -= 0.001f;
 				if(rampVal < 0.0f)
@@ -157,7 +158,7 @@ void BypassableInstance::processBlock(AudioSampleBuffer &buffer,
 //------------------------------------------------------------------------------
 void BypassableInstance::setBypass(bool val)
 {
-	bypass = val;
+  bypass.store(val, std::memory_order_relaxed);
 }
 
 //------------------------------------------------------------------------------
