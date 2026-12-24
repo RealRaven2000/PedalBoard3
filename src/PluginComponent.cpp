@@ -548,22 +548,27 @@ void PluginComponent::buttonClicked(Button *button)
   if (!isLayoutSelected())
     if (auto* field = findParentComponentOfClass<PluginField>())
       field->clearPluginSelection();
-	if((button == editButton) && !pluginWindow)
-	{
-    auto* processor = node->getProcessor();
-    auto* plugin = dynamic_cast<AudioPluginInstance*>(processor);
-    if (auto* bypassable = dynamic_cast<BypassableInstance*>(processor))
-      plugin = bypassable->getPlugin();
+  if (button == editButton)
+  {
+    if (pluginWindow == nullptr)
+    {
+      auto* processor = node->getProcessor();
+      auto* plugin = dynamic_cast<AudioPluginInstance*>(processor);
+      if (auto* bypassable = dynamic_cast<BypassableInstance*>(processor))
+        plugin = bypassable->getPlugin();
 
-    const bool isVst3 = plugin != nullptr && plugin->getPluginDescription().pluginFormatName == "VST3";
-    auto* editor = isVst3 ? plugin->createEditorIfNeeded() : processor->createEditorIfNeeded();
-    const bool useNativeContent = isVst3 && editor != nullptr;
-    if (editor == nullptr)
-      editor = new NiallsGenericEditor(processor);
+      const bool isVst3 = plugin != nullptr && plugin->getPluginDescription().pluginFormatName == "VST3";
+      auto* editor = isVst3 ? plugin->createEditorIfNeeded() : processor->createEditorIfNeeded();
+      const bool useNativeContent = isVst3 && editor != nullptr;
+      if (editor == nullptr)
+        editor = new NiallsGenericEditor(processor);
 
-    editor->setName(processor->getName());
-    setWindow(new PluginEditorWindow(editor, this, useNativeContent));
-	}
+      editor->setName(processor->getName());
+      setWindow(new PluginEditorWindow(editor, this, useNativeContent));
+    }
+
+    pluginWindow->toFront(true);
+  }
 	else if(button == mappingsButton)
 		openMappingsWindow();
 	else if(button == bypassButton)

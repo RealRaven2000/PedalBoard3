@@ -1543,11 +1543,9 @@ bool MainPanel::perform(const InvocationInfo &info)
 			}
 			break;
 		case OptionsPluginList:
-			if(!listWindow)
-			{
-				listWindow = new PluginListWindow(pluginList, this);
-				listWindow->toFront(true);
-			}
+      if (listWindow == nullptr)
+        listWindow = new PluginListWindow(pluginList, this);
+      listWindow->toFront(true);
 			break;
 		case OptionsColourSchemes:
 			{
