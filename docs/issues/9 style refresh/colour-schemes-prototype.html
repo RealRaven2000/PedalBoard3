@@ -1,0 +1,528 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Pedalboard 3 – Colour Schemes prototype</title>
+  <style>
+    * { box-sizing: border-box; }
+    :root {
+      font: 15px/1.35 "Segoe UI", Arial, sans-serif;
+      color: #172633;
+      --panel: #e8f1f4;
+      --border: #9aafb9;
+      --line: #bacbd3;
+      --focus: #126188;
+      --accent: #537f94;
+    }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      padding: 18px;
+      display: grid;
+      place-items: center;
+      background: #dce5e9;
+    }
+    .window {
+      width: min(900px, 100%);
+      overflow: hidden;
+      border: 1px solid var(--border);
+      border-radius: 7px;
+      box-shadow: 0 12px 30px #182b4130;
+      background: var(--panel);
+    }
+    .titlebar {
+      height: 36px;
+      background: #477a06;
+      color: white;
+      padding: 0 12px;
+      font-size: 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .close { font-size: 21px; line-height: 1; }
+    .toolbar {
+      display: flex;
+      gap: 7px;
+      align-items: center;
+      padding: 14px 14px 10px;
+    }
+    input, button { font: inherit; color: inherit; }
+    .preset-control {
+      flex: 1;
+      min-width: 0;
+      position: relative;
+    }
+    .preset {
+      width: 100%;
+      height: 32px;
+      padding: 0 32px 0 9px;
+      background: white;
+      border: 1px solid var(--border);
+      border-radius: 4px;
+    }
+    .preset-toggle {
+      position: absolute;
+      top: 1px;
+      right: 1px;
+      width: 29px;
+      height: 30px;
+      border: 0;
+      background: transparent;
+      cursor: pointer;
+    }
+    .preset-toggle::after {
+      content: "";
+      display: block;
+      width: 7px;
+      height: 7px;
+      margin: 0 auto;
+      border-right: 1.7px solid #405562;
+      border-bottom: 1.7px solid #405562;
+      transform: translateY(-2px) rotate(45deg);
+    }
+    .preset-options {
+      position: absolute;
+      top: 35px;
+      left: 0;
+      right: 0;
+      z-index: 3;
+      padding: 3px;
+      background: white;
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      box-shadow: 0 5px 12px #17263325;
+    }
+    .preset-options button {
+      display: block;
+      width: 100%;
+      padding: 5px 8px;
+      border: 0;
+      background: white;
+      text-align: left;
+      cursor: pointer;
+      border-radius: 2px;
+    }
+    .preset-options button:hover, .preset-options button[aria-selected="true"] {
+      background: #d7e8ee;
+    }
+    .icon-button {
+      display: grid;
+      place-items: center;
+      width: 32px;
+      height: 32px;
+      flex-shrink: 0;
+      padding: 0;
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      background: white;
+      cursor: pointer;
+    }
+    .icon-button:hover { background: #eaf3f7; border-color: var(--accent); }
+    .icon-button:active { background: #d7e8ee; }
+    .icon-button:disabled { opacity: .48; cursor: default; }
+    .icon-button svg {
+      width: 19px;
+      height: 19px;
+      fill: none;
+      stroke: currentColor;
+      stroke-width: 1.7;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+    }
+    input:focus-visible, button:focus-visible, [tabindex]:focus-visible {
+      outline: 2px solid var(--focus);
+      outline-offset: 2px;
+    }
+    .workspace {
+      display: grid;
+      grid-template-columns: 215px minmax(0, 1fr);
+      gap: 14px;
+      padding: 0 14px 14px;
+    }
+    .swatch-list {
+      border: 1px solid var(--line);
+      border-radius: 4px;
+      overflow: hidden;
+      background: white;
+    }
+    .swatch {
+      width: 100%;
+      height: 25px;
+      border: 0;
+      padding: 0 9px;
+      text-align: left;
+      font-size: 14px;
+      position: relative;
+      cursor: pointer;
+    }
+    .swatch[aria-pressed="true"]::after {
+      content: "";
+      position: absolute;
+      inset: 2px;
+      border: 2px dashed currentColor;
+      pointer-events: none;
+    }
+    .swatch:focus-visible { outline-offset: -3px; z-index: 1; }
+    .picker {
+      display: grid;
+      grid-template-rows: 36px minmax(250px, 1fr) auto;
+      gap: 10px;
+      min-width: 0;
+    }
+    .checker {
+      background-color: white;
+      background-image: repeating-conic-gradient(#ddd 0% 25%, white 0% 50%);
+      background-size: 20px 20px;
+    }
+    .preview {
+      position: relative;
+      overflow: hidden;
+      border: 1px solid var(--line);
+      border-radius: 4px;
+    }
+    .preview-value {
+      width: 100%;
+      height: 100%;
+      display: grid;
+      place-items: center;
+      font-weight: 600;
+      font-variant-numeric: tabular-nums;
+    }
+    .colour-space {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 36px;
+      gap: 15px;
+      padding: 7px;
+      min-height: 0;
+      background: #f8fbfc;
+      border: 1px solid var(--line);
+      border-radius: 4px;
+    }
+    .sv {
+      position: relative;
+      background: linear-gradient(to top, black, transparent),
+        linear-gradient(to right, white, transparent), var(--hue, red);
+      cursor: crosshair;
+      touch-action: none;
+    }
+    .hue {
+      position: relative;
+      background: linear-gradient(to bottom, red, yellow, lime, cyan, blue,
+        magenta, red);
+      cursor: ns-resize;
+      touch-action: none;
+    }
+    .sv-marker, .hue-marker {
+      pointer-events: none;
+      position: absolute;
+      border: 1.5px solid white;
+      box-shadow: 0 0 0 1px #172633;
+    }
+    .sv-marker {
+      width: 13px;
+      height: 13px;
+      border-radius: 50%;
+      transform: translate(-50%, -50%);
+    }
+    .hue-marker {
+      height: 10px;
+      width: calc(100% + 6px);
+      left: -3px;
+      border-radius: 2px;
+      transform: translateY(-50%);
+    }
+    .channels {
+      display: grid;
+      grid-template-columns: 46px 58px minmax(0, 1fr);
+      gap: 5px 10px;
+      align-items: center;
+      padding: 8px 10px;
+      background: #f8fbfc;
+      border: 1px solid var(--line);
+      border-radius: 4px;
+    }
+    .channels label { text-transform: capitalize; font-size: 13px; }
+    .hex {
+      width: 100%;
+      height: 26px;
+      text-align: center;
+      text-transform: uppercase;
+      font-variant-numeric: tabular-nums;
+      border: 1px solid var(--border);
+      border-radius: 3px;
+      background: white;
+    }
+    input[type="range"] {
+      appearance: none;
+      width: 100%;
+      height: 20px;
+      margin: 0;
+      background: transparent;
+      cursor: ew-resize;
+    }
+    input[type="range"]::-webkit-slider-runnable-track {
+      height: 6px;
+      border-radius: 2px;
+      background: linear-gradient(to right, var(--accent) var(--fill),
+        #d2dfe5 var(--fill));
+    }
+    input[type="range"]::-webkit-slider-thumb {
+      appearance: none;
+      width: 14px;
+      height: 14px;
+      margin-top: -4px;
+      border: 1px solid var(--accent);
+      border-radius: 3px;
+      background: white;
+    }
+    @media (max-width: 650px) {
+      .workspace { grid-template-columns: 170px minmax(0, 1fr); gap: 8px; }
+      .swatch { padding-left: 5px; font-size: 12px; }
+      .channels { grid-template-columns: 35px 36px minmax(0, 1fr); gap: 4px; }
+      .colour-space { grid-template-columns: minmax(0, 1fr) 22px; gap: 8px; }
+    }
+  </style>
+</head>
+<body>
+  <main class="window" aria-label="Colour Schemes">
+    <div class="titlebar">
+      <span>Colour Schemes</span><span class="close" aria-hidden="true">×</span>
+    </div>
+    <div class="toolbar">
+      <div class="preset-control" id="preset-control">
+        <input class="preset" id="preset" value="default"
+          aria-label="Colour scheme preset">
+        <button class="preset-toggle" id="preset-toggle" type="button"
+          aria-label="Show colour schemes" aria-expanded="false"></button>
+        <div class="preset-options" id="presets" role="listbox" hidden></div>
+      </div>
+      <button class="icon-button" id="new" title="New colour scheme"
+        aria-label="New colour scheme">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M5 3h9l5 5v13H5z M14 3v6h5 M9 15h6 M12 12v6"/>
+        </svg>
+      </button>
+      <button class="icon-button" id="save" title="Save current colour scheme"
+        aria-label="Save current colour scheme">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M4 3h13l3 3v15H4z M8 3v6h8V3 M8 21v-8h8v8"/>
+        </svg>
+      </button>
+      <button class="icon-button" id="delete" title="Delete selected colour scheme"
+        aria-label="Delete selected colour scheme" disabled>
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="m6 6 12 12M18 6 6 18"/>
+        </svg>
+      </button>
+    </div>
+    <div class="workspace">
+      <section class="swatch-list" id="swatches" aria-label="Scheme colours">
+      </section>
+      <section class="picker" aria-label="Colour editor">
+        <div class="preview checker">
+          <output class="preview-value" id="preview"></output>
+        </div>
+        <div class="colour-space">
+          <div class="sv" id="sv" aria-label="Saturation and value" tabindex="0">
+            <div class="sv-marker" id="sv-marker"></div>
+          </div>
+          <div class="hue" id="hue" aria-label="Hue" tabindex="0">
+            <div class="hue-marker" id="hue-marker"></div>
+          </div>
+        </div>
+        <div class="channels" id="channels"></div>
+      </section>
+    </div>
+  </main>
+  <script>
+    const initial = {
+      'Audio Connection': 'FF377EA0', 'Button Colour': 'FFCDC8AC',
+      'Button Highlight': 'B09A9AF0', 'CPU Meter Colour': 'B0B0B0FF',
+      'Dialog Face': 'FFE8F1F4', 'Dialog Inner Background': 'FFFCFAFA',
+      'Field Background': 'FFFED87C', 'Level Dial Colour': 'FF8C8CCC',
+      'List Selected Colour': 'FFAD0E0E', 'Menu Selection Colour': '40000000',
+      'Parameter Connection': 'FFCCA88F', 'Plugin Background': 'FFEEEEEE',
+      'Plugin Border': 'FF1796ED', 'Slider Colour': 'FF9A9181',
+      'Text Colour': 'FF131A70', 'Text Editor Colour': 'FFFFFFFF',
+      'Tick Box Colour': '809A9181', 'VU Meter Lower Colour': '7F00BF00',
+      'VU Meter Over Colour': '7FFF0000', 'VU Meter Upper Colour': '7FFFFF00',
+      'Vector Colour': '80000000', 'Waveform Colour': 'FFB0B0FF',
+      'Window Background': 'FFB8DEED'
+    };
+    const $ = id => document.getElementById(id);
+    const schemes = new Map([['default', {...initial}]]);
+    let colors = {...initial}, selected = 'Dialog Inner Background';
+    let hue = 0, saturation = 0, value = 0, alpha = 255;
+    const names = ['red', 'green', 'blue', 'alpha'];
+    const clamp = (n, low, high) => Math.min(high, Math.max(low, n));
+    const hex = n => Math.round(n).toString(16).padStart(2, '0').toUpperCase();
+    const unpack = argb => [2, 4, 6, 0].map(i => parseInt(argb.slice(i, i + 2), 16));
+    const pack = ([r,g,b,a]) => [a,r,g,b].map(hex).join('');
+    const rgba = ([r,g,b,a]) => `rgba(${r},${g},${b},${a/255})`;
+    const composite = ([r,g,b,a]) => [r,g,b].map(c => Math.round(c*a/255 + 255-a));
+    const contrast = rgb => Math.sqrt(rgb[0]**2*.241 + rgb[1]**2*.691
+      + rgb[2]**2*.068) > 130 ? '#172633' : 'white';
+    function swatchInk(raw, visible) {
+      const saturation = rgb => {
+        const max = Math.max(...rgb.slice(0,3));
+        return max ? (max-Math.min(...rgb.slice(0,3)))/max : 0;
+      };
+      const brightness = Math.sqrt(visible[0]**2*.241 + visible[1]**2*.691
+        + visible[2]**2*.068)/255;
+      return brightness < .52 || (saturation(raw) > .70
+        && saturation(visible) > .40 && brightness < .76) ? 'white' : '#172633';
+    }
+    function rgbToHsv([r,g,b,a]) {
+      r/=255; g/=255; b/=255;
+      const max = Math.max(r,g,b), min = Math.min(r,g,b), delta = max-min;
+      let h = 0;
+      if (delta) {
+        if (max === r) h = ((g-b)/delta+6)%6;
+        else if (max === g) h = (b-r)/delta+2;
+        else h = (r-g)/delta+4;
+      }
+      return [h*60, max ? delta/max : 0, max, a];
+    }
+    function hsvToRgb() {
+      const c = value*saturation, x = c*(1-Math.abs((hue/60)%2-1));
+      const m = value-c;
+      const rgb = [[c,x,0],[x,c,0],[0,c,x],[0,x,c],[x,0,c],[c,0,x]];
+      return [...rgb[Math.floor(hue/60)%6].map(n => Math.round((n+m)*255)),alpha];
+    }
+    function updateSwatch(button, name) {
+      const raw = unpack(colors[name]), rgb = composite(raw);
+      const ink = swatchInk(raw, rgb);
+      button.style.background = `rgb(${rgb.join(',')})`;
+      button.style.color = ink;
+      button.style.textShadow = ink === 'white' ? '0 1px 2px #172633b0' : 'none';
+      button.setAttribute('aria-pressed', String(name === selected));
+    }
+    function select(name) {
+      selected = name;
+      [hue,saturation,value,alpha] = rgbToHsv(unpack(colors[name]));
+      render();
+    }
+    function render() {
+      const rgb = unpack(colors[selected]);
+      $('preview').value = colors[selected];
+      $('preview').style.background = rgba(rgb);
+      $('preview').style.color = contrast(composite(rgb));
+      $('sv').style.setProperty('--hue', `hsl(${hue} 100% 50%)`);
+      $('sv-marker').style.left = `${100*saturation}%`;
+      $('sv-marker').style.top = `${100*(1-value)}%`;
+      $('hue-marker').style.top = `${100*hue/360}%`;
+      names.forEach((name,i) => {
+        $(name+'-hex').value = hex(rgb[i]);
+        $(name+'-range').value = rgb[i];
+        $(name+'-range').style.setProperty('--fill', `${rgb[i]/255*100}%`);
+      });
+      $('swatches').querySelectorAll('button').forEach(button =>
+        updateSwatch(button, button.dataset.name));
+    }
+    function updateColour(rgb) {
+      colors[selected] = pack(rgb);
+      render();
+    }
+    function updateChannel(index, number) {
+      const rgb = unpack(colors[selected]);
+      rgb[index] = clamp(number, 0, 255);
+      const newHsv = rgbToHsv(rgb);
+      if (index < 3) [hue,saturation,value] = newHsv;
+      alpha = rgb[3];
+      updateColour(rgb);
+    }
+    function handlePointer(element, handler) {
+      const move = event => {
+        const bounds = element.getBoundingClientRect();
+        handler(clamp((event.clientX-bounds.left)/bounds.width,0,1),
+          clamp((event.clientY-bounds.top)/bounds.height,0,1));
+        updateColour(hsvToRgb());
+      };
+      element.addEventListener('pointerdown', event => {
+        element.setPointerCapture(event.pointerId); move(event);
+      });
+      element.addEventListener('pointermove', event => {
+        if (element.hasPointerCapture(event.pointerId)) move(event);
+      });
+    }
+    Object.keys(colors).forEach(name => {
+      const button = document.createElement('button');
+      button.className = 'swatch'; button.dataset.name = name;
+      button.textContent = name;
+      button.addEventListener('click', () => select(name));
+      $('swatches').append(button);
+    });
+    names.forEach((name,index) => {
+      const label = document.createElement('label');
+      label.htmlFor = name+'-hex'; label.textContent = name;
+      const number = document.createElement('input');
+      number.id = name+'-hex'; number.className = 'hex'; number.maxLength = 2;
+      number.setAttribute('aria-label', name+' hexadecimal value');
+      const range = document.createElement('input');
+      range.id = name+'-range'; range.type = 'range'; range.min = 0; range.max = 255;
+      range.setAttribute('aria-label', name+' slider');
+      number.addEventListener('change', () => {
+        if (/^[0-9a-f]{1,2}$/i.test(number.value)) updateChannel(index,parseInt(number.value,16));
+        else render();
+      });
+      range.addEventListener('input', () => updateChannel(index, Number(range.value)));
+      $('channels').append(label,number,range);
+    });
+    handlePointer($('sv'), (x,y) => { saturation=x; value=1-y; });
+    handlePointer($('hue'), (_,y) => { hue=y*359.999; });
+    function updatePresets() {
+      $('presets').replaceChildren(...Array.from(schemes.keys(), name => {
+        const option = document.createElement('button'); option.textContent = name;
+        option.setAttribute('role','option');
+        option.setAttribute('aria-selected', String(name === $('preset').value));
+        option.addEventListener('click', () => {
+          $('preset').value = name;
+          colors = {...schemes.get(name)};
+          select(selected); updatePresets(); closePresets();
+        });
+        return option;
+      }));
+      $('delete').disabled = schemes.size <= 1 || !schemes.has($('preset').value);
+    }
+    function closePresets() {
+      $('presets').hidden = true;
+      $('preset-toggle').setAttribute('aria-expanded','false');
+    }
+    $('preset-toggle').addEventListener('click', () => {
+      const open = $('presets').hidden;
+      $('presets').hidden = !open;
+      $('preset-toggle').setAttribute('aria-expanded', String(open));
+    });
+    document.addEventListener('click', event => {
+      if (!$('preset-control').contains(event.target)) closePresets();
+    });
+    $('preset').addEventListener('change', () => {
+      if (schemes.has($('preset').value)) colors = {...schemes.get($('preset').value)};
+      select(selected); updatePresets();
+    });
+    $('new').addEventListener('click', () => {
+      let name = $('preset').value.trim();
+      if (!name || schemes.has(name)) {
+        name = 'New Colour Scheme';
+        for (let i=2; schemes.has(name); ++i) name = `New Colour Scheme ${i}`;
+      }
+      $('preset').value = name; schemes.set(name,{...colors}); updatePresets();
+      $('preset').focus(); $('preset').select();
+    });
+    $('save').addEventListener('click', () => {
+      const name = $('preset').value.trim();
+      if (name) { schemes.set(name,{...colors}); updatePresets(); }
+    });
+    $('delete').addEventListener('click', () => {
+      if (schemes.size <= 1) return;
+      schemes.delete($('preset').value);
+      $('preset').value = schemes.keys().next().value;
+      colors = {...schemes.get($('preset').value)};
+      select(selected); updatePresets();
+    });
+    select(selected); updatePresets();
+  </script>
+</body>
+</html>

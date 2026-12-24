@@ -1442,13 +1442,12 @@ bool MainPanel::perform(const InvocationInfo &info)
 			{
 				ColourSchemeEditor *dlg = new ColourSchemeEditor();
 
-				dlg->setSize(500, 375);
 				dlg->addChangeListener(this);
 
 				JuceHelperStuff::showNonModalDialog(L"Colour Schemes",
 													dlg,
-													0,
-													ColourScheme::getInstance().colours[L"Window Background"],
+													this,
+													ColourScheme::getInstance().getDialogPalette().face,
 													true,
 													true);
 			}

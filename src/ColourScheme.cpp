@@ -122,7 +122,7 @@ void ColourScheme::loadPreset(const String& name)
 }
 
 //------------------------------------------------------------------------------
-void ColourScheme::savePreset(const String& name)
+bool ColourScheme::savePreset(const String& name)
 {
 	String filename;
 	map<String, Colour>::iterator it;
@@ -143,8 +143,10 @@ void ColourScheme::savePreset(const String& name)
 		rootXml.addChildElement(colour);
 	}
 
-	presetName = name;
-	rootXml.writeToFile(presetFile, "");
+  if (!rootXml.writeToFile(presetFile, ""))
+    return false;
+  presetName = name;
+  return true;
 }
 
 //------------------------------------------------------------------------------

@@ -160,7 +160,7 @@ class ColourSelector::HueSelectorComp  : public Component
 {
 public:
     HueSelectorComp (ColourSelector& cs, float& hue, int edgeSize)
-        : owner (cs), h (hue), edge (edgeSize)
+        : owner (cs), h (hue), edge (edgeSize), marker ((cs.flags & flatLayout) != 0, edgeSize)
     {
         addAndMakeVisible (marker);
     }
@@ -210,7 +210,7 @@ private:
 
     struct HueSelectorMarker  : public Component
     {
-        HueSelectorMarker()
+        HueSelectorMarker (bool flatStyle, int edgeSize) : flat (flatStyle), edge (edgeSize)
         {
             setInterceptsMouseClicks (false, false);
         }
@@ -219,6 +219,16 @@ private:
         {
             auto cw = (float) getWidth();
             auto ch = (float) getHeight();
+
+            if (flat)
+            {
+                auto bounds = Rectangle<float> (cw, ch).withSizeKeepingCentre (jmax (2.0f, cw - 2.0f * edge + 6.0f), 10.0f);
+                g.setColour (Colours::black);
+                g.drawRoundedRectangle (bounds, 2.0f, 2.0f);
+                g.setColour (Colours::white);
+                g.drawRoundedRectangle (bounds.reduced (1.0f), 1.0f, 1.0f);
+                return;
+            }
 
             Path p;
             p.addTriangle (1.0f, 1.0f,
@@ -235,6 +245,9 @@ private:
             g.setColour (Colours::black.withAlpha (0.75f));
             g.strokePath (p, PathStrokeType (1.2f));
         }
+
+        bool flat;
+        int edge;
     };
 
     HueSelectorMarker marker;
@@ -354,6 +367,11 @@ public:
         g.fillCheckerBoard (getLocalBounds().toFloat(), 10.0f, 10.0f,
                             Colour (0xffdddddd).overlaidWith (currentColour),
                             Colour (0xffffffff).overlaidWith (currentColour));
+        if ((owner.flags & flatLayout) != 0)
+        {
+            g.setColour (owner.findColour (outlineColourId));
+            g.drawRoundedRectangle (getLocalBounds().toFloat().reduced (0.5f), 4.0f, 1.0f);
+        }
     }
 
     void resized() override
@@ -415,6 +433,8 @@ ColourSelector::ColourSelector (int sectionsToShow, int edge, int gapAroundColou
         // avoid a compiler bug.
         for (auto& slider : sliders)
         {
+            if ((flags & flatLayout) != 0)
+                slider->setTextBoxStyle (Slider::TextBoxLeft, false, 58, 26);
             slider->onValueChange = [this] { changeColour(); };
         }
     }
@@ -517,6 +537,27 @@ void ColourSelector::paint (Graphics& g)
 {
     g.fillAll (findColour (backgroundColourId));
 
+    if ((flags & flatLayout) != 0 && getNumSwatches() == 0)
+    {
+        for (auto panel : { pickerPanelBounds, sliderPanelBounds })
+        {
+            if (panel.isEmpty()) continue;
+            g.setColour (findColour (panelColourId));
+            g.fillRoundedRectangle (panel.toFloat(), 4.0f);
+            g.setColour (findColour (outlineColourId));
+            g.drawRoundedRectangle (panel.toFloat().reduced (0.5f), 4.0f, 1.0f);
+        }
+        g.setColour (findColour (labelTextColourId));
+        g.setFont (13.0f);
+        for (auto& slider : sliders)
+            if (slider != nullptr && slider->isVisible())
+                g.drawText (slider->getName().substring (0, 1).toUpperCase() + slider->getName().substring (1),
+                            sliderPanelBounds.getX() + 10, slider->getY(),
+                            slider->getX() - sliderPanelBounds.getX() - 15, slider->getHeight(),
+                            Justification::centredLeft, false);
+        return;
+    }
+
     if ((flags & showSliders) != 0)
     {
         g.setColour (findColour (labelTextColourId));
@@ -540,6 +581,38 @@ void ColourSelector::resized()
 
     const int numSliders = ((flags & showAlphaChannel) != 0) ? 4 : 3;
     const int numSwatches = getNumSwatches();
+
+    if ((flags & flatLayout) != 0 && numSwatches == 0)
+    {
+        auto area = getLocalBounds();
+        pickerPanelBounds = {};
+        sliderPanelBounds = {};
+        if (previewComponent != nullptr)
+        {
+            previewComponent->setBounds (area.removeFromTop (jmin (36, proportionOfHeight (0.2f))));
+            area.removeFromTop (10);
+        }
+        if (sliders[0] != nullptr)
+        {
+            sliderPanelBounds = area.removeFromBottom (jmin (numSliders * 31 + 16, proportionOfHeight (0.42f)));
+            auto rows = sliderPanelBounds.reduced (10, 8);
+            const auto rowHeight = rows.getHeight() / numSliders;
+            for (int i = 0; i < numSliders; ++i)
+            {
+                auto row = rows.removeFromTop (rowHeight).withTrimmedLeft (56);
+                sliders[i]->setBounds (row.withSizeKeepingCentre (row.getWidth(), jmax (1, rowHeight - 5)));
+            }
+            area.removeFromBottom (10);
+        }
+        if (colourSpace != nullptr)
+        {
+            pickerPanelBounds = area;
+            hueSelector->setBounds (area.removeFromRight (jmin (50, proportionOfWidth (0.15f))));
+            area.removeFromRight (2);
+            colourSpace->setBounds (area);
+        }
+        return;
+    }
 
     const int swatchSpace = numSwatches > 0 ? edgeGap + swatchHeight * ((numSwatches + 7) / swatchesPerRow) : 0;
     const int sliderSpace = ((flags & showSliders) != 0)  ? jmin (22 * numSliders + edgeGap, proportionOfHeight (0.3f)) : 0;

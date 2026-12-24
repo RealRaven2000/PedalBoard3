@@ -55,6 +55,19 @@ GitHub issue: https://github.com/RealRaven2000/PedalBoard3/issues/9
 
 ![Misc Settings prototype](misc-settings-prototype.png)
 
+## Colour Schemes dialog
+
+- Preserve the selected colour's swatch and mark it with a dashed outline.
+- Centre the swatch labels vertically and use white text on strongly saturated
+  colours when suitable, with a subtle dark shadow for contrast.
+- Use flat preset controls, colour picker panels and RGB/alpha slider handles.
+- *New colour scheme* saves the current colours using the entered preset name
+  in the application's profile folder, with a unique name when needed.
+
+[Approved interactive Colour Schemes prototype](colour-schemes-prototype.html)
+
+![Colour Schemes prototype](colour-schemes-prototype.png)
+
 ## Acceptance criteria
 
 - Scrollbars disappear when all plugin rectangles fit, including after moving,

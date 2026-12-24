@@ -50,7 +50,8 @@ public:
         showColourAtTop     = 1 << 1,   /**< if set, a swatch of the colour is shown at the top of the component. */
         editableColour      = 1 << 2,   /**< if set, the colour shows at the top of the component is editable. */
         showSliders         = 1 << 3,   /**< if set, RGB sliders are shown at the bottom of the component. */
-        showColourspace     = 1 << 4    /**< if set, a big HSV selector is shown. */
+        showColourspace     = 1 << 4,   /**< if set, a big HSV selector is shown. */
+        flatLayout          = 1 << 5    /**< Use flat panels and compact component sliders. */
     };
 
     //==============================================================================
@@ -130,7 +131,9 @@ public:
     enum ColourIds
     {
         backgroundColourId              = 0x1007000,    /**< the colour used to fill the component's background. */
-        labelTextColourId               = 0x1007001     /**< the colour used for the labels next to the sliders. */
+        labelTextColourId               = 0x1007001,    /**< the colour used for the labels next to the sliders. */
+        panelColourId                   = 0x1007002,    /**< the background of the flat picker and slider panels. */
+        outlineColourId                 = 0x1007003     /**< the outline of the flat panels and preview. */
     };
 
     //==============================================================================
@@ -152,6 +155,7 @@ private:
     OwnedArray<SwatchComponent> swatchComponents;
     const int flags;
     int edgeGap;
+    Rectangle<int> pickerPanelBounds, sliderPanelBounds;
 
     void setHue (float newH);
     void setSV (float newS, float newV);

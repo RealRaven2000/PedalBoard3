@@ -7,7 +7,7 @@ class FlatControlButton final : public Button
 {
 public:
   enum class Kind { edit, midi, bypass, play, returnToZero, previousPatch, nextPatch,
-                    exchangeLeft, exchangeRight };
+                    exchangeLeft, exchangeRight, newPreset, savePreset, deletePreset };
 
   FlatControlButton(const String& name, const String& tooltip, Kind type)
     : Button(name), kind(type)
@@ -49,6 +49,20 @@ public:
         normal = makeIcon("<path d='M4 12h16 M13 5l7 7-7 7' fill='none' stroke='#000000' "
                           "stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'/>");
         break;
+      case Kind::newPreset:
+        normal = makeIcon("<path d='M5 3h9l5 5v13H5z M14 3v6h5 M9 15h6 M12 12v6' "
+                          "fill='none' stroke='#000000' stroke-width='1.7' "
+                          "stroke-linecap='round' stroke-linejoin='round'/>");
+        break;
+      case Kind::savePreset:
+        normal = makeIcon("<path d='M4 3h13l3 3v15H4z M8 3v6h8V3 M8 21v-8h8v8' "
+                          "fill='none' stroke='#000000' stroke-width='1.7' "
+                          "stroke-linecap='round' stroke-linejoin='round'/>");
+        break;
+      case Kind::deletePreset:
+        normal = makeIcon("<path d='m6 6 12 12M18 6 6 18' fill='none' stroke='#000000' "
+                          "stroke-width='2' stroke-linecap='round'/>");
+        break;
     }
   }
 
@@ -58,13 +72,27 @@ public:
     const bool patch = kind == Kind::previousPatch || kind == Kind::nextPatch;
     const bool transport = kind == Kind::play || kind == Kind::returnToZero || patch;
     const bool exchange = kind == Kind::exchangeLeft || kind == Kind::exchangeRight;
+    const bool toolbar = kind == Kind::newPreset || kind == Kind::savePreset || kind == Kind::deletePreset;
     const auto background = colours[transport ? L"Window Background" : L"Plugin Background"];
     auto ink = background.contrasting(colours[L"Text Colour"], 0.55f);
     if (exchange)
       ink = isEnabled() ? background.contrasting(Colour(0xff4736a0), 0.55f)
                         : background.interpolatedWith(background.contrasting(), 0.35f);
     const auto bounds = getLocalBounds().toFloat();
-    if ((!exchange || isEnabled()) && (highlighted || down || hasKeyboardFocus(true)))
+    if (toolbar)
+    {
+      const auto palette = ColourScheme::getInstance().getDialogPalette();
+      const auto enabled = isEnabled();
+      const auto frame = bounds.reduced(0.5f);
+      const auto focused = hasKeyboardFocus(true);
+      const auto opacity = enabled ? 1.0f : 0.48f;
+      ink = palette.ink;
+      g.setColour((enabled && (highlighted || down) ? palette.hover : palette.field).withAlpha(opacity));
+      g.fillRoundedRectangle(frame, 4.0f);
+      g.setColour((focused ? palette.focus : enabled && highlighted ? palette.accent : palette.border).withAlpha(opacity));
+      g.drawRoundedRectangle(frame, 4.0f, focused ? 2.0f : 1.0f);
+    }
+    else if ((!exchange || isEnabled()) && (highlighted || down || hasKeyboardFocus(true)))
     {
       g.setColour(background.interpolatedWith(ink, down ? 0.17f : 0.09f));
       if (transport)
@@ -98,9 +126,10 @@ public:
       icon->replaceColour(previousInk, ink);
       previousInk = ink;
     }
-    const float size = patch ? 16.0f : transport || exchange ? 20.0f : kind == Kind::midi ? 18.432f : 15.36f;
+    const float size = toolbar ? 19.0f : patch ? 16.0f : transport || exchange ? 20.0f : kind == Kind::midi ? 18.432f : 15.36f;
     const auto origin = bounds.withSizeKeepingCentre(size, size).getPosition();
-    icon->draw(g, 1.0f, AffineTransform::scale(size / 24.0f).translated(origin.x, origin.y));
+    icon->draw(g, toolbar && !isEnabled() ? 0.48f : 1.0f,
+               AffineTransform::scale(size / 24.0f).translated(origin.x, origin.y));
   }
 
 private:

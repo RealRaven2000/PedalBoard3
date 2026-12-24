@@ -60,7 +60,7 @@ public:
 						  int height,
 						  bool rowIsSelected);
 	///	So we know when the user selects a new colour.
-	void listBoxItemClicked(int row, const MouseEvent &e);
+  void selectedRowsChanged(int row) override;
 
 	///	Handles the user clicking the save or delete preset buttons.
 	void buttonClicked(Button *button);
@@ -82,8 +82,11 @@ public:
 private:
     //[UserVariables]   -- You can add your own custom variables in this section.
 
-	///	Helper method to load an SVG file from a binary chunk of data.
-	Drawable *loadSVGFromMemory(const void *dataToInitialiseFrom, size_t sizeInBytes);
+  class EditorLookAndFeel;
+  std::unique_ptr<EditorLookAndFeel> editorLookAndFeel;
+  void updateAppearance();
+  bool saveScheme(const String& name);
+  int editedRow = -1;
 
     //[/UserVariables]
 
@@ -91,9 +94,9 @@ private:
     ColourSelector* colourEditor;
     ListBox* colourSelector;
     ComboBox* presetSelector;
-    DrawableButton* deleteButton;
-    DrawableButton* saveButton;
-    DrawableButton* newButton;
+    Button* deleteButton;
+    Button* saveButton;
+    Button* newButton;
 
 
     //==============================================================================

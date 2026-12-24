@@ -65,7 +65,7 @@ struct ColourScheme
 	///	Loads a colour scheme preset.
 	void loadPreset(const String& name);
 	///	Saves a colour scheme preset.
-	void savePreset(const String& name);
+	bool savePreset(const String& name);
 
 	///	Returns true if colours == the named preset.
 	bool doesColoursMatchPreset(const String& name);
