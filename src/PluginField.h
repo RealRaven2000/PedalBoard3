@@ -77,10 +77,19 @@ class PluginField : public Component,
   PluginComponent* getExchangeNeighbour(const PluginComponent&, bool upstream) const;
   bool exchangePlugin(PluginComponent&, bool upstream);
   void exchangeButtonState(PluginComponent&, bool pressed);
+  enum LayoutAction { leftEdge, centreX, rightEdge, topEdge, centreY, bottomEdge,
+                      horizontalGaps, verticalGaps, actionCount };
+  int selectedPluginCount();
+  void previewLayout(int action);
+  void applyLayout(int action);
+  bool canUndoLayout() const;
+  void undoLayout();
   void beginPluginDrag(PluginComponent&);
   void movePluginDrag(Point<int> position);
   void endPluginDrag();
   void clearPluginSelection();
+  void focusPlugin(PluginComponent*);
+  PluginComponent* getFocusedPlugin() const;
   void resizeToFitPlugins();
   Colour getPinColour(const PluginPinComponent&) const;
 	enum class RoutingHighlight { idle, connected, available, hovered };
@@ -194,6 +203,16 @@ class PluginField : public Component,
     Point<int> position;
   };
   std::vector<DraggedPlugin> draggedPlugins;
+  std::vector<DraggedPlugin> layoutTargets(int action);
+  struct LayoutMove
+  {
+    Component::SafePointer<PluginComponent> component;
+    Point<int> before, after;
+  };
+  std::vector<LayoutMove> layoutUndo;
+  std::vector<Component::SafePointer<PluginComponent>> bandOrder;
+  Component::SafePointer<PluginComponent> focusedPlugin;
+  int hoveredLayout = -1;
   Point<int> dragOrigin, groupTopLeft;
   bool layoutMoved = false;
   bool deferCableRouting = false;

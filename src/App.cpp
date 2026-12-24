@@ -124,6 +124,8 @@ void App::showTrayIcon(bool val)
 
 //------------------------------------------------------------------------------
 //------------------------------------------------------------------------------
+#include "LayoutMenuBar.h"
+
 StupidWindow::StupidWindow(const String& commandLine, bool startHidden):
 DocumentWindow(PEDALBOARD_APPLICATION_NAME, Colours::black, DocumentWindow::allButtons)
 {
@@ -160,6 +162,7 @@ DocumentWindow(PEDALBOARD_APPLICATION_NAME, Colours::black, DocumentWindow::allB
 		setVisible(true);
 #ifndef __APPLE__
 	setMenuBar(mainPanel);
+  setMenuBarComponent(new LayoutMenuBar(*mainPanel));
 #endif
 
 	//Attempts to associate our icon with the window's titlebar.

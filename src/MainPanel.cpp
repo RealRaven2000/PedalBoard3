@@ -1056,6 +1056,22 @@ void MainPanel::sliderValueChanged (Slider* sliderThatWasMoved)
 //[MiscUserCode] You can add your own definitions of your custom methods or any other code here...
 
 //------------------------------------------------------------------------------
+#include "LayoutIcons.h"
+
+PopupMenu MainPanel::layoutMenu()
+{
+  PopupMenu menu;
+  auto* field = layoutField();
+  const int count = field ? field->selectedPluginCount() : 0;
+  for (int i = 0; i < PluginField::actionCount; ++i)
+  {
+    if (i == PluginField::topEdge || i == PluginField::horizontalGaps) menu.addSeparator();
+    menu.addItem(LayoutIcons::firstId + i, LayoutIcons::names[i],
+                 count >= (i >= PluginField::horizontalGaps ? 3 : 2));
+  }
+  return menu;
+}
+
 StringArray MainPanel::getMenuBarNames()
 {
 	StringArray retval;
@@ -1089,7 +1105,10 @@ PopupMenu MainPanel::getMenuForIndex(int topLevelMenuIndex,
 	}
 	else if(menuName == L"Edit")
 	{
-		retval.addCommandItem(commandManager, EditDeleteConnection);
+		retval.addItem(LayoutIcons::undoId, "Undo Layout", layoutField() && layoutField()->canUndoLayout());
+    retval.addSubMenu("Layout", layoutMenu());
+    retval.addSeparator();
+    retval.addCommandItem(commandManager, EditDeleteConnection);
 		retval.addSeparator();
 		retval.addCommandItem(commandManager, EditOrganisePatches);
 		retval.addCommandItem(commandManager, EditUserPresetManagement);
@@ -1117,6 +1136,12 @@ PopupMenu MainPanel::getMenuForIndex(int topLevelMenuIndex,
 //------------------------------------------------------------------------------
 void MainPanel::menuItemSelected(int menuItemID, int topLevelMenuIndex)
 {
+  if (auto* field = layoutField())
+  {
+    if (menuItemID == LayoutIcons::undoId) field->undoLayout();
+    else if (menuItemID >= LayoutIcons::firstId && menuItemID < LayoutIcons::firstId + PluginField::actionCount)
+      field->applyLayout(menuItemID - LayoutIcons::firstId);
+  }
 
 }
 

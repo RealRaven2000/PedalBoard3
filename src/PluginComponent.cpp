@@ -407,7 +407,10 @@ void PluginComponent::mouseDown(const MouseEvent& e)
   {
     if (e.mods.isShiftDown())
     {
+      const bool wasFocused = field && field->getFocusedPlugin() == this;
       setLayoutSelected(!isLayoutSelected());
+      if (field && (isLayoutSelected() || wasFocused))
+        field->focusPlugin(isLayoutSelected() ? this : nullptr);
       return;
     }
     if (!isLayoutSelected() && field != nullptr)
@@ -415,6 +418,7 @@ void PluginComponent::mouseDown(const MouseEvent& e)
       field->clearPluginSelection();
       setLayoutSelected(true);
     }
+    if (field) field->focusPlugin(this);
   }
 	if(e.y < 21 && e.mods.isLeftButtonDown())
 	{
@@ -1385,7 +1389,10 @@ void PluginComponent::paintOverChildren(Graphics& g)
     g.setColour(exchangeHighlighted
       ? colours[L"Plugin Background"].contrasting(Colour(0xff4736a0), 0.55f)
       : colours[L"Text Colour"]);
-    g.fillPath(dashed);
+    if (!exchangeHighlighted && field->getFocusedPlugin() == this)
+      g.strokePath(outline, PathStrokeType(3.0f));
+    else
+      g.fillPath(dashed);
   }
 }
 

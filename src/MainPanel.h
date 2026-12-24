@@ -67,6 +67,8 @@ public:
 
 	///	For the menu bar.
 	StringArray getMenuBarNames();
+  PluginField* layoutField() { return dynamic_cast<PluginField*>(viewport->getViewedComponent()); }
+  PopupMenu layoutMenu();
 	///	For the menu bar.
 	PopupMenu getMenuForIndex(int topLevelMenuIndex, const String &menuName);
 	///	For the menu bar.

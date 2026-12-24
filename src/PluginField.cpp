@@ -1377,6 +1377,21 @@ bool PluginField::exchangePlugin(PluginComponent& plugin, bool upstream)
 
 void PluginField::paintOverChildren(Graphics& graphics)
 {
+  if (hoveredLayout >= 0)
+  {
+    const float dashes[] { 6.0f, 4.0f };
+    for (const auto& target : layoutTargets(hoveredLayout))
+    {
+      auto bounds = target.component->getBounds().withPosition(target.position).toFloat().reduced(1.5f);
+      Path outline, dashed;
+      outline.addRoundedRectangle(bounds, 5.0f);
+      graphics.setColour(Colour(0x3000e2e8));
+      graphics.fillPath(outline);
+      PathStrokeType(2.0f).createDashedStroke(dashed, outline, dashes, 2);
+      graphics.setColour(Colour(0xff00616b));
+      graphics.fillPath(dashed);
+    }
+  }
   if (rubberBandActive && !selectionBounds.isEmpty())
   {
     Path outline, dashed;
@@ -1831,6 +1846,7 @@ void PluginField::loadFromXml(XmlElement *patch)
 {
   clearExchangeHighlight();
   clearQuickUnpatchUndo();
+  layoutUndo.clear();
   clearPluginSelection();
   draggedPlugins.clear();
   deferCableRouting = false;
@@ -2188,6 +2204,7 @@ void PluginField::clear()
 {
   clearExchangeHighlight();
   clearQuickUnpatchUndo();
+  layoutUndo.clear();
   clearPluginSelection();
   draggedPlugins.clear();
   deferCableRouting = false;
@@ -2406,6 +2423,122 @@ void PluginField::handleAsyncUpdate()
     resizeToFitPlugins();
 }
 
+int PluginField::selectedPluginCount()
+{
+  int count = 0;
+  for (auto* child : getChildren())
+    if (auto* plugin = dynamic_cast<PluginComponent*>(child))
+      if (plugin->isVisible() && plugin->isLayoutSelected()) ++count;
+  return count;
+}
+
+std::vector<PluginField::DraggedPlugin> PluginField::layoutTargets(int action)
+{
+  std::vector<DraggedPlugin> targets;
+  if (action < 0 || action >= actionCount || routingActive || !draggedPlugins.empty())
+    return targets;
+
+  const bool vertical = (action >= topEdge && action <= bottomEdge) || action == verticalGaps;
+  const bool distribute = action >= horizontalGaps;
+  int start = getWidth() + getHeight(), end = 0, occupied = 0;
+  for (auto* child : getChildren())
+    if (auto* plugin = dynamic_cast<PluginComponent*>(child))
+      if (plugin->isVisible() && plugin->isLayoutSelected())
+      {
+        targets.push_back({ plugin, plugin->getPosition() });
+        start = jmin(start, vertical ? plugin->getY() : plugin->getX());
+        end = jmax(end, vertical ? plugin->getBottom() : plugin->getRight());
+        occupied += vertical ? plugin->getHeight() : plugin->getWidth();
+      }
+
+  if (targets.size() < (distribute ? 3u : 2u)) return {};
+  if (!distribute)
+    if (auto* anchor = getFocusedPlugin())
+    {
+      start = vertical ? anchor->getY() : anchor->getX();
+      end = vertical ? anchor->getBottom() : anchor->getRight();
+    }
+
+  if (distribute)
+    std::stable_sort(targets.begin(), targets.end(), [vertical](const DraggedPlugin& a, const DraggedPlugin& b)
+    {
+      return vertical ? a.position.y < b.position.y : a.position.x < b.position.x;
+    });
+
+  // Round cumulative gaps so fractional pixels never shift the far endpoint.
+  const double gap = double(end - start - occupied) / double(targets.size() - 1);
+  int cursor = start;
+  for (size_t i = 0; i < targets.size(); ++i)
+  {
+    auto& target = targets[i];
+    const int size = vertical ? target.component->getHeight() : target.component->getWidth();
+    auto& coordinate = vertical ? target.position.y : target.position.x;
+    if (distribute)
+    {
+      if (i > 0 && i + 1 < targets.size())
+        coordinate = jmax(0, cursor + roundToInt(gap * i));
+      cursor += size;
+    }
+    else
+      coordinate = jmax(0, start + (end - start - size) * (action % 3) / 2);
+  }
+  return targets;
+}
+
+void PluginField::previewLayout(int action)
+{
+  if (hoveredLayout == action) return;
+  hoveredLayout = action;
+  repaint();
+}
+
+void PluginField::applyLayout(int action)
+{
+  previewLayout(-1);
+  auto targets = layoutTargets(action);
+  std::vector<LayoutMove> moves;
+  for (auto& target : targets)
+    if (target.position != target.component->getPosition())
+      moves.push_back({ target.component, target.component->getPosition(), target.position });
+  if (moves.empty()) return;
+  layoutUndo = std::move(moves);
+  deferCableRouting = true;
+  for (auto& move : layoutUndo)
+  {
+    move.component->setTopLeftPosition(move.after);
+    move.component->getNode()->properties.set("x", move.after.x);
+    move.component->getNode()->properties.set("y", move.after.y);
+  }
+  deferCableRouting = false;
+  triggerAsyncUpdate();
+  sendChangeMessage();
+}
+
+bool PluginField::canUndoLayout() const
+{
+  if (layoutUndo.empty() || !draggedPlugins.empty() || routingActive) return false;
+  for (const auto& move : layoutUndo)
+    if (!move.component.getComponent() || move.component->getPosition() != move.after)
+      return false;
+  return true;
+}
+
+void PluginField::undoLayout()
+{
+  if (!canUndoLayout()) return;
+  deferCableRouting = true;
+  for (auto& move : layoutUndo)
+  {
+    move.component->setTopLeftPosition(move.before);
+    move.component->getNode()->properties.set("x", move.before.x);
+    move.component->getNode()->properties.set("y", move.before.y);
+  }
+  layoutUndo.clear();
+  deferCableRouting = false;
+  triggerAsyncUpdate();
+  sendChangeMessage();
+}
+
 void PluginField::beginPluginDrag(PluginComponent& plugin)
 {
   if (!plugin.isLayoutSelected())
@@ -2465,8 +2598,29 @@ void PluginField::endPluginDrag()
   layoutMoved = false;
 }
 
+// The canvas owns keyboard input. Keep its command target across toolbar clicks.
+PluginComponent* PluginField::getFocusedPlugin() const
+{
+  auto* plugin = focusedPlugin.getComponent();
+  return plugin && plugin->getParentComponent() == this && plugin->isVisible()
+      && plugin->isLayoutSelected() ? plugin : nullptr;
+}
+
+void PluginField::focusPlugin(PluginComponent* plugin)
+{
+  if (auto* previous = focusedPlugin.getComponent()) previous->repaint();
+  focusedPlugin = plugin;
+  if (plugin)
+  {
+    plugin->repaint();
+    grabKeyboardFocus();
+  }
+}
+
 void PluginField::clearPluginSelection()
 {
+  focusPlugin(nullptr);
+  bandOrder.clear();
   rubberBandActive = false;
   selectionBounds = {};
   for (auto* child : getChildren())
@@ -2480,7 +2634,19 @@ void PluginField::updateRubberBand(Point<int> position)
   selectionBounds = Rectangle<int>(selectionAnchor, position);
   for (auto* child : getChildren())
     if (auto* plugin = dynamic_cast<PluginComponent*>(child))
-      plugin->setLayoutSelected(plugin->isVisible() && selectionBounds.intersects(plugin->getBounds()));
+    {
+      const bool selected = plugin->isVisible() && selectionBounds.intersects(plugin->getBounds());
+      if (selected && !plugin->isLayoutSelected()) bandOrder.emplace_back(plugin);
+      plugin->setLayoutSelected(selected);
+    }
+
+  // Retracing the band restores the last remaining plugin in entry order.
+  bandOrder.erase(std::remove_if(bandOrder.begin(), bandOrder.end(), [](const auto& member)
+  {
+    return !member.getComponent() || !member->isLayoutSelected();
+  }), bandOrder.end());
+  auto* last = bandOrder.empty() ? nullptr : bandOrder.back().getComponent();
+  if (focusedPlugin.getComponent() != last) focusPlugin(last);
   repaint();
 }
 
