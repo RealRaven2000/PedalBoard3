@@ -14,6 +14,9 @@ without manually disconnecting and reconnecting either plugin.
 - The left arrow exchanges the plugin with a connected upstream processor.
   The right arrow exchanges it with a connected downstream processor. The
   arrows are purple when available and grey when no valid exchange exists.
+- Hide both exchange arrows on processors without audio outputs, such as the
+  built-in VU Meter. Centre the remaining MIDI mappings control between the
+  editor and bypass controls.
 - When several processors are connected in the same direction, prefer the
   valid neighbour whose connection is closest to horizontal. Use the distance
   between their centres as the tie-breaker.

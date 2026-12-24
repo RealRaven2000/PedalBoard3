@@ -193,13 +193,16 @@ dragY(0)
 		mappingsButton->addListener(this);
 		addAndMakeVisible(mappingsButton);
 
-    exchangeLeftButton = new FlatControlButton("ExchangeLeft", "Exchange with upstream plugin", FlatControlButton::Kind::exchangeLeft);
-    exchangeRightButton = new FlatControlButton("ExchangeRight", "Exchange with downstream plugin", FlatControlButton::Kind::exchangeRight);
-    for (auto* button : { exchangeLeftButton, exchangeRightButton })
+    if (getAudioChannelCount(true) > 0)
     {
-      button->setEnabled(false);
-      button->addListener(this);
-      addAndMakeVisible(button);
+      exchangeLeftButton = new FlatControlButton("ExchangeLeft", "Exchange with upstream plugin", FlatControlButton::Kind::exchangeLeft);
+      exchangeRightButton = new FlatControlButton("ExchangeRight", "Exchange with downstream plugin", FlatControlButton::Kind::exchangeRight);
+      for (auto* button : { exchangeLeftButton, exchangeRightButton })
+      {
+        button->setEnabled(false);
+        button->addListener(this);
+        addAndMakeVisible(button);
+      }
     }
 
     bypassButton = new FlatControlButton("BypassFilterButton", "Bypass plugin", FlatControlButton::Kind::bypass);
@@ -906,7 +909,9 @@ void PluginComponent::layoutControls()
     titleLabel->setBounds(5, 0, getWidth() - (deleteButton ? 17 : 10), 20);
   if (deleteButton) deleteButton->setBounds(getWidth() - 17, 5, 12, 12);
   if (editButton) editButton->setBounds(8, getHeight() - 34, 26, 26);
-  if (mappingsButton) mappingsButton->setBounds(36, getHeight() - 34, 26, 26);
+  if (mappingsButton)
+    mappingsButton->setBounds(exchangeLeftButton ? 36 : (getWidth() - 26) / 2,
+                              getHeight() - 34, 26, 26);
   if (exchangeLeftButton) exchangeLeftButton->setBounds(64, getHeight() - 34, 22, 26);
   if (exchangeRightButton) exchangeRightButton->setBounds(88, getHeight() - 34, 22, 26);
   if (bypassButton) bypassButton->setBounds(getWidth() - 34, getHeight() - 34, 26, 26);
