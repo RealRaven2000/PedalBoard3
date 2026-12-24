@@ -84,28 +84,7 @@ private:
 		///	Draws the item.
 		void paintItem(Graphics &g, int width, int height)
 		{
-			if(isSelected())
-			{
-				Colour highlight = ColourScheme::getInstance().colours[L"List Selected Colour"];
-				ColourGradient basil(highlight.brighter(0.4f),
-									 0.0f,
-									 0.0f,
-									 highlight.darker(0.125f),
-									 0.0f,
-									 (float)height,
-									 false);
-
-				g.setGradientFill(basil);
-
-				//g.fillAll();
-				g.fillRoundedRectangle(0.0f,
-									   0.0f,
-									   (float)width-4.0f,
-									   (float)height,
-									   4.0f);
-			}
-
-			g.setColour(ColourScheme::getInstance().colours[L"Text Colour"]);
+			g.setColour(ColourScheme::getInstance().getDialogPalette().ink);
 			g.setFont(16.0f);
 			g.drawText(name, 4, 0, width, height, Justification::centredLeft, false);
 		};
@@ -156,7 +135,7 @@ private:
 		///	Draws the item.
 		void paintItem(Graphics &g, int width, int height)
 		{
-			g.setColour(ColourScheme::getInstance().colours[L"Text Colour"]);
+			g.setColour(ColourScheme::getInstance().getDialogPalette().ink);
 			g.setFont(Font(16.0f, Font::bold));
 			g.drawText(name, 0, 0, width, height, Justification::centredLeft, false);
 		};

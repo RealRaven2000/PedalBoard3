@@ -7,7 +7,7 @@ class FlatControlButton final : public Button
 {
 public:
   enum class Kind { edit, midi, bypass, play, returnToZero, previousPatch, nextPatch,
-                    exchangeLeft, exchangeRight, newPreset, savePreset, deletePreset };
+                    exchangeLeft, exchangeRight, newPreset, savePreset, deletePreset, tapTempo };
 
   FlatControlButton(const String& name, const String& tooltip, Kind type)
     : Button(name), kind(type)
@@ -63,6 +63,9 @@ public:
         normal = makeIcon("<path d='m6 6 12 12M18 6 6 18' fill='none' stroke='#000000' "
                           "stroke-width='2' stroke-linecap='round'/>");
         break;
+      case Kind::tapTempo:
+        normal = makeIcon("<path d='M7 3l12 9L7 21z' fill='#000000'/>");
+        break;
     }
   }
 
@@ -70,7 +73,8 @@ public:
   {
     auto& colours = ColourScheme::getInstance().colours;
     const bool patch = kind == Kind::previousPatch || kind == Kind::nextPatch;
-    const bool transport = kind == Kind::play || kind == Kind::returnToZero || patch;
+    const bool tap = kind == Kind::tapTempo;
+    const bool transport = kind == Kind::play || kind == Kind::returnToZero || patch || tap;
     const bool exchange = kind == Kind::exchangeLeft || kind == Kind::exchangeRight;
     const bool toolbar = kind == Kind::newPreset || kind == Kind::savePreset || kind == Kind::deletePreset;
     const auto background = colours[transport ? L"Window Background" : L"Plugin Background"];
@@ -126,7 +130,7 @@ public:
       icon->replaceColour(previousInk, ink);
       previousInk = ink;
     }
-    const float size = toolbar ? 19.0f : patch ? 16.0f : transport || exchange ? 20.0f : kind == Kind::midi ? 18.432f : 15.36f;
+    const float size = tap ? 12.0f : toolbar ? 19.0f : patch ? 16.0f : transport || exchange ? 20.0f : kind == Kind::midi ? 18.432f : 15.36f;
     const auto origin = bounds.withSizeKeepingCentre(size, size).getPosition();
     icon->draw(g, toolbar && !isEnabled() ? 0.48f : 1.0f,
                AffineTransform::scale(size / 24.0f).translated(origin.x, origin.y));

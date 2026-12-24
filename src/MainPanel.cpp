@@ -80,19 +80,35 @@ class FlatDialogLookAndFeel : public LookAndFeel_V2
 {
 public:
   explicit FlatDialogLookAndFeel(ColourScheme::DialogPalette colours = {})
-    : palette(colours), ink(palette.ink), border(palette.border), line(palette.line),
-      accent(palette.accent), focus(palette.focus)
   {
-    setColour(PluginListComponent::toolbarColourId, Colour(0xffd7e8ee));
-    setColour(PluginListComponent::footerColourId, Colour(0xfff2f6f7));
-    setColour(PluginListComponent::alternateRowColourId, Colour(0xfff5f8f9));
-    setColour(PluginListComponent::selectedRowColourId, Colour(0xffc7dfe9));
+    applyPalette(colours);
+  }
+
+  void applyPalette(const ColourScheme::DialogPalette& colours)
+  {
+    palette = colours;
+    ink = palette.ink;
+    border = palette.border;
+    line = palette.line;
+    accent = palette.accent;
+    focus = palette.focus;
+    const bool original = palette.face == ColourScheme::DialogPalette{}.face;
+    const bool dark = palette.face.getPerceivedBrightness() < 0.5f;
+    const auto header = original ? Colour(0xffe4eef2) : palette.section;
+    headerHover = original ? Colour(0xffc4dae4) : palette.hover;
+    headerSorted = original ? Colour(0xffcddfe7) : header.interpolatedWith(ink, 0.09f);
+    setColour(PluginListComponent::toolbarColourId, original ? Colour(0xffd7e8ee) : palette.face);
+    setColour(PluginListComponent::footerColourId, original ? Colour(0xfff2f6f7) : palette.section);
+    setColour(PluginListComponent::alternateRowColourId, original ? Colour(0xfff5f8f9)
+                                                               : palette.field.interpolatedWith(ink, 0.045f));
+    setColour(PluginListComponent::selectedRowColourId, palette.selection);
     setColour(PluginListComponent::selectedRowEdgeColourId, accent);
     setColour(PluginListComponent::secondaryTextColourId, palette.mutedText);
+    setColour(PluginListComponent::blacklistedTextColourId, dark ? Colour(0xfff29b89) : Colour(0xffa43e32));
     setColour(ListBox::backgroundColourId, palette.field);
     setColour(ListBox::textColourId, ink);
     setColour(ListBox::outlineColourId, line);
-    setColour(TableHeaderComponent::backgroundColourId, Colour(0xffe4eef2));
+    setColour(TableHeaderComponent::backgroundColourId, header);
     setColour(TableHeaderComponent::textColourId, ink);
     setColour(TableHeaderComponent::outlineColourId, line);
     setColour(Label::textColourId, palette.mutedText);
@@ -107,6 +123,10 @@ public:
     setColour(PopupMenu::textColourId, ink);
     setColour(PopupMenu::highlightedBackgroundColourId, palette.selection);
     setColour(PopupMenu::highlightedTextColourId, ink);
+    setColour(PopupMenu::headerTextColourId, ink);
+    setColour(TextButton::textColourOffId, original ? Colour(0xff426d81) : accent);
+    setColour(TextButton::buttonColourId, header);
+    setColour(CaretComponent::caretColourId, ink);
   }
 
   int getDefaultScrollbarWidth() override { return 11; }
@@ -198,13 +218,27 @@ public:
     g.drawHorizontalLine(header.getHeight() - 1, 0.0f, float(header.getWidth()));
   }
 
+  void drawTreeviewPlusMinusBox(Graphics& g, const Rectangle<float>& area,
+                              Colour, bool isOpen, bool isMouseOver) override
+  {
+    const auto box = area.withSizeKeepingCentre(12.0f, 12.0f);
+    g.setColour(isMouseOver ? palette.hover : palette.field);
+    g.fillRoundedRectangle(box, 2.0f);
+    g.setColour(border);
+    g.drawRoundedRectangle(box.reduced(0.5f), 2.0f, 1.0f);
+    g.setColour(ink);
+    g.drawLine(box.getX() + 3.0f, box.getCentreY(), box.getRight() - 3.0f, box.getCentreY(), 1.2f);
+    if (!isOpen)
+      g.drawLine(box.getCentreX(), box.getY() + 3.0f, box.getCentreX(), box.getBottom() - 3.0f, 1.2f);
+  }
+
   void drawTableHeaderColumn(Graphics& g, TableHeaderComponent& header, const String& name,
                              int columnId, int width, int height, bool hovered, bool down, int flags) override
   {
     const bool ascending = (flags & TableHeaderComponent::sortedForwards) != 0;
     const bool sorted = ascending || (flags & TableHeaderComponent::sortedBackwards) != 0;
     if (hovered || down || sorted)
-      g.fillAll(Colour(hovered || down ? 0xffc4dae4 : 0xffcddfe7));
+      g.fillAll(hovered || down ? headerHover : headerSorted);
     g.setColour(line);
     g.drawVerticalLine(width - 1, 0.0f, float(height));
     g.drawHorizontalLine(height - 1, 0.0f, float(width));
@@ -231,8 +265,8 @@ public:
   }
 
 protected:
-  const ColourScheme::DialogPalette palette;
-  const Colour ink, border, line, accent, focus;
+  ColourScheme::DialogPalette palette;
+  Colour ink, border, line, accent, focus, headerHover, headerSorted;
 };
 
 class AudioSettingsLookAndFeel : public FlatDialogLookAndFeel
@@ -383,6 +417,7 @@ public:
                           PropertiesSingleton::getInstance().getUserSettings()->getFile()
                             .getSiblingFile("RecentlyCrashedPluginsList"),
                           PropertiesSingleton::getInstance().getUserSettings()),
+      listLookAndFeel(ColourScheme::getInstance().getDialogPalette()),
       blacklistedVariants(PropertiesSingleton::getBlacklistedPluginVariants())
   {
     setLookAndFeel(&listLookAndFeel);
@@ -400,11 +435,10 @@ public:
           { plugin.createIdentifierString() }, blacklisted);
       });
     setPluginFavoriteColumn(String::charToString(0x2606),
-      [](bool rowButton)
+      [this](bool rowButton)
       {
         auto star = std::make_unique<FavoriteStarButton>(rowButton ? "Favorite" : "Favorites only (*)", rowButton);
-        star->setColour(TextButton::textColourOffId, Colour(0xff426d81));
-        star->setColour(TextButton::buttonColourId, Colour(0xffe4eef2));
+        styleFavorite(*star);
         return star;
       },
       [this](const PluginDescription& plugin)
@@ -419,6 +453,21 @@ public:
   }
 
   ~PedalboardPluginListComponent() override { setLookAndFeel(nullptr); }
+
+  void themeChanged()
+  {
+    listLookAndFeel.applyPalette(ColourScheme::getInstance().getDialogPalette());
+    sendLookAndFeelChange();
+    const auto refreshStars = [this](auto&& visit, Component& component) -> void
+    {
+      if (auto* star = dynamic_cast<FavoriteStarButton*>(&component))
+        styleFavorite(*star);
+      for (auto* child : component.getChildren())
+        visit(visit, *child);
+    };
+    refreshStars(refreshStars, *this);
+    repaint();
+  }
 
   void favoritesChanged()
   {
@@ -486,6 +535,12 @@ public:
   }
 
 private:
+  void styleFavorite(FavoriteStarButton& star)
+  {
+    star.setColour(TextButton::textColourOffId, listLookAndFeel.findColour(TextButton::textColourOffId));
+    star.setColour(TextButton::buttonColourId, listLookAndFeel.findColour(TextButton::buttonColourId));
+  }
+
   FlatDialogLookAndFeel listLookAndFeel;
   StringArray blacklistedVariants, favorites;
 };
@@ -497,7 +552,7 @@ class PluginListWindow  : public DocumentWindow
 public:
     PluginListWindow(KnownPluginList& knownPluginList, MainPanel *p):
     DocumentWindow("Available Plugins",
-				   Colour(0xffeeece1),
+                   ColourScheme::getInstance().getDialogPalette().face,
 				   DocumentWindow::minimiseButton | DocumentWindow::closeButton),
 	panel(p)
     {
@@ -532,6 +587,13 @@ public:
   {
     if (auto* content = dynamic_cast<PedalboardPluginListComponent*>(getContentComponent()))
       content->favoritesChanged();
+  }
+
+  void themeChanged()
+  {
+    setBackgroundColour(ColourScheme::getInstance().getDialogPalette().face);
+    if (auto* content = dynamic_cast<PedalboardPluginListComponent*>(getContentComponent()))
+      content->themeChanged();
   }
   private:
 	///	The 'parent' main panel.
@@ -625,7 +687,7 @@ MainPanel::MainPanel (ApplicationCommandManager *appManager)
     tempoEditor->setJustification(Justification::centred);
     tempoEditor->setText (L"120.00");
 
-    addAndMakeVisible (tapTempoButton = new ArrowButton (L"tapTempoButton", 0.0, Colour(0x40000000)));
+    addAndMakeVisible (tapTempoButton = new FlatControlButton ("tapTempoButton", "Tap tempo", FlatControlButton::Kind::tapTempo));
     tapTempoButton->setName (L"tapTempoButton");
 
 
@@ -1358,16 +1420,19 @@ bool MainPanel::perform(const InvocationInfo &info)
 		case EditUserPresetManagement:
 			//Open the preset window.
 			{
+				FlatDialogLookAndFeel presetLookAndFeel(ColourScheme::getInstance().getDialogPalette());
 				UserPresetWindow win(&pluginList);
+				win.setLookAndFeel(&presetLookAndFeel);
 
 				win.setSize(400, 300);
 
 				JuceHelperStuff::showModalDialog(L"User Preset Management",
 												 &win,
-												 0,
-												 ColourScheme::getInstance().colours[L"Window Background"],
+												 this,
+												 ColourScheme::getInstance().getDialogPalette().face,
 												 true,
 												 true);
+				win.setLookAndFeel(nullptr);
 			}
 			break;
 		case OptionsPreferences:
@@ -1737,8 +1802,17 @@ void MainPanel::changeListenerCallback(ChangeBroadcaster *changedObject)
   }
 	else if(changedObject == dynamic_cast<PluginField *>(viewport->getViewedComponent()))
 		changed();
-	else if(ed) //The colour scheme editor's updated our colour scheme.
-		repaint();
+  else if (ed) // The colour scheme editor's updated our colour scheme.
+  {
+    if (auto* laf = dynamic_cast<BranchesLAF*>(&getLookAndFeel()))
+      laf->refreshThemeColours();
+    // TextEditor stores its existing text in colour runs. Recolour the BPM
+    // value immediately so it follows a live change of theme.
+    tempoEditor->applyColourToAllText(tempoEditor->findColour(TextEditor::textColourId), false);
+    if (listWindow != nullptr)
+      listWindow->themeChanged();
+    repaint();
+  }
 	else
 	{
 		//Save the plugin list every time it gets changed, so that if we're scanning

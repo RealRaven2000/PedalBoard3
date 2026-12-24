@@ -28,6 +28,7 @@ class BranchesLAF : public LookAndFeel_V2
   public:
 	///	Constructor.
 	BranchesLAF();
+  void refreshThemeColours();
 	///	Destructor.
 	~BranchesLAF();
 

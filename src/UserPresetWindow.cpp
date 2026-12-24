@@ -69,7 +69,10 @@ UserPresetWindow::UserPresetWindow (KnownPluginList *knownPlugins)
 
     //[UserPreSize]
 
-	presetList->setColour(TreeView::backgroundColourId, Colours::white);
+  const auto palette = ColourScheme::getInstance().getDialogPalette();
+  presetList->setColour(TreeView::backgroundColourId, palette.field);
+  presetList->setColour(TreeView::linesColourId, palette.line);
+  presetList->setColour(TreeView::selectedItemBackgroundColourId, palette.selection);
 	presetList->setRootItem(&treeRoot);
 	presetList->setRootItemVisible(false);
 
@@ -105,16 +108,10 @@ UserPresetWindow::~UserPresetWindow()
 //==============================================================================
 void UserPresetWindow::paint (Graphics& g)
 {
-    //[UserPrePaint] Add your own custom painting code here..
-    //[/UserPrePaint]
-
-    g.fillAll (Colour (0xffeeece1));
-
-    g.setColour (Colour (0x40000000));
-    g.fillRect (7, 7, getWidth() - 104, getHeight() - 13);
-
-    //[UserPaint] Add your own custom painting code here..
-    //[/UserPaint]
+  const auto palette = ColourScheme::getInstance().getDialogPalette();
+  g.fillAll(palette.face);
+  g.setColour(palette.line);
+  g.drawRect(presetList->getBounds().expanded(1), 1);
 }
 
 void UserPresetWindow::resized()

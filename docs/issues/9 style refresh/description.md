@@ -50,6 +50,10 @@ GitHub issue: https://github.com/RealRaven2000/PedalBoard3/issues/9
 - Expose *Dialog Face* in the colour scheme editor for both *Misc Settings*
   and *Audio Settings*. Older schemes use the existing light blue by default.
   Section surfaces, controls and text adapt to light or dark face colours.
+- Keep popup menu text and the BPM editor readable when switching themes.
+- Apply the *Dialog Face* palette to *Available Plugins* and
+  *User Preset Management*, including list rows, filter controls, preset tree
+  selection and flat action buttons.
 
 [Approved interactive Misc Settings prototype](misc-settings-prototype.html)
 

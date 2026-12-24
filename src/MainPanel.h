@@ -356,7 +356,7 @@ private:
     Button* rtzButton;
     Label* tempoLabel;
     TextEditor* tempoEditor;
-    ArrowButton* tapTempoButton;
+    Button* tapTempoButton;
 
 
     //==============================================================================

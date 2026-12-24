@@ -27,31 +27,38 @@ using namespace std;
 BranchesLAF::BranchesLAF():
 LookAndFeel_V2()
 {
-	/*setColour(TextButton::buttonColourId, Colour(0xFFEEECE1));
-	setColour(TextButton::buttonOnColourId, Colour(0xFFEEECE1));
-	setColour(PopupMenu::highlightedBackgroundColourId, Colour(0x40000000));
-	setColour(PopupMenu::backgroundColourId, Colour(0xFFEEECE1));
-	setColour(AlertWindow::backgroundColourId, Colour(0xFFEEECE1));
-	setColour(ComboBox::buttonColourId, Colour(0xFFEEECE1));
-	setColour(TextEditor::highlightColourId, Colour(0xB0B0B0FF));
-	setColour(TextEditor::focusedOutlineColourId, Colour(0x40000000));
-	setColour(DirectoryContentsDisplayComponent::highlightColourId, Colour(0xFFD7D1B5));
-	setColour(ProgressBar::backgroundColourId, Colour(0xFFD7D1B5));
-	setColour(ProgressBar::foregroundColourId, Colour(0xB0B0B0FF));*/
+  refreshThemeColours();
+}
 
-	map<String, Colour>& colours = ColourScheme::getInstance().colours;
+void BranchesLAF::refreshThemeColours()
+{
+  auto& colours = ColourScheme::getInstance().colours;
+  const auto background = colours[L"Window Background"];
+  const auto text = colours[L"Text Colour"];
+  const auto selection = colours[L"Menu Selection Colour"];
+  const auto editorBackground = colours[L"Text Editor Colour"];
+  const auto editorText = editorBackground.contrasting(text, 0.55f);
+  const auto editorSelection = colours[L"Button Highlight"];
 
-	setColour(TextButton::buttonColourId, colours[L"Button Colour"]);
-	setColour(TextButton::buttonOnColourId, colours[L"Button Colour"]);
-	setColour(PopupMenu::highlightedBackgroundColourId, colours[L"Menu Selection Colour"]);
-	setColour(PopupMenu::backgroundColourId, colours[L"Window Background"]);
-	setColour(AlertWindow::backgroundColourId, colours[L"Window Background"]);
-	setColour(ComboBox::buttonColourId, colours[L"Button Colour"]);
-	setColour(TextEditor::highlightColourId, colours[L"Button Highlight"]);
-	setColour(TextEditor::focusedOutlineColourId, colours[L"Menu Selection Colour"]);
-	setColour(DirectoryContentsDisplayComponent::highlightColourId, Colour(0xFFD7D1B5));
-	setColour(ProgressBar::backgroundColourId, colours[L"Window Background"]);
-	setColour(ProgressBar::foregroundColourId, colours[L"CPU Meter Colour"]);
+  setColour(TextButton::buttonColourId, colours[L"Button Colour"]);
+  setColour(TextButton::buttonOnColourId, colours[L"Button Colour"]);
+  setColour(PopupMenu::backgroundColourId, background);
+  setColour(PopupMenu::textColourId, text);
+  setColour(PopupMenu::headerTextColourId, text);
+  setColour(PopupMenu::highlightedBackgroundColourId, selection);
+  setColour(PopupMenu::highlightedTextColourId, background.overlaidWith(selection).contrasting(text, 0.55f));
+  setColour(AlertWindow::backgroundColourId, background);
+  setColour(AlertWindow::textColourId, text);
+  setColour(ComboBox::buttonColourId, colours[L"Button Colour"]);
+  setColour(TextEditor::backgroundColourId, editorBackground);
+  setColour(TextEditor::textColourId, editorText);
+  setColour(TextEditor::highlightColourId, editorSelection);
+  setColour(TextEditor::highlightedTextColourId, editorBackground.overlaidWith(editorSelection).contrasting(editorText, 0.55f));
+  setColour(TextEditor::focusedOutlineColourId, selection);
+  setColour(CaretComponent::caretColourId, editorText);
+  setColour(DirectoryContentsDisplayComponent::highlightColourId, Colour(0xFFD7D1B5));
+  setColour(ProgressBar::backgroundColourId, background);
+  setColour(ProgressBar::foregroundColourId, colours[L"CPU Meter Colour"]);
 }
 
 //------------------------------------------------------------------------------
@@ -294,7 +301,7 @@ void BranchesLAF::drawMenuBarItem(Graphics &g,
     else if (isMenuOpen || isMouseOverItem)
     {
         g.fillAll (colours[L"Menu Selection Colour"]);
-		g.setColour (colours[L"Menu Selection Colour"].contrasting());
+		g.setColour (findColour(PopupMenu::highlightedTextColourId));
     }
     else
     {

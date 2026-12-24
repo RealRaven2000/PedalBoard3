@@ -116,7 +116,8 @@ public:
     alternateRowColourId,
     selectedRowColourId,
     selectedRowEdgeColourId,
-    secondaryTextColourId
+    secondaryTextColourId,
+    blacklistedTextColourId
   };
 
   static constexpr int favoriteColumnId = 7;

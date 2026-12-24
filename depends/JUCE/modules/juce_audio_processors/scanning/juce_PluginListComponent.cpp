@@ -201,7 +201,9 @@ public:
 
         if (text.isNotEmpty())
         {
-            g.setColour (isBlacklisted ? Colour (0xffa43e32)
+            const auto blacklistedInk = owner.getLookAndFeel().isColourSpecified (blacklistedTextColourId)
+                ? owner.findColour (blacklistedTextColourId) : Colour (0xffa43e32);
+            g.setColour (isBlacklisted ? blacklistedInk
                                        : owner.findColour (columnId == nameCol ? ListBox::textColourId
                                                                               : secondaryTextColourId));
             g.setFont (Font (15.0f));
@@ -393,6 +395,7 @@ void PluginListComponent::setPluginFavoriteColumn (const String& columnName,
 
 void PluginListComponent::lookAndFeelChanged()
 {
+  filterEditor.applyColourToAllText (filterEditor.findColour (TextEditor::textColourId), false);
   filterEditor.setTextToShowWhenEmpty (TRANS("Filter plug-ins"),
                                        filterEditor.findColour (TextEditor::textColourId).withAlpha (0.6f));
 }
