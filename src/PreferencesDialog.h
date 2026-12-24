@@ -81,6 +81,9 @@ private:
 	String currentMulticast;
   ToggleButton selectorStatusButton { "Show plug-in selector status bar" };
   ToggleButton latencyCompensationButton { "Automatic plugin delay compensation" };
+  Label audioSectionLabel { "audioSectionLabel", "Audio processing" };
+  Label applicationSectionLabel { "applicationSectionLabel", "Application" };
+  Rectangle<int> sectionBounds[6];
 
     //[/UserVariables]
 

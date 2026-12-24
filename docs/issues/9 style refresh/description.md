@@ -39,6 +39,22 @@ GitHub issue: https://github.com/RealRaven2000/PedalBoard3/issues/9
 
 ![Audio Settings prototype](audio-settings-prototype.png)
 
+## Misc Settings dialog
+
+- Use the light blue surface, flat text fields and amber checkboxes from
+  *Audio Settings*.
+- Arrange the settings in six compact groups, including *Visible Endpoints*,
+  *Plug-in workflow* and *Audio processing*.
+- Keep all existing settings accessible, including the default-on automatic
+  plugin delay compensation from #11.
+- Expose *Dialog Face* in the colour scheme editor for both *Misc Settings*
+  and *Audio Settings*. Older schemes use the existing light blue by default.
+  Section surfaces, controls and text adapt to light or dark face colours.
+
+[Approved interactive Misc Settings prototype](misc-settings-prototype.html)
+
+![Misc Settings prototype](misc-settings-prototype.png)
+
 ## Acceptance criteria
 
 - Scrollbars disappear when all plugin rectangles fit, including after moving,

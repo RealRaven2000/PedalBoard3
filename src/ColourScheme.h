@@ -28,6 +28,30 @@
 struct ColourScheme
 {
   public:
+  struct DialogPalette
+  {
+    Colour face { 0xffe8f1f4 };
+    Colour section { 0xfff8fbfc };
+    Colour field { 0xffffffff };
+    Colour ink { 0xff172633 };
+    Colour mutedText { 0xff405562 };
+    Colour hint { 0xff506471 };
+    Colour border { 0xff9aafb9 };
+    Colour line { 0xffbacbd3 };
+    Colour hover { 0xffeaf3f7 };
+    Colour selection { 0xffc7dfe9 };
+    Colour accent { 0xff537f94 };
+    Colour focus { 0xff126188 };
+    Colour scrollTrack { 0xffe8eff2 };
+    Colour scrollThumb { 0xff8ca4b0 };
+    Colour scrollThumbActive { 0xff607e8e };
+    Colour meterUnlit { 0xffebeff0 };
+    Colour meterUnlitEdge { 0xffcbd9df };
+  };
+
+  // The refreshed settings dialogs derive their surfaces and text from Dialog Face.
+  DialogPalette getDialogPalette() const;
+
 	///	The map of all the available colours.
 	std::map<String, Colour> colours;
 	///	The name of the current colour scheme preset.

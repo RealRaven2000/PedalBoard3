@@ -22,6 +22,43 @@
 
 using namespace std;
 
+namespace
+{
+  constexpr auto dialogFaceKey = "Dialog Face";
+}
+
+ColourScheme::DialogPalette ColourScheme::getDialogPalette() const
+{
+  DialogPalette palette;
+  const auto found = colours.find(dialogFaceKey);
+  if (found == colours.end())
+    return palette;
+
+  const auto face = found->second.withAlpha(1.0f);
+  if (face == palette.face)
+    return palette;
+
+  palette.face = face;
+  const auto dark = face.getPerceivedBrightness() < 0.5f;
+  palette.section = face.interpolatedWith(Colours::white, dark ? 0.08f : 0.70f);
+  palette.field = dark ? face.interpolatedWith(Colours::black, 0.18f) : Colours::white;
+  palette.ink = dark ? Colour(0xffedf4f6) : Colour(0xff172633);
+  palette.mutedText = dark ? Colour(0xffb7c8d0) : Colour(0xff405562);
+  palette.hint = dark ? Colour(0xffaebfc8) : Colour(0xff506471);
+  palette.border = face.interpolatedWith(palette.ink, 0.42f);
+  palette.line = face.interpolatedWith(palette.ink, 0.23f);
+  palette.hover = palette.section.interpolatedWith(palette.ink, 0.07f);
+  palette.selection = palette.field.interpolatedWith(palette.ink, 0.20f);
+  palette.accent = dark ? Colour(0xff8cb9d0) : Colour(0xff537f94);
+  palette.focus = dark ? Colour(0xff9bd9f4) : Colour(0xff126188);
+  palette.scrollTrack = palette.section;
+  palette.scrollThumb = face.interpolatedWith(palette.ink, 0.40f);
+  palette.scrollThumbActive = face.interpolatedWith(palette.ink, 0.60f);
+  palette.meterUnlit = palette.field;
+  palette.meterUnlitEdge = palette.line;
+  return palette;
+}
+
 //------------------------------------------------------------------------------
 ColourScheme& ColourScheme::getInstance()
 {
@@ -63,6 +100,8 @@ void ColourScheme::loadPreset(const String& name)
 		{
 			if(rootXml->hasTagName("Pedalboard2ColourScheme"))
 			{
+        // Older presets have no Dialog Face. Use the original light blue default.
+        colours[dialogFaceKey] = DialogPalette{}.face;
 				forEachXmlChildElement(*rootXml, colour)
 				{
 					if(colour->hasTagName("Colour"))
@@ -127,6 +166,7 @@ bool ColourScheme::doesColoursMatchPreset(const String& name)
 		{
 			if(rootXml->hasTagName("Pedalboard2ColourScheme"))
 			{
+        bool hasDialogFace = false;
 				forEachXmlChildElement(*rootXml, colour)
 				{
 					if(colour->hasTagName("Colour"))
@@ -136,6 +176,8 @@ bool ColourScheme::doesColoursMatchPreset(const String& name)
 
 						colName = colour->getStringAttribute("name", "NoName");
 						value = colour->getStringAttribute("value", "FFFFFFFF");
+            if (colName == dialogFaceKey)
+              hasDialogFace = true;
 
 						if(colours[colName] != Colour(value.getHexValue32()))
 						{
@@ -144,6 +186,8 @@ bool ColourScheme::doesColoursMatchPreset(const String& name)
 						}
 					}
 				}
+        if (!hasDialogFace && colours[dialogFaceKey] != DialogPalette{}.face)
+          retval = false;
 				presetName = name;
 			}
 		}
@@ -157,6 +201,7 @@ bool ColourScheme::doesColoursMatchPreset(const String& name)
 //------------------------------------------------------------------------------
 ColourScheme::ColourScheme()
 {
+  colours[dialogFaceKey] = DialogPalette{}.face;
 	File defaultFile = JuceHelperStuff::getAppDataFolder().getChildFile("default.colourscheme");
 
 	if(defaultFile.existsAsFile())

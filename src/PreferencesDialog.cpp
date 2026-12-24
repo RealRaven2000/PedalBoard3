@@ -255,25 +255,57 @@ PreferencesDialog::PreferencesDialog (MainPanel *panel, const String& port, cons
 	startInTrayButton->setEnabled(false);
 #endif
 
-	oscPortLabel->setColour(TextEditor::textColourId,
-							ColourScheme::getInstance().colours[L"Text Colour"]);
-	oscLabel->setColour(TextEditor::textColourId,
-						ColourScheme::getInstance().colours[L"Text Colour"]);
-	oscMulticastLabel->setColour(TextEditor::textColourId,
-								 ColourScheme::getInstance().colours[L"Text Colour"]);
-	multicastHintLabel->setColour(TextEditor::textColourId,
-								  ColourScheme::getInstance().colours[L"Text Colour"]);
-	ioOptionsLabel->setColour(TextEditor::textColourId,
-							  ColourScheme::getInstance().colours[L"Text Colour"]);
-	otherLabel->setColour(TextEditor::textColourId,
-						  ColourScheme::getInstance().colours[L"Text Colour"]);
-
     //[/UserPreSize]
 
-    setSize (560, 530);
+    setSize (820, 456);
 
 
     //[Constructor] You can add your own custom stuff here..
+  oscLabel->setText("Open Sound Control (OSC)", dontSendNotification);
+  oscPortLabel->setText("Port", dontSendNotification);
+  oscMulticastLabel->setText("Multicast address", dontSendNotification);
+  multicastHintLabel->setText("Leave blank for one-to-one connection.", dontSendNotification);
+  ioOptionsLabel->setText("Visible Endpoints", dontSendNotification);
+  midiLabel->setText("MIDI & patches", dontSendNotification);
+  otherLabel->setText("Plug-in workflow", dontSendNotification);
+  midiInputButton->setButtonText("MIDI Input");
+  midiProgramChangeButton->setButtonText("Program Change switches patches");
+  loopPatchesButton->setButtonText("Loop next/previous patch action");
+  mappingsWindowButton->setButtonText("Open mappings after parameter connection");
+  windowsOnTopButton->setButtonText("Keep plug-in windows on top");
+  fixedSizeButton->setButtonText("Force fixed-size plug-in windows");
+  ignorePinNamesButton->setButtonText("Ignore plug-in pin names");
+  useTrayIconButton->setButtonText("Display tray icon (not macOS)");
+  startInTrayButton->setButtonText("Start in tray (not macOS)");
+  addAndMakeVisible(audioSectionLabel);
+  addAndMakeVisible(applicationSectionLabel);
+  const auto palette = ColourScheme::getInstance().getDialogPalette();
+  for (auto* heading : { oscLabel, ioOptionsLabel, midiLabel, otherLabel,
+                        &audioSectionLabel, &applicationSectionLabel })
+  {
+    heading->setFont(Font(15.0f, Font::bold));
+    heading->setJustificationType(Justification::centredLeft);
+    heading->setColour(Label::textColourId, palette.ink);
+  }
+  for (auto* label : { oscPortLabel, oscMulticastLabel })
+    label->setColour(Label::textColourId, palette.ink);
+  multicastHintLabel->setFont(Font(12.0f));
+  multicastHintLabel->setColour(Label::textColourId, palette.hint);
+  for (auto* editor : { oscPortEditor, oscMulticastEditor })
+  {
+    editor->setColour(TextEditor::textColourId, palette.ink);
+    editor->applyFontToAllText(Font(15.0f));
+    editor->setIndents(8, 5);
+  }
+  int focusOrder = 1;
+  for (auto* control : std::initializer_list<Component*> {
+         oscPortEditor, oscMulticastEditor, audioInputButton, midiInputButton,
+         oscInputButton, midiProgramChangeButton, mmcTransportButton, loopPatchesButton,
+         mappingsWindowButton, windowsOnTopButton, fixedSizeButton, ignorePinNamesButton,
+         &selectorStatusButton, &latencyCompensationButton, pdlAudioSettingsButton,
+         useTrayIconButton, startInTrayButton })
+    control->setExplicitFocusOrder(focusOrder++);
+  resized();
     //[/Constructor]
 }
 
@@ -313,58 +345,68 @@ PreferencesDialog::~PreferencesDialog()
 //==============================================================================
 void PreferencesDialog::paint (Graphics& g)
 {
-    //[UserPrePaint] Add your own custom painting code here..
-    //[/UserPrePaint]
-
-    g.fillAll (Colour (0xffeeece1));
-
-    g.setColour (Colours::white);
-    g.fillRect (12, 132, getWidth() - 24, 82);
-
-    g.setColour (Colour (0x40000000));
-    g.drawRect (12, 132, getWidth() - 24, 82, 1);
-
-    //[UserPaint] Add your own custom painting code here..
-
-	g.fillAll (ColourScheme::getInstance().colours[L"Window Background"]);
-
-    g.setColour (ColourScheme::getInstance().colours[L"Dialog Inner Background"]);
-    g.fillRect (12, 132, getWidth() - 24, 82);
-
-    g.setColour (Colour (0x40000000));
-    g.drawRect (12, 132, getWidth() - 24, 82, 1);
-
-    //[/UserPaint]
+  const auto palette = ColourScheme::getInstance().getDialogPalette();
+  g.fillAll(palette.face);
+  for (const auto& section : sectionBounds)
+  {
+    const auto bounds = section.toFloat().reduced(0.5f);
+    g.setColour(palette.section);
+    g.fillRoundedRectangle(bounds, 4.0f);
+    g.setColour(palette.line);
+    g.drawRoundedRectangle(bounds, 4.0f, 1.0f);
+  }
 }
 
 void PreferencesDialog::resized()
 {
-    oscPortLabel->setBounds (8, 40, 72, 24);
-    oscPortEditor->setBounds (80, 40, 64, 24);
-    oscLabel->setBounds (0, 8, 208, 24);
-    oscMulticastLabel->setBounds (8, 72, 160, 24);
-    oscMulticastEditor->setBounds (168, 72, 112, 24);
-    multicastHintLabel->setBounds (280, 72, 272, 24);
-    ioOptionsLabel->setBounds (0, 104, 136, 24);
-    audioInputButton->setBounds (16, 136, 96, 24);
-    midiInputButton->setBounds (16, 160, 88, 24);
-    oscInputButton->setBounds (16, 184, 88, 24);
-    otherLabel->setBounds (0, 304, 150, 24);
-    mappingsWindowButton->setBounds (16, 328, 376, 24);
-    loopPatchesButton->setBounds (16, 352, 208, 24);
-    windowsOnTopButton->setBounds (16, 376, 256, 24);
-    ignorePinNamesButton->setBounds (16, 400, 176, 24);
-    midiLabel->setBounds (0, 224, 104, 24);
-    midiProgramChangeButton->setBounds (16, 248, 288, 24);
-    mmcTransportButton->setBounds (16, 272, 232, 24);
-    useTrayIconButton->setBounds (16, 424, 200, 24);
-    startInTrayButton->setBounds (16, 448, 168, 24);
-    fixedSizeButton->setBounds (16, 472, 224, 24);
-    pdlAudioSettingsButton->setBounds (16, 496, 224, 24);
-    //[UserResized] Add your own custom resize handling here..
-    selectorStatusButton.setBounds(250, 400, 300, 24);
-    latencyCompensationButton.setBounds(250, 424, 300, 24);
-    //[/UserResized]
+  auto right = getLocalBounds().reduced(16);
+  auto left = right.removeFromLeft((right.getWidth() - 14) / 2);
+  right.removeFromLeft(14);
+
+  sectionBounds[0] = left.removeFromTop(138);
+  left.removeFromTop(12);
+  sectionBounds[1] = left.removeFromTop(130);
+  left.removeFromTop(12);
+  sectionBounds[2] = left.removeFromTop(130);
+  sectionBounds[3] = right.removeFromTop(184);
+  right.removeFromTop(12);
+  sectionBounds[4] = right.removeFromTop(104);
+  right.removeFromTop(12);
+  sectionBounds[5] = right.removeFromTop(104);
+
+  auto sectionContent = [&](int index, Label& heading)
+  {
+    auto content = sectionBounds[index].reduced(12, 10);
+    heading.setBounds(content.removeFromTop(22));
+    content.removeFromTop(5);
+    return content;
+  };
+
+  auto osc = sectionContent(0, *oscLabel);
+  auto portRow = osc.removeFromTop(30);
+  oscPortLabel->setBounds(portRow.removeFromLeft(140));
+  oscPortEditor->setBounds(portRow.removeFromLeft(95));
+  osc.removeFromTop(6);
+  auto multicastRow = osc.removeFromTop(30);
+  oscMulticastLabel->setBounds(multicastRow.removeFromLeft(140));
+  oscMulticastEditor->setBounds(multicastRow);
+  osc.removeFromTop(5);
+  osc.removeFromLeft(140);
+  multicastHintLabel->setBounds(osc);
+
+  auto layoutOptions = [&](int index, Label& heading,
+                           std::initializer_list<ToggleButton*> buttons)
+  {
+    auto area = sectionContent(index, heading);
+    for (auto* button : buttons)
+      button->setBounds(area.removeFromTop(27));
+  };
+  layoutOptions(1, *ioOptionsLabel, { audioInputButton, midiInputButton, oscInputButton });
+  layoutOptions(2, *midiLabel, { midiProgramChangeButton, mmcTransportButton, loopPatchesButton });
+  layoutOptions(3, *otherLabel, { mappingsWindowButton, windowsOnTopButton, fixedSizeButton,
+                                  ignorePinNamesButton, &selectorStatusButton });
+  layoutOptions(4, audioSectionLabel, { &latencyCompensationButton, pdlAudioSettingsButton });
+  layoutOptions(5, applicationSectionLabel, { useTrayIconButton, startInTrayButton });
 }
 
 void PreferencesDialog::buttonClicked (Button* buttonThatWasClicked)

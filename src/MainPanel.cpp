@@ -79,31 +79,33 @@ public:
 class FlatDialogLookAndFeel : public LookAndFeel_V2
 {
 public:
-  FlatDialogLookAndFeel()
+  explicit FlatDialogLookAndFeel(ColourScheme::DialogPalette colours = {})
+    : palette(colours), ink(palette.ink), border(palette.border), line(palette.line),
+      accent(palette.accent), focus(palette.focus)
   {
     setColour(PluginListComponent::toolbarColourId, Colour(0xffd7e8ee));
     setColour(PluginListComponent::footerColourId, Colour(0xfff2f6f7));
     setColour(PluginListComponent::alternateRowColourId, Colour(0xfff5f8f9));
     setColour(PluginListComponent::selectedRowColourId, Colour(0xffc7dfe9));
     setColour(PluginListComponent::selectedRowEdgeColourId, accent);
-    setColour(PluginListComponent::secondaryTextColourId, Colour(0xff405562));
-    setColour(ListBox::backgroundColourId, Colours::white);
+    setColour(PluginListComponent::secondaryTextColourId, palette.mutedText);
+    setColour(ListBox::backgroundColourId, palette.field);
     setColour(ListBox::textColourId, ink);
     setColour(ListBox::outlineColourId, line);
     setColour(TableHeaderComponent::backgroundColourId, Colour(0xffe4eef2));
     setColour(TableHeaderComponent::textColourId, ink);
     setColour(TableHeaderComponent::outlineColourId, line);
-    setColour(Label::textColourId, Colour(0xff405562));
-    setColour(TextEditor::backgroundColourId, Colours::white);
+    setColour(Label::textColourId, palette.mutedText);
+    setColour(TextEditor::backgroundColourId, palette.field);
     setColour(TextEditor::textColourId, ink);
     setColour(TextEditor::outlineColourId, border);
     setColour(TextEditor::focusedOutlineColourId, focus);
-    setColour(TextEditor::highlightColourId, Colour(0xffc7dfe9));
+    setColour(TextEditor::highlightColourId, palette.selection);
     setColour(TextEditor::highlightedTextColourId, ink);
     setColour(TextEditor::shadowColourId, Colours::transparentBlack);
-    setColour(PopupMenu::backgroundColourId, Colours::white);
+    setColour(PopupMenu::backgroundColourId, palette.field);
     setColour(PopupMenu::textColourId, ink);
-    setColour(PopupMenu::highlightedBackgroundColourId, Colour(0xffc7dfe9));
+    setColour(PopupMenu::highlightedBackgroundColourId, palette.selection);
     setColour(PopupMenu::highlightedTextColourId, ink);
   }
 
@@ -114,11 +116,11 @@ public:
   void drawScrollbar(Graphics& g, ScrollBar&, int x, int y, int width, int height,
                      bool vertical, int thumbStart, int thumbSize, bool hovered, bool down) override
   {
-    g.setColour(Colour(0xffe8eff2));
+    g.setColour(palette.scrollTrack);
     g.fillRect(x, y, width, height);
     const auto thumb = vertical ? Rectangle<int>(x, thumbStart, width, thumbSize)
                                 : Rectangle<int>(thumbStart, y, thumbSize, height);
-    g.setColour(hovered || down ? Colour(0xff607e8e) : Colour(0xff8ca4b0));
+    g.setColour(hovered || down ? palette.scrollThumbActive : palette.scrollThumb);
     if (thumbSize > 4)
       g.fillRect(thumb.reduced(2));
   }
@@ -129,7 +131,7 @@ public:
   {
     const auto bounds = button.getLocalBounds().toFloat().reduced(0.5f);
     const auto alpha = button.isEnabled() ? 1.0f : 0.48f;
-    g.setColour((hovered || down ? Colour(0xffeaf3f7) : Colours::white).withAlpha(alpha));
+    g.setColour((hovered || down ? palette.hover : palette.field).withAlpha(alpha));
     g.fillRoundedRectangle(bounds, 4.0f);
     g.setColour((button.hasKeyboardFocus(false) ? focus : hovered ? accent : border).withAlpha(alpha));
     g.drawRoundedRectangle(bounds, 4.0f, button.hasKeyboardFocus(false) ? 2.0f : 1.0f);
@@ -142,9 +144,9 @@ public:
     g.drawText(button.getButtonText(), button.getLocalBounds(), Justification::centred);
   }
 
-  void fillTextEditorBackground(Graphics& g, int, int, TextEditor&) override
+  void fillTextEditorBackground(Graphics& g, int, int, TextEditor& editor) override
   {
-    g.fillAll(Colours::white);
+    g.fillAll(editor.findColour(TextEditor::backgroundColourId));
   }
 
   void drawTextEditorOutline(Graphics& g, int width, int height, TextEditor& editor) override
@@ -229,22 +231,23 @@ public:
   }
 
 protected:
-  const Colour ink { 0xff172633 }, border { 0xff9aafb9 }, line { 0xffbacbd3 },
-               accent { 0xff537f94 }, focus { 0xff126188 };
+  const ColourScheme::DialogPalette palette;
+  const Colour ink, border, line, accent, focus;
 };
 
-class AudioSettingsLookAndFeel final : public FlatDialogLookAndFeel
+class AudioSettingsLookAndFeel : public FlatDialogLookAndFeel
 {
 public:
   AudioSettingsLookAndFeel()
+    : FlatDialogLookAndFeel(ColourScheme::getInstance().getDialogPalette())
   {
     setColour(Label::textColourId, ink);
     setColour(ListBox::outlineColourId, border);
-    setColour(ComboBox::backgroundColourId, Colours::white);
+    setColour(ComboBox::backgroundColourId, palette.field);
     setColour(ComboBox::textColourId, ink);
     setColour(ComboBox::outlineColourId, border);
     setColour(ComboBox::focusedOutlineColourId, focus);
-    setColour(ComboBox::arrowColourId, Colour(0xff405562));
+    setColour(ComboBox::arrowColourId, palette.mutedText);
   }
 
   Font getComboBoxFont(ComboBox&) override { return Font(15.0f); }
@@ -290,7 +293,7 @@ public:
   {
     const auto box = Rectangle<float>(x, y, w, h).withSizeKeepingCentre(18.0f, 18.0f);
     const float alpha = enabled ? 1.0f : 0.5f;
-    g.setColour((ticked ? Colour(0xffffda80) : Colours::white).withAlpha(alpha));
+    g.setColour((ticked ? Colour(0xffffda80) : palette.field).withAlpha(alpha));
     g.fillRoundedRectangle(box, 2.0f);
     g.setColour((ticked ? Colour(0xff634204) : border).withAlpha(alpha));
     g.drawRoundedRectangle(box.reduced(0.8f), 2.0f, ticked ? 1.6f : 1.0f);
@@ -313,7 +316,7 @@ public:
   void drawLevelMeter(Graphics& g, int width, int height, float level) override
   {
     const auto bounds = Rectangle<float>(float(width), float(height)).reduced(0.5f);
-    g.setColour(Colour(0xfff8fbfc));
+    g.setColour(palette.section);
     g.fillRoundedRectangle(bounds, 4.0f);
     g.setColour(border);
     g.drawRoundedRectangle(bounds, 4.0f, 1.0f);
@@ -338,11 +341,36 @@ public:
         bounds.getCentreY() - segmentHeight / 2.0f, segmentWidth, segmentHeight);
       const Colour fill(fills[i]);
       const bool lit = i < litCount;
-      g.setColour(lit ? fill : Colour(0xffebeff0).interpolatedWith(fill, 0.15f));
+      g.setColour(lit ? fill : palette.meterUnlit.interpolatedWith(fill, 0.15f));
       g.fillRect(segment);
-      g.setColour(lit ? Colour(edges[i]) : Colour(0xffcbd9df).interpolatedWith(fill, 0.3f));
+      g.setColour(lit ? Colour(edges[i]) : palette.meterUnlitEdge.interpolatedWith(fill, 0.3f));
       g.drawRect(segment, 0.8f);
     }
+  }
+};
+
+class MiscSettingsLookAndFeel final : public AudioSettingsLookAndFeel
+{
+public:
+  Font getLabelFont(Label& label) override { return label.getFont(); }
+  BorderSize<int> getLabelBorderSize(Label&) override { return {}; }
+
+  void drawToggleButton(Graphics& g, ToggleButton& button, bool hovered, bool down) override
+  {
+    auto bounds = button.getLocalBounds();
+    const auto tick = bounds.removeFromLeft(24).toFloat();
+    bounds.removeFromLeft(6);
+    const auto enabled = button.isEnabled();
+    if (enabled && hovered)
+    {
+      g.setColour(palette.hover);
+      g.fillRoundedRectangle(button.getLocalBounds().toFloat(), 3.0f);
+    }
+    drawTickBox(g, button, tick.getX(), tick.getY(), tick.getWidth(), tick.getHeight(),
+                button.getToggleState(), enabled, hovered || button.hasKeyboardFocus(false), down);
+    g.setColour(ink.withAlpha(enabled ? 1.0f : 0.5f));
+    g.setFont(Font(15.0f));
+    g.drawText(button.getButtonText(), bounds, Justification::centredLeft);
   }
 };
 
@@ -1344,18 +1372,19 @@ bool MainPanel::perform(const InvocationInfo &info)
 			break;
 		case OptionsPreferences:
 			{
+				MiscSettingsLookAndFeel settingsLookAndFeel;
 				String tempstr;
 				tempstr << sock.getPort();
 				PreferencesDialog dlg(this, tempstr, sock.getMulticastGroup().c_str());
-
-				dlg.setSize(560, 500);
+				dlg.setLookAndFeel(&settingsLookAndFeel);
 
 				JuceHelperStuff::showModalDialog(L"Misc Settings",
 												 &dlg,
-												 0,
-												 ColourScheme::getInstance().colours[L"Window Background"],
+												 this,
+												 ColourScheme::getInstance().getDialogPalette().face,
 												 true,
-												 true);
+												 false);
+				dlg.setLookAndFeel(nullptr);
 			}
 			break;
 		case OptionsAudio:
@@ -1385,7 +1414,7 @@ bool MainPanel::perform(const InvocationInfo &info)
 				JuceHelperStuff::showModalDialog(L"Audio Settings",
 												 &win,
 												 this,
-												 Colour(0xffe8f1f4),
+												 ColourScheme::getInstance().getDialogPalette().face,
 												 true,
 												 true);
         if (win.getWidth() > 0 && win.getWidth() != dialogWidth)

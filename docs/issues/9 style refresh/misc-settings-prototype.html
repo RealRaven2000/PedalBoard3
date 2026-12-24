@@ -1,0 +1,216 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Pedalboard 3 – Misc Settings prototype</title>
+  <style>
+    * { box-sizing: border-box; }
+    :root {
+      font: 15px/1.35 "Segoe UI", Arial, sans-serif;
+      color: #172633;
+      --panel: #e8f1f4;
+      --border: #9aafb9;
+      --line: #bacbd3;
+      --focus: #126188;
+    }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      padding: 18px;
+      display: grid;
+      place-items: center;
+      background: #dce5e9;
+    }
+    .window {
+      width: min(820px, 100%);
+      overflow: hidden;
+      border: 1px solid var(--border);
+      border-radius: 7px;
+      box-shadow: 0 12px 30px #182b4130;
+      background: var(--panel);
+    }
+    .titlebar {
+      height: 36px;
+      background: #477a06;
+      color: white;
+      padding: 0 12px;
+      font-size: 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .close { font-size: 21px; line-height: 1; }
+    .settings {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 14px;
+      padding: 16px;
+      align-items: start;
+    }
+    .column { display: grid; gap: 12px; min-width: 0; }
+    .section {
+      background: #f8fbfc;
+      border: 1px solid var(--line);
+      border-radius: 4px;
+      padding: 10px 12px 11px;
+    }
+    h2 {
+      font-size: 15px;
+      line-height: 22px;
+      font-weight: 600;
+      margin: 0 0 5px;
+    }
+    .fields {
+      display: grid;
+      grid-template-columns: 132px minmax(0, 1fr);
+      gap: 6px 8px;
+      align-items: center;
+    }
+    input { font: inherit; color: inherit; }
+    .fields input {
+      width: 100%;
+      height: 30px;
+      padding: 0 8px;
+      border: 1px solid var(--border);
+      border-radius: 3px;
+      background: white;
+    }
+    #port { max-width: 95px; }
+    .hint {
+      margin: 5px 0 0 140px;
+      color: #506471;
+      font-size: 12px;
+    }
+    .option {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      min-height: 27px;
+      border-radius: 3px;
+      padding: 2px 3px;
+      cursor: pointer;
+    }
+    .option:hover { background: #eaf3f7; }
+    .option:has(:disabled) { color: #8998a0; cursor: default; }
+    .option:has(:disabled):hover { background: transparent; }
+    .option input {
+      appearance: none;
+      position: relative;
+      margin: 0;
+      width: 18px;
+      height: 18px;
+      flex: 0 0 18px;
+      border: 1px solid var(--border);
+      border-radius: 2px;
+      background: white;
+      cursor: inherit;
+    }
+    .option input:checked { background: #ffda80; border: 2px solid #634204; }
+    .option input:checked::after {
+      content: "";
+      position: absolute;
+      width: 5px;
+      height: 9px;
+      top: 0;
+      left: 4px;
+      border-right: 2px solid #382500;
+      border-bottom: 2px solid #382500;
+      transform: rotate(42deg);
+    }
+    .option input:disabled { opacity: .5; }
+    input:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+    @media (max-width: 690px) {
+      .settings { grid-template-columns: 1fr; }
+      body { align-items: start; }
+    }
+  </style>
+</head>
+<body>
+  <main class="window" aria-label="Misc Settings">
+    <div class="titlebar">
+      <span>Misc Settings</span>
+      <span class="close" aria-hidden="true">×</span>
+    </div>
+    <div class="settings">
+      <div class="column">
+        <section class="section" aria-labelledby="osc-heading">
+          <h2 id="osc-heading">Open Sound Control (OSC)</h2>
+          <div class="fields">
+            <label for="port">Port</label>
+            <input id="port" inputmode="numeric" value="5678">
+            <label for="multicast">Multicast address</label>
+            <input id="multicast" type="text">
+          </div>
+          <p class="hint">Leave blank for one-to-one connection.</p>
+        </section>
+        <section class="section" aria-labelledby="endpoints-heading">
+          <h2 id="endpoints-heading">Visible Endpoints</h2>
+          <label class="option"><input type="checkbox" checked>Audio Input</label>
+          <label class="option"><input type="checkbox" checked>MIDI Input</label>
+          <label class="option"><input type="checkbox" checked>OSC Input</label>
+        </section>
+        <section class="section" aria-labelledby="midi-heading">
+          <h2 id="midi-heading">MIDI &amp; patches</h2>
+          <label class="option">
+            <input type="checkbox">Program Change switches patches
+          </label>
+          <label class="option">
+            <input type="checkbox">Main transport responds to MMC
+          </label>
+          <label class="option">
+            <input type="checkbox" checked>Loop next/previous patch action
+          </label>
+        </section>
+      </div>
+      <div class="column">
+        <section class="section" aria-labelledby="plugin-heading">
+          <h2 id="plugin-heading">Plug-in workflow</h2>
+          <label class="option">
+            <input type="checkbox" checked>Open mappings after parameter connection
+          </label>
+          <label class="option">
+            <input type="checkbox">Keep plug-in windows on top
+          </label>
+          <label class="option">
+            <input type="checkbox" checked>Force fixed-size plug-in windows
+          </label>
+          <label class="option">
+            <input type="checkbox">Ignore plug-in pin names
+          </label>
+          <label class="option">
+            <input type="checkbox">Show plug-in selector status bar
+          </label>
+        </section>
+        <section class="section" aria-labelledby="audio-heading">
+          <h2 id="audio-heading">Audio processing</h2>
+          <label class="option"
+              title="Align parallel audio paths using plugin-reported latency.">
+            <input type="checkbox" checked>Automatic plugin delay compensation
+          </label>
+          <label class="option">
+            <input type="checkbox">Save audio settings in .pdl files
+          </label>
+        </section>
+        <section class="section" aria-labelledby="app-heading">
+          <h2 id="app-heading">Application</h2>
+          <label class="option">
+            <input id="tray" type="checkbox">Display tray icon (not macOS)
+          </label>
+          <label class="option">
+            <input id="start-in-tray" type="checkbox" disabled>Start in tray (not macOS)
+          </label>
+        </section>
+      </div>
+    </div>
+  </main>
+  <script>
+    const tray = document.querySelector('#tray');
+    const startInTray = document.querySelector('#start-in-tray');
+    tray.addEventListener('change', () => {
+      startInTray.disabled = !tray.checked;
+      if (!tray.checked) startInTray.checked = false;
+    });
+  </script>
+</body>
+</html>
