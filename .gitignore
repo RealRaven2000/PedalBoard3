@@ -13,6 +13,9 @@
 /docs/mockups/
 /docs/notes/
 
+# Local DAW deployment
+/Deploy-Pedalboard-to-DAW.bat
+
 # Temporary files
 *.tmp
 *.temp
