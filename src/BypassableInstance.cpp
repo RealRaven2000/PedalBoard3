@@ -74,6 +74,24 @@ void BypassableInstance::prepareToPlay(double sampleRate,
 	plugin->setPlayHead(getPlayHead());
 	plugin->setRateAndBufferSizeDetails(sampleRate, estimatedSamplesPerBlock);
 	plugin->prepareToPlay(sampleRate, estimatedSamplesPerBlock);
+  refreshReportedLatency();
+}
+
+void BypassableInstance::refreshReportedLatency()
+{
+  const auto latency = jmax(0, plugin->getLatencySamples());
+  const auto channels = jmax(getTotalNumInputChannels(), getTotalNumOutputChannels());
+  bypassDelay.setSize(channels, latency);
+  bypassDelay.clear();
+  bypassDelayPosition = 0;
+  setLatencySamples(latency);
+}
+
+void BypassableInstance::reset()
+{
+  plugin->reset();
+  bypassDelay.clear();
+  bypassDelayPosition = 0;
 }
 
 //------------------------------------------------------------------------------
@@ -119,6 +137,25 @@ void BypassableInstance::processBlock(AudioSampleBuffer &buffer,
 	//Fill out our temporary buffer correctly.
 	for(i=0;i<buffer.getNumChannels();++i)
 		tempBuffer.copyFrom(i, 0, buffer, i, 0, buffer.getNumSamples());
+
+  // Keep the dry signal time-aligned, even while the plugin is bypassed.
+  const auto latency = bypassDelay.getNumSamples();
+  if (latency > 0)
+  {
+    for (int channel = 0; channel < tempBuffer.getNumChannels(); ++channel)
+    {
+      auto* dry = tempBuffer.getWritePointer(channel);
+      auto* delay = bypassDelay.getWritePointer(channel);
+      auto position = bypassDelayPosition;
+      for (int sample = 0; sample < tempBuffer.getNumSamples(); ++sample)
+      {
+        std::swap(dry[sample], delay[position]);
+        if (++position == latency)
+          position = 0;
+      }
+    }
+    bypassDelayPosition = (bypassDelayPosition + tempBuffer.getNumSamples()) % latency;
+  }
 
 	//Get the plugin's audio.
 	plugin->processBlock(buffer, tempMidi);

@@ -661,11 +661,12 @@ struct RenderSequenceBuilder
 
         Array<int> audioChannelsToUse;
         auto maxLatency = getInputLatencyForNode (node.nodeID);
+        const auto compensationLatency = graph.isLatencyCompensationEnabled() ? maxLatency : 0;
 
         for (int inputChan = 0; inputChan < numIns; ++inputChan)
         {
             // get a list of all the inputs to this node
-            auto index = findBufferForInputAudioChannel (node, inputChan, ourRenderingIndex, maxLatency);
+            auto index = findBufferForInputAudioChannel (node, inputChan, ourRenderingIndex, compensationLatency);
             jassert (index >= 0);
 
             audioChannelsToUse.add (index);
@@ -906,6 +907,18 @@ const String AudioProcessorGraph::getName() const
 void AudioProcessorGraph::topologyChanged()
 {
     sendChangeMessage();
+
+    if (isPrepared)
+        updateOnMessageThread (*this);
+}
+
+void AudioProcessorGraph::setLatencyCompensationEnabled (bool enabled)
+{
+    {
+        const ScopedLock lock (getCallbackLock());
+        if (latencyCompensationEnabled.exchange (enabled) == enabled)
+            return;
+    }
 
     if (isPrepared)
         updateOnMessageThread (*this);
@@ -1294,14 +1307,9 @@ void AudioProcessorGraph::buildRenderingSequence()
     auto newSequenceF = std::make_unique<RenderSequenceFloat>();
     auto newSequenceD = std::make_unique<RenderSequenceDouble>();
 
-    RenderSequenceBuilder<RenderSequenceFloat>  builderF (*this, *newSequenceF);
-    RenderSequenceBuilder<RenderSequenceDouble> builderD (*this, *newSequenceD);
-
     const ScopedLock sl (getCallbackLock());
 
     const auto currentBlockSize = getBlockSize();
-    newSequenceF->prepareBuffers (currentBlockSize);
-    newSequenceD->prepareBuffers (currentBlockSize);
 
     if (anyNodesNeedPreparing())
     {
@@ -1311,6 +1319,12 @@ void AudioProcessorGraph::buildRenderingSequence()
         for (auto* node : nodes)
             node->prepare (getSampleRate(), currentBlockSize, this, getProcessingPrecision());
     }
+
+    // Plugins may only report their latency after prepareToPlay().
+    RenderSequenceBuilder<RenderSequenceFloat>  builderF (*this, *newSequenceF);
+    RenderSequenceBuilder<RenderSequenceDouble> builderD (*this, *newSequenceD);
+    newSequenceF->prepareBuffers (currentBlockSize);
+    newSequenceD->prepareBuffers (currentBlockSize);
 
     isPrepared = 1;
 

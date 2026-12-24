@@ -40,6 +40,9 @@ class BypassableInstance : public AudioPluginInstance
 	///	Handles the audio.
 	void processBlock(AudioSampleBuffer &buffer, MidiBuffer &midiMessages);
 
+  // Capture the plugin's reported latency after preparation or state restoration.
+  void refreshReportedLatency();
+
 	///	Sets the bypass state.
 	void setBypass(bool val);
 	///	Returns the bypass state.
@@ -73,7 +76,7 @@ class BypassableInstance : public AudioPluginInstance
 	///	Returns true if the plugin produces MIDI output.
 	bool producesMidi() const {return plugin->producesMidi();};
 	///	Can be used to reset the plugin.
-	void reset() {plugin->reset();};
+	void reset() override;
 	///	Creates the plugin's editor.
 	AudioProcessorEditor *createEditor() {return plugin->createEditor();};
 	///	Returns true if the plugin has an editor.
@@ -121,6 +124,8 @@ class BypassableInstance : public AudioPluginInstance
 
 	///	Buffer used to store the plugin's audio.
 	AudioSampleBuffer tempBuffer;
+  AudioSampleBuffer bypassDelay;
+  int bypassDelayPosition = 0;
 
 	///	Whether we are currently bypassing the plugin or not.
 	std::atomic<bool> bypass;

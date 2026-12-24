@@ -227,6 +227,14 @@ PreferencesDialog::PreferencesDialog (MainPanel *panel, const String& port, cons
     properties.getUserSettings()->setValue("PluginChooserStatusBar", selectorStatusButton.getToggleState());
     properties.saveIfNeeded();
   };
+  addAndMakeVisible(latencyCompensationButton);
+  latencyCompensationButton.setToggleState(PropertiesSingleton::getInstance().getUserSettings()
+    ->getBoolValue("AutomaticLatencyCompensation", true), dontSendNotification);
+  latencyCompensationButton.setTooltip("Align parallel audio paths using plugin-reported latency.");
+  latencyCompensationButton.onClick = [this]
+  {
+    mainPanel->setLatencyCompensationEnabled(latencyCompensationButton.getToggleState());
+  };
 
 	fixedSizeButton->setToggleState(PropertiesSingleton::getInstance().getUserSettings()->getBoolValue("fixedSizeWindows", true), false);
 
@@ -355,6 +363,7 @@ void PreferencesDialog::resized()
     pdlAudioSettingsButton->setBounds (16, 496, 224, 24);
     //[UserResized] Add your own custom resize handling here..
     selectorStatusButton.setBounds(250, 400, 300, 24);
+    latencyCompensationButton.setBounds(250, 424, 300, 24);
     //[/UserResized]
 }
 

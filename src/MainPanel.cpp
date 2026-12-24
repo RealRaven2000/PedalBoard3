@@ -1878,6 +1878,14 @@ void MainPanel::setAutoMappingsWindow(bool val)
 	PropertiesSingleton::getInstance().getUserSettings()->setValue("AutoMappingsWindow", val);
 }
 
+void MainPanel::setLatencyCompensationEnabled(bool enabled)
+{
+  signalPath.getGraph().setLatencyCompensationEnabled(enabled);
+  auto& properties = PropertiesSingleton::getInstance();
+  properties.getUserSettings()->setValue("AutomaticLatencyCompensation", enabled);
+  properties.saveIfNeeded();
+}
+
 //------------------------------------------------------------------------------
 void MainPanel::run()
 {

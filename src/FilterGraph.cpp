@@ -73,6 +73,8 @@ FilterGraph::FilterGraph()
       lastUID (0)
 {
     InternalPluginFormat internalFormat;
+  graph.setLatencyCompensationEnabled(PropertiesSingleton::getInstance().getUserSettings()
+    ->getBoolValue("AutomaticLatencyCompensation", true));
 	bool audioInput = PropertiesSingleton::getInstance().getUserSettings()->getBoolValue("AudioInput", true);
 	bool midiInput = PropertiesSingleton::getInstance().getUserSettings()->getBoolValue("MidiInput", true);
 
@@ -486,6 +488,11 @@ void FilterGraph::createNodeFromXml(const XmlElement& xml,
 	}
 
 	node->getProcessor()->setCurrentProgram(xml.getIntAttribute("program"));
+  if (bypassable != nullptr)
+  {
+    const ScopedLock lock(graph.getCallbackLock());
+    bypassable->refreshReportedLatency();
+  }
 }
 
 XmlElement* FilterGraph::createXml(const OscMappingManager& oscManager) const

@@ -802,9 +802,19 @@ void PluginComponent::addForceStereoItem(PopupMenu& menu)
 
 void PluginComponent::showPluginMenu()
 {
-  if (!canForceStereoPair()) return;
   PopupMenu menu;
-  addForceStereoItem(menu);
+  if (auto* bypassable = dynamic_cast<BypassableInstance*>(node->getProcessor()))
+  {
+    const auto samples = bypassable->getLatencySamples();
+    const auto rate = bypassable->getSampleRate();
+    auto label = String("Latency: ") + String(samples) + " samples";
+    if (rate > 0.0)
+      label += " (" + String(1000.0 * samples / rate, 2) + " ms)";
+    menu.addItem(1, label, false);
+  }
+  if (canForceStereoPair())
+    addForceStereoItem(menu);
+  if (menu.getNumItems() == 0) return;
   menu.showMenuAsync(PopupMenu::Options());
 }
 

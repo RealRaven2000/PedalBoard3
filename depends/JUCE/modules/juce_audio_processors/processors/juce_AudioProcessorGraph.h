@@ -282,6 +282,10 @@ public:
     bool replaceConnections (const std::vector<Connection>& removed,
                              const std::vector<Connection>& added);
 
+    /** Enables automatic alignment of parallel audio paths. */
+    void setLatencyCompensationEnabled (bool enabled);
+    bool isLatencyCompensationEnabled() const noexcept { return latencyCompensationEnabled; }
+
     /** Removes all connections from the specified node. */
     bool disconnectNode (NodeID);
 
@@ -443,6 +447,7 @@ private:
     friend class AudioGraphIOProcessor;
 
     std::atomic<bool> isPrepared { false };
+    std::atomic<bool> latencyCompensationEnabled { true };
 
     void topologyChanged();
     void unprepare();

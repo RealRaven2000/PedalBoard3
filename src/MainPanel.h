@@ -117,6 +117,7 @@ public:
 	void enableOscInput(bool val);
 	///	Sets whether to automatically open the mappings window or not.
 	void setAutoMappingsWindow(bool val);
+  void setLatencyCompensationEnabled(bool enabled);
 
 	///	Where the app listens for OSC messages.
 	void run();
