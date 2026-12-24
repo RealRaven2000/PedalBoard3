@@ -1229,8 +1229,8 @@ void MainPanel::getCommandInfo(const CommandID commandID,
 						   0);
 			break;
 		case FileResetDefault:
-			result.setInfo(L"Reset Default",
-						   L"Resets the default pedalboard file to its original state.",
+			result.setInfo(L"Clear Default Board...",
+						   L"Back up the default board and start with an empty board next time.",
 						   fileCategory,
 						   0);
 			break;
@@ -1400,16 +1400,37 @@ bool MainPanel::perform(const InvocationInfo &info)
 			{
 				File defaultFile = JuceHelperStuff::getAppDataFolder().getChildFile("default.pdl");
 
-				saveDocument(defaultFile);
+				const auto saved = saveDocument(defaultFile);
+        if (saved.failed())
+          AlertWindow::showMessageBox(AlertWindow::WarningIcon, "Could not save default board",
+                                      saved.getErrorMessage());
 			}
 			break;
 		case FileResetDefault:
-			{
-				File defaultFile = JuceHelperStuff::getAppDataFolder().getChildFile("default.pdl");
+      {
+        const auto folder = JuceHelperStuff::getAppDataFolder();
+        const auto startup = folder.getChildFile("default.pdl");
+        if (!startup.existsAsFile())
+        {
+          AlertWindow::showMessageBox(AlertWindow::InfoIcon, "No default board",
+                                      "There is no saved default board to clear.");
+          break;
+        }
 
-				if(defaultFile.existsAsFile())
-					defaultFile.deleteFile();
-			}
+        const auto backup = folder.getNonexistentChildFile("Default board backup", ".pdl");
+        const auto warning = "Use this if you want to start from scratch next time you run PedalBoard. "
+                             "To first save your current setup, choose \"File >> Save As...\".\n\n"
+                             "Planned backup location:\n" + folder.getFullPathName()
+                             + "\n\nOpen your saved file to restore your setup. "
+                               "You can choose Save As Default at any time.";
+        if (!AlertWindow::showOkCancelBox(AlertWindow::WarningIcon, "Clear default board?",
+                                         warning, "Clear Default Board", "Cancel"))
+          break;
+
+        if (!startup.moveFileTo(backup))
+          AlertWindow::showMessageBox(AlertWindow::WarningIcon, "Could not move default board",
+                                      "Check the default board at " + startup.getFullPathName());
+      }
 			break;
 		case FileExit:
 			((App *)JUCEApplication::getInstance())->getWindow()->closeButtonPressed();
@@ -2133,7 +2154,13 @@ Result MainPanel::saveDocument (const File& file)
 	if(PropertiesSingleton::getInstance().getUserSettings()->getBoolValue("pdlAudioSettings"))
 		main->addChildElement(deviceManager.createStateXml().release());
 
-	main->writeToFile(file, "");
+	const auto startup = JuceHelperStuff::getAppDataFolder().getChildFile("default.pdl");
+  Result result = Result::ok();
+  if (file == startup && file.existsAsFile()
+      && !file.copyFileTo(file.getParentDirectory().getNonexistentChildFile("Default board backup", ".pdl")))
+    result = Result::fail("Could not back up the default board. Save cancelled.");
+  else if (!main->writeToFile(file, ""))
+    result = Result::fail("Could not save " + file.getFullPathName());
 
 	//Remove the child "Patch" elements so they don't get deleted.
 	for((i=main->getNumChildElements()-1);i>=0;--i)
@@ -2141,7 +2168,7 @@ Result MainPanel::saveDocument (const File& file)
 
 	delete main;
 
-	return Result::ok();
+  return result;
 }
 
 //------------------------------------------------------------------------------
