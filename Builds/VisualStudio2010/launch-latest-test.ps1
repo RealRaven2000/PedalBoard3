@@ -6,7 +6,6 @@ try {
   $release = Join-Path $PSScriptRoot 'Release-amd64'
   $diagnostic = Join-Path $release 'diagnostic'
   $packages = Join-Path $release 'releases'
-  $profile = Join-Path $diagnostic 'profile'
 
   $buildFolders = @($diagnostic, $release)
   if (Test-Path -LiteralPath $packages -PathType Container) {
@@ -23,16 +22,13 @@ try {
   if ($null -eq $latest) {
     throw "No PedalBoard Windows x64 build was found under $release."
   }
-  if (!(Test-Path -LiteralPath $profile -PathType Container)) {
-    throw "The PedalBoard test profile folder is missing: $profile"
-  }
-
   if ($ShowTarget) {
     $latest.FullName
     return
   }
 
-  $env:PEDALBOARD2_PROFILE_DIR = $profile
+  # Use the normal PedalBoard3 application-data profile for preview builds.
+  Remove-Item Env:PEDALBOARD2_PROFILE_DIR -ErrorAction SilentlyContinue
   Start-Process -FilePath $latest.FullName -WorkingDirectory $latest.DirectoryName
 } catch {
   if ($ShowTarget) {
