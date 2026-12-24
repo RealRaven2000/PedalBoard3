@@ -31,12 +31,26 @@
 #include "ColourScheme.h"
 #include "JuceHelperStuff.h"
 #include "TrayIcon.h"
+
+#if JUCE_WINDOWS
+ #include <windows.h>
+ #include <cstdio>
+#endif
 #include "AudioSingletons.h"
 
 //------------------------------------------------------------------------------
 void App::initialise(const String& commandLine)
 {
 	bool useTrayIcon, startInTray;
+#if JUCE_WINDOWS
+  if (SystemStats::getEnvironmentVariable("PEDALBOARD3_CONSOLE", {}) == "1"
+      && (AttachConsole(ATTACH_PARENT_PROCESS) || AllocConsole()))
+  {
+    FILE* stream = nullptr;
+    freopen_s(&stream, "CONOUT$", "w", stdout);
+  }
+#endif
+
   const auto overrideFolder = JuceHelperStuff::getProfileFolderOverride();
   const auto profileFolder = JuceHelperStuff::getAppDataFolder();
   const auto result = profileFolder.createDirectory();

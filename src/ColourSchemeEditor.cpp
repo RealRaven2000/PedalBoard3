@@ -323,6 +323,14 @@ void ColourSchemeEditor::buttonClicked(Button* button)
   }
   if (button == deleteButton && existing.size() > 1 && existing.contains(name))
   {
+    AlertWindow warning("Delete colour scheme?",
+                        "Permanently delete \"" + name + "\"? This cannot be undone.",
+                        AlertWindow::WarningIcon, this);
+    warning.addButton("Cancel", 0, KeyPress(KeyPress::escapeKey), KeyPress(KeyPress::returnKey));
+    warning.addButton("Delete", 1);
+    if (warning.runModalLoop() != 1)
+      return;
+
     const auto file = JuceHelperStuff::getAppDataFolder().getChildFile(name + ".colourscheme");
     if (!file.deleteFile())
     {
