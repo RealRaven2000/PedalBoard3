@@ -50,6 +50,7 @@ void BranchesLAF::refreshThemeColours()
   setColour(AlertWindow::backgroundColourId, background);
   setColour(AlertWindow::textColourId, text);
   setColour(ComboBox::buttonColourId, colours[L"Button Colour"]);
+  setColour(ComboBox::textColourId, text);
   setColour(TextEditor::backgroundColourId, editorBackground);
   setColour(TextEditor::textColourId, editorText);
   setColour(TextEditor::highlightColourId, editorSelection);
