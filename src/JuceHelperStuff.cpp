@@ -57,8 +57,13 @@ public:
         setResizable (shouldBeResizable, useBottomRightCornerResizer);
     }
 
-    void closeButtonPressed()
+    std::function<bool()> canClose;
+
+    void closeButtonPressed() override
     {
+        if (canClose && !canClose())
+          return;
+
         setVisible (false);
 
 		if(deleteDialog)
@@ -99,7 +104,8 @@ void JuceHelperStuff::showNonModalDialog(const String& dialogTitle,
 										 bool escapeKeyTriggersCloseButton,
 										 bool shouldBeResizable,
 										 bool useBottomRightCornerResizer,
-										 bool stayOnTop)
+										 bool stayOnTop,
+                     std::function<bool()> canClose)
 {
 	TempDialogWindow* dw = new TempDialogWindow (dialogTitle, contentComponent, componentToCentreAround,
                                                  backgroundColour, escapeKeyTriggersCloseButton,
@@ -108,7 +114,8 @@ void JuceHelperStuff::showNonModalDialog(const String& dialogTitle,
 
 	dw->addToDesktop();
 	dw->setVisible(true);
-	dw->setAlwaysOnTop(stayOnTop);
+	dw->canClose = std::move(canClose);
+  dw->setAlwaysOnTop(stayOnTop);
 	dw->getPeer()->setIcon(ImageCache::getFromMemory(Images::icon512_png,
 													 Images::icon512_pngSize));
 }

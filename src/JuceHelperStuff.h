@@ -46,7 +46,8 @@ void showNonModalDialog(const String& dialogTitle,
 						bool escapeKeyTriggersCloseButton,
 						bool shouldBeResizable = false,
 						bool useBottomRightCornerResizer = false,
-						bool stayOnTop = false);
+						bool stayOnTop = false,
+            std::function<bool()> canClose = {});
 	
 /// Returns the optional profile folder selected for this process.
 File getProfileFolderOverride();

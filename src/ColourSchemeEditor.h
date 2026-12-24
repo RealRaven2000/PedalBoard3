@@ -47,6 +47,7 @@ public:
     //==============================================================================
     ColourSchemeEditor ();
     ~ColourSchemeEditor();
+    bool confirmClose();
 
     //==============================================================================
     //[UserMethods]     -- You can add your own custom methods in this section.

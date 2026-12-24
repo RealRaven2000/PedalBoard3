@@ -1560,7 +1560,7 @@ bool MainPanel::perform(const InvocationInfo &info)
 													this,
 													ColourScheme::getInstance().getDialogPalette().face,
 													true,
-													true);
+                          true, false, false, [dlg] { return dlg->confirmClose(); });
 			}
 			break;
 		case OptionsKeyMappings:

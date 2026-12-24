@@ -170,25 +170,27 @@ ColourSchemeEditor::ColourSchemeEditor ()
     //[/Constructor]
 }
 
+bool ColourSchemeEditor::confirmClose()
+{
+  colourEditor->dispatchPendingMessages();
+  const auto name = presetSelector->getText().trim();
+  if (ColourScheme::getInstance().doesColoursMatchPreset(name))
+    return true;
+
+  // Keep the alert in the editor's own component hierarchy until the user decides.
+  AlertWindow warning("Colour scheme not saved", "Save current scheme?",
+                      AlertWindow::WarningIcon, this);
+  warning.addButton("Yes", 1, KeyPress(KeyPress::returnKey));
+  warning.addButton("No", 0, KeyPress(KeyPress::escapeKey));
+  addChildComponent(warning);
+  warning.centreWithSize(warning.getWidth(), warning.getHeight());
+  return warning.runModalLoop() != 1 || saveScheme(name);
+}
+
 ColourSchemeEditor::~ColourSchemeEditor()
 {
     //[Destructor_pre]. You can add your own custom destruction code here..
-  colourEditor->dispatchPendingMessages();
-
-	//Check if the selected preset has been saved.
-	if(!ColourScheme::getInstance().doesColoursMatchPreset(presetSelector->getText()))
-	{
-		if(AlertWindow::showOkCancelBox(AlertWindow::WarningIcon,
-										L"Colour scheme not saved",
-										L"Save current scheme?",
-										L"Yes",
-										L"No"))
-		{
-			saveScheme(presetSelector->getText().trim());
-		}
-	}
-
-	//Save the selected preset to the properties file.
+    //Save the selected preset to the properties file.
   PropertiesSingleton::getInstance().getUserSettings()->setValue("colourScheme",
     ColourScheme::getInstance().presetName);
 
