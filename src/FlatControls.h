@@ -79,9 +79,6 @@ public:
     const bool toolbar = kind == Kind::newPreset || kind == Kind::savePreset || kind == Kind::deletePreset;
     const auto background = colours[transport ? L"Window Background" : L"Plugin Background"];
     auto ink = background.contrasting(colours[L"Text Colour"], 0.55f);
-    if (exchange)
-      ink = isEnabled() ? background.contrasting(Colour(0xff4736a0), 0.55f)
-                        : background.interpolatedWith(background.contrasting(), 0.35f);
     const auto bounds = getLocalBounds().toFloat();
     if (toolbar)
     {

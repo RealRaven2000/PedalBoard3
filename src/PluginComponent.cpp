@@ -199,9 +199,8 @@ dragY(0)
       exchangeRightButton = new FlatControlButton("ExchangeRight", "Exchange with downstream plugin", FlatControlButton::Kind::exchangeRight);
       for (auto* button : { exchangeLeftButton, exchangeRightButton })
       {
-        button->setEnabled(false);
         button->addListener(this);
-        addAndMakeVisible(button);
+        addChildComponent(button);
       }
     }
 
@@ -342,9 +341,9 @@ void PluginComponent::updateExchangeControls()
   {
     auto* button = upstream ? exchangeLeftButton : exchangeRightButton;
     const auto* neighbour = field->getExchangeNeighbour(*this, upstream);
-    button->setEnabled(neighbour != nullptr);
-    button->setTooltip(neighbour != nullptr ? "Exchange with " + neighbour->getUserName()
-      : String(upstream ? "No exchangeable upstream plugin" : "No exchangeable downstream plugin"));
+    button->setVisible(neighbour != nullptr);
+    if (neighbour != nullptr)
+      button->setTooltip("Exchange with " + neighbour->getUserName());
   }
 }
 
