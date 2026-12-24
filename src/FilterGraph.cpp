@@ -41,6 +41,16 @@
 
 using namespace std;
 
+namespace
+{
+  void logBoardLoad(const String& message)
+  {
+    const auto line = "[Board load] " + message;
+    Logger::writeToLog(line);
+    std::cout << line.toRawUTF8() << std::endl;
+  }
+}
+
 
 //==============================================================================
 FilterConnection::FilterConnection (FilterGraph& owner_)
@@ -445,14 +455,23 @@ void FilterGraph::createNodeFromXml(const XmlElement& xml,
             break;
     }
 
+  const auto prefix = "Node " + xml.getStringAttribute("uid") + " " + pd.name
+                    + " [" + pd.pluginFormatName + "] ";
+  logBoardLoad(prefix + pd.fileOrIdentifier);
   auto instance = createGraphPlugin(pd, errorMessage, xml.getBoolAttribute("bypassed", false));
   if (!instance)
+  {
+    logBoardLoad(prefix + "FAILED to create plugin: " + errorMessage);
     return;
+  }
 
   const auto uid = AudioProcessorGraph::NodeID(static_cast<uint32>(xml.getIntAttribute("uid")));
   auto node = graph.addNode(std::move(instance), uid);
   if (!node)
+  {
+    logBoardLoad(prefix + "FAILED to add graph node");
     return;
+  }
 
   auto* bypassable = dynamic_cast<BypassableInstance*>(node->getProcessor());
   PropertiesSingleton::normalizeFavoritePluginVariants({ pd });
@@ -463,10 +482,15 @@ void FilterGraph::createNodeFromXml(const XmlElement& xml,
     if (state != 0)
     {
         MemoryBlock m;
-        m.fromBase64Encoding (state->getAllSubText());
+        if (!m.fromBase64Encoding(state->getAllSubText()))
+          logBoardLoad(prefix + "Invalid saved state encoding");
 
         node->getProcessor()->setStateInformation (m.getData(), m.getSize());
     }
+
+  const auto* processor = node->getProcessor();
+  logBoardLoad(prefix + "loaded, inputs=" + String(processor->getTotalNumInputChannels())
+               + ", outputs=" + String(processor->getTotalNumOutputChannels()));
 
     node->properties.set ("x", xml.getDoubleAttribute ("x"));
     node->properties.set ("y", xml.getDoubleAttribute ("y"));
@@ -521,7 +545,11 @@ XmlElement* FilterGraph::createXml(const OscMappingManager& oscManager) const
 void FilterGraph::restoreFromXml(const XmlElement& xml,
 								 OscMappingManager& oscManager)
 {
-    clear(false, false, false);
+  StringArray formats;
+  for (auto* format : AudioPluginFormatManagerSingleton::getInstance().getFormats())
+    formats.add(format->getName());
+  logBoardLoad("Registered formats: " + formats.joinIntoString(", "));
+  clear(false, false, false);
 
     forEachXmlChildElementWithTagName (xml, e, "FILTER")
     {
@@ -529,13 +557,27 @@ void FilterGraph::restoreFromXml(const XmlElement& xml,
         changed();
     }
 
-    forEachXmlChildElementWithTagName (xml, e2, "CONNECTION")
+  int savedConnections = 0;
+  forEachXmlChildElementWithTagName (xml, e2, "CONNECTION")
+  {
+    ++savedConnections;
+    const auto source = static_cast<uint32>(e2->getIntAttribute("srcFilter"));
+    const auto dest = static_cast<uint32>(e2->getIntAttribute("dstFilter"));
+    const int out = e2->getIntAttribute("srcChannel");
+    const int in = e2->getIntAttribute("dstChannel");
+    if (!addConnection(source, out, dest, in))
     {
-        addConnection ((uint32) e2->getIntAttribute ("srcFilter"),
-                       e2->getIntAttribute ("srcChannel"),
-                       (uint32) e2->getIntAttribute ("dstFilter"),
-                       e2->getIntAttribute ("dstChannel"));
+      String reason;
+      if (!getNodeForId(source)) reason += " missing source";
+      if (!getNodeForId(dest)) reason += " missing destination";
+      if (reason.isEmpty()) reason = " graph rejected connection";
+      logBoardLoad("FAILED " + String(source) + ":" + String(out) + " -> "
+                   + String(dest) + ":" + String(in) + reason);
     }
+  }
 
-    graph.removeIllegalConnections();
+  graph.removeIllegalConnections();
+  logBoardLoad("Restored " + String(graph.getNumNodes()) + " nodes, "
+               + String(static_cast<int>(graph.getConnections().size())) + "/"
+               + String(savedConnections) + " connections");
 }

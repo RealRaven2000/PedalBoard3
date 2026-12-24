@@ -1892,6 +1892,8 @@ void PluginField::loadFromXml(XmlElement *patch)
 	for(i=0;i<signalPath->getNumFilters();++i)
 		addFilter(i, false);
 
+  Logger::writeToLog("[Board load] Finished creating port labels and node components");
+
 	//Update any plugin names.
 	{
 		XmlElement *userNamesXml = patch->getChildByName("UserNames");
