@@ -96,6 +96,33 @@ namespace
 
 //------------------------------------------------------------------------------
 //------------------------------------------------------------------------------
+String PluginComponent::portName(bool output, int channel) const
+{
+  const auto* processor = node->getProcessor();
+  if (useSpeakerNames)
+  {
+    int busIndex = -1;
+    const int offset = processor->getOffsetInBusBufferForAbsoluteChannelIndex(!output, channel, busIndex);
+    if (offset >= 0)
+    {
+      const auto* bus = processor->getBus(!output, busIndex);
+      const auto& layout = bus->getCurrentLayout();
+      if (layout.size() > 1)
+      {
+        const auto type = layout.getTypeOfChannel(offset);
+        const auto speaker = AudioChannelSet::getAbbreviatedChannelTypeName(type);
+        if (type < AudioChannelSet::discreteChannel0 && speaker.isNotEmpty())
+          return speaker;
+
+        return bus->getName() + " " + String(offset + 1);
+      }
+    }
+  }
+
+  return output ? processor->getOutputChannelName(channel)
+                : processor->getInputChannelName(channel);
+}
+
 class NiallsGenericEditor : public GenericAudioProcessorEditor
 {
   public:
@@ -135,6 +162,7 @@ dragY(0)
 	if(bypassable)
 	{
 		proc = dynamic_cast<PedalboardProcessor *>(bypassable->getPlugin());
+    useSpeakerNames = bypassable->getPlugin()->getPluginDescription().pluginFormatName == "VST3";
     favoriteVariantId = node->properties["pluginFavoriteIdentifier"].toString();
     if (favoriteVariantId.isEmpty())
     {
@@ -879,8 +907,8 @@ void PluginComponent::showPortMenu(bool output)
         break;
       }
     for (const auto port : ports) listed.addIfNotAlreadyThere(port);
-    const auto name = compactPortName(output ? processor->getOutputChannelName(channel)
-                                             : processor->getInputChannelName(channel));
+    const auto name = compactPortName(useSpeakerNames && ports.size() == 1 ? portName(output, channel)
+      : output ? processor->getOutputChannelName(channel) : processor->getInputChannelName(channel));
     const auto numbers = ports.size() == 2 ? String(ports[0] + 1) + "-" + String(ports[1] + 1)
                                           : String(channel + 1);
     const auto label = name.isEmpty() ? (output ? "Output " : "Input ") + numbers
@@ -1019,7 +1047,7 @@ void PluginComponent::determineSize(bool onlyUpdateWidth)
 			{
 				GlyphArrangement *g = new GlyphArrangement;
 
-				g->addLineOfText(tempFont, compactPortName(plugin->getInputChannelName(i)), 10.0f, y);
+				g->addLineOfText(tempFont, compactPortName(portName(false, i)), 10.0f, y);
 				bounds = g->getBoundingBox(0, -1, true);
 
 				inputText.add(g);
@@ -1079,7 +1107,7 @@ void PluginComponent::determineSize(bool onlyUpdateWidth)
 				GlyphArrangement *g = new GlyphArrangement;
 
 				g->addLineOfText(tempFont,
-								 compactPortName(plugin->getOutputChannelName(i)),
+								 compactPortName(portName(true, i)),
 								 0.0f,//(inputWidth + 20.0f),
 								 y);
 				bounds = g->getBoundingBox(0, -1, true);
@@ -1410,7 +1438,7 @@ void PluginComponent::createPins()
 		Point<int> pinPos;
 
 		pin = new PluginPinComponent(false, uid, i, false);
-		pin->setTooltip(plugin->getInputChannelName(i));
+		pin->setTooltip(portName(false, i));
 		pinPos.setXY(-5, y);
 		pin->setTopLeftPosition(pinPos.getX(), pinPos.getY());
 		addAndMakeVisible(pin);
@@ -1443,7 +1471,7 @@ void PluginComponent::createPins()
 		Point<int> pinPos;
 
 		pin = new PluginPinComponent(true, uid, i, false);
-		pin->setTooltip(plugin->getOutputChannelName(i));
+		pin->setTooltip(portName(true, i));
 		pinPos.setXY(getWidth()-5, y);
 		pin->setTopLeftPosition(pinPos.getX(), pinPos.getY());
 		addAndMakeVisible(pin);

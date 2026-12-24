@@ -164,6 +164,8 @@ class PluginComponent : public Component,
   int getAudioChannelCount(bool output) const;
   int getVisibleAudioChannelCount(bool output) const;
   bool compactPorts = true;
+  String portName(bool output, int channel) const;
+  bool useSpeakerNames = false;
   bool forceStereoPair = false;
   Array<int> revealedInputs, revealedOutputs;
   Array<int> connectedInputs, connectedOutputs;
