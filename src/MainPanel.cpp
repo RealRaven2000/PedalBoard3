@@ -1393,8 +1393,7 @@ bool MainPanel::perform(const InvocationInfo &info)
         const int dialogWidth = jlimit(1, maximumWidth, preferredWidth);
         win.setSize(dialogWidth, 520);
 
-				savePatch();
-
+        // JUCE applies device changes live. Reloading the patch interrupts playback.
 				JuceHelperStuff::showModalDialog(L"Audio Settings",
 												 &win,
 												 this,
@@ -1406,8 +1405,6 @@ bool MainPanel::perform(const InvocationInfo &info)
           settings->setValue("audioSettingsWidth", win.getWidth());
           PropertiesSingleton::getInstance().saveIfNeeded();
         }
-        switchPatch(currentPatch, false, true);
-
 				auto audioState = deviceManager.createStateXml();
 				if(audioState)
 				{
