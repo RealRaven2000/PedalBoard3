@@ -34,8 +34,6 @@
 class PluginListWindow;
 //[/Headers]
 
-
-
 //==============================================================================
 /**
                                                                     //[Comments]
@@ -54,7 +52,6 @@ class MainPanel  : public Component,
                    public FileDragAndDropTarget,
                    public TextEditor::Listener,
                    public Button::Listener,
-                   public ComboBox::Listener,
                    public Slider::Listener
 {
 public:
@@ -135,24 +132,18 @@ public:
 	///	Saves the last set of patches opened.
 	void setLastDocumentOpened (const File& file);
 
-	///	Used to update patches from PatchOrganiser.
-	ComboBox *getPatchComboBox() {return patchComboBox;};
+  friend class PatchOrganiser;
+  String patchName(int index) const;
 
 	///	Used to clear the listWindow variable.
 	void setListWindow(PluginListWindow *win) {listWindow = win;};
 
-	///	Adds a patch from its XmlElement.
-	void addPatch(XmlElement *patch);
-	///	Saves the current patch to our patches array.
-	void savePatch();
-	///	Duplicates the indexed patch.
-	void duplicatePatch(int index);
-	///	Called from PatchOrganiser when it's moving patches up/down.
-	void nextSwitchDoNotSavePrev();
+  void savePatch();
+
 	///	Triggers a patch change from a Midi Program Change message.
 	void switchPatchFromProgramChange(int newPatch);
 	///	Returns the index of the current patch.
-	int getCurrentPatch() const {return patchComboBox->getSelectedId()-1;};
+  int getCurrentPatch() const { return currentPatch; }
 
 	///	Returns the PluginField's MidiMappingManager.
 	MidiMappingManager *getMidiMappingManager() {return dynamic_cast<PluginField *>(viewport->getViewedComponent())->getMidiManager();};
@@ -199,10 +190,8 @@ public:
     void paint (Graphics& g);
     void resized();
     void buttonClicked (Button* buttonThatWasClicked);
-    void comboBoxChanged (ComboBox* comboBoxThatHasChanged);
+
     void sliderValueChanged (Slider* sliderThatWasMoved);
-
-
 
     //==============================================================================
     juce_UseDebuggingNewOperator
@@ -217,7 +206,6 @@ private:
 		\param reloadPatch Reloads the current patch.
 	 */
 	void switchPatch(int newPatch, bool savePrev = true, bool reloadPatch = false);
-
 
 	///	The IDs of the three timers.
 	enum
@@ -259,12 +247,7 @@ private:
 	///	Used to switch patches via Midi Program Changes.
 	int programChangePatch;
 
-
-	///	Used to compensate for the stupid way the combo box handles the user editing its text.
-	int lastCombo;
-
-	///	Used to ensure patches don't get overwritten when they're being re-ordered in PatchOrganiser.
-	bool doNotSaveNextPatch;
+  class PatchOrganiser* patchControls;
 
 	///	Used for tap tempo when the user does it via keyboard.
 	int64 lastTempoTicks;
@@ -348,9 +331,7 @@ private:
 
     //==============================================================================
     Label* patchLabel;
-    Button* prevPatch;
-    Button* nextPatch;
-    ComboBox* patchComboBox;
+
     Viewport* viewport;
     Slider* cpuSlider;
     Label* cpuLabel;
@@ -360,12 +341,10 @@ private:
     TextEditor* tempoEditor;
     Button* tapTempoButton;
 
-
     //==============================================================================
     // (prevent copy constructor and operator= being generated..)
     MainPanel (const MainPanel&);
     const MainPanel& operator= (const MainPanel&);
 };
-
 
 #endif   // __JUCER_HEADER_MAINPANEL_MAINPANEL_89D8C0B__

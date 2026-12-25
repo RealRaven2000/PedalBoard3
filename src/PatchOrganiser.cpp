@@ -1,539 +1,400 @@
-/*
-  ==============================================================================
-
-  This is an automatically generated file created by the Jucer!
-
-  Creation date:  5 Jun 2011 2:06:45pm
-
-  Be careful when adding custom code to these files, as only the code within
-  the "//[xyz]" and "//[/xyz]" sections will be retained when the file is loaded
-  and re-saved.
-
-  Jucer version: 1.12
-
-  ------------------------------------------------------------------------------
-
-  The Jucer is part of the JUCE library - "Jules' Utility Class Extensions"
-  Copyright 2004-6 by Raw Material Software ltd.
-
-  ==============================================================================
-*/
-
-//[Headers] You can add your own extra header files here...
-
 #include "MainPanel.h"
-#include "ColourScheme.h"
-
-//[/Headers]
-
 #include "PatchOrganiser.h"
+#include "JuceHelperStuff.h"
 
-
-//[MiscUserDefs] You can add your own user definitions and misc code here...
-
-using namespace std;
-
-//[/MiscUserDefs]
-
-//==============================================================================
-PatchOrganiser::PatchOrganiser (MainPanel *panel, Array<XmlElement *>& patchArray)
-    : mainPanel(panel), patches(patchArray),
-      patchList (0),
-      addButton (0),
-      copyButton (0),
-      removeButton (0),
-      moveUpButton (0),
-      moveDownButton (0),
-      importButton (0)
+void PatchOrganiser::Editor::mouseDown(const MouseEvent& e)
 {
-    addAndMakeVisible (patchList = new ListBox (L"patchList", this));
-    patchList->setName (L"patchList");
-
-    addAndMakeVisible (addButton = new TextButton (L"addButton"));
-    addButton->setButtonText (L"Add");
-    addButton->addListener (this);
-
-    addAndMakeVisible (copyButton = new TextButton (L"copyButton"));
-    copyButton->setButtonText (L"Copy");
-    copyButton->addListener (this);
-
-    addAndMakeVisible (removeButton = new TextButton (L"removeButton"));
-    removeButton->setButtonText (L"Remove");
-    removeButton->addListener (this);
-
-    addAndMakeVisible (moveUpButton = new TextButton (L"moveUpButton"));
-    moveUpButton->setButtonText (L"Move Up");
-    moveUpButton->addListener (this);
-
-    addAndMakeVisible (moveDownButton = new TextButton (L"moveDownButton"));
-    moveDownButton->setButtonText (L"Move Down");
-    moveDownButton->addListener (this);
-
-    addAndMakeVisible (importButton = new TextButton (L"importButton"));
-    importButton->setButtonText (L"Import...");
-    importButton->addListener (this);
-
-
-    //[UserPreSize]
-
-	addButton->setTooltip(L"Add a new patch");
-	copyButton->setTooltip(L"Duplicate selected patch");
-	removeButton->setTooltip(L"Delete selected patch");
-	moveUpButton->setTooltip(L"Move patch up");
-	moveDownButton->setTooltip(L"Move patch down");
-	importButton->setTooltip(L"Import patch from another .pdl file");
-
-	patchList->setOutlineThickness(1);
-	patchList->setMultipleSelectionEnabled(true);
-	patchList->setColour(ListBox::backgroundColourId,
-						 ColourScheme::getInstance().colours[L"Dialog Inner Background"]);
-
-    //[/UserPreSize]
-
-    setSize (600, 400);
-
-    //[Constructor] You can add your own custom stuff here..
-    //[/Constructor]
+  TextEditor::mouseDown(e);
+  selectAll();
+  auto* controls = findParentComponentOfClass<PatchOrganiser>();
+  if (this == &controls->search)
+  {
+    controls->managing = false;
+    controls->filter(String());
+  }
 }
 
-PatchOrganiser::~PatchOrganiser()
+bool PatchOrganiser::Editor::keyPressed(const KeyPress& key)
 {
-    //[Destructor_pre]. You can add your own custom destruction code here..
-    //[/Destructor_pre]
-
-    deleteAndZero (patchList);
-    deleteAndZero (addButton);
-    deleteAndZero (copyButton);
-    deleteAndZero (removeButton);
-    deleteAndZero (moveUpButton);
-    deleteAndZero (moveDownButton);
-    deleteAndZero (importButton);
-
-    //[Destructor]. You can add your own custom destruction code here..
-    //[/Destructor]
+  auto* controls = findParentComponentOfClass<PatchOrganiser>();
+  if (key == KeyPress::escapeKey || key == KeyPress::returnKey ||
+      (this == &controls->search && (key == KeyPress::upKey || key == KeyPress::downKey)))
+    return controls->keyPressed(key);
+  return TextEditor::keyPressed(key);
 }
 
-//==============================================================================
-void PatchOrganiser::paint (Graphics& g)
+PatchOrganiser::PatchOrganiser(MainPanel& owner) : board(owner)
 {
-    //[UserPrePaint] Add your own custom painting code here..
+  addAndMakeVisible(search);
+  addChildComponent(panel);
+  panel.addAndMakeVisible(list);
+  panel.addChildComponent(rename);
+  search.setName("Search patches");
+  rename.setName("Patch name");
+  for (auto* editor : { &search, &rename })
+  {
+    editor->setSelectAllWhenFocused(true);
+    editor->addListener(this);
+  }
+  list.setModel(this);
+  list.setName("Patches");
+  list.setRowHeight(24);
+  list.setColour(ListBox::backgroundColourId, Colour(0xff20252b));
 
-	g.fillAll(ColourScheme::getInstance().colours[L"Window Background"]);
+  const String copyPath = "M8 8H21V21H8Z M5 16H3V3H16V5";
+  auto setup = [this](Component& parent, FlatButton& button, String path, String name)
+  {
+    parent.addAndMakeVisible(button);
+    button.setName(name);
+    button.setTooltip(name);
 
-    //[/UserPrePaint]
+    button.addListener(this);
+    if (path.isNotEmpty())
+    {
+      const auto svg = XmlDocument::parse(
+        "<svg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24'>"
+        "<path fill='none' stroke='white' stroke-width='1.8' stroke-linejoin='round' "
+        "stroke-linecap='round' d='" + path + "'/></svg>");
+      button.image = Drawable::createFromSVG(*svg);
+    }
+  };
+  setup(*this, copy, copyPath, "Copy active patch");
+  setup(*this, gear, "M10 2H14L15 5L17 6L20 5L22 9L19 11V13L22 15L20 19L17 18L15 19L14 22H10L9 19L7 18L4 19L2 15L5 13V11L2 9L4 5L7 6L9 5Z M15.5 12A3.5 3.5 0 1 1 8.5 12A3.5 3.5 0 1 1 15.5 12Z",
+        "Manage patches");
+  setup(panel, fresh, "M12 20H4V3H16V12 M17 13V22M13 17.5H21", "New empty patch");
+  setup(panel, duplicate, copyPath, "Copy patch");
+  setup(panel, remove, "M3 6H21M9 6V3H15V6M5 6L6 21H18L19 6M10 10V17M14 10V17", "Delete patch");
+  setup(panel, startup, "M2 11L11 3L20 11M5 9V20H11M18 13V22M14 17H22", "Copy from default");
+  setup(panel, ok, {}, "Confirm patch name");
+  ok.setButtonText("OK");
+  setup(panel, done, "M5 5L19 19M19 5L5 19", "Close patch manager");
+  addMouseListener(this, true);
+  list.setColour(ListBox::backgroundColourId, Colour(0xff1c2329));
+}
 
-    //g.fillAll (Colour (0xffeeece1));
+void PatchOrganiser::FlatButton::paintButton(Graphics& g, bool hover, bool down)
+{
+  const auto bounds = getLocalBounds().toFloat().reduced(0.5f);
+  if (!isEnabled()) g.setOpacity(0.4f);
+  if (getName() != "Close patch manager" || hover)
+  {
+    g.setColour(Colour(down ? 0xff16435a : hover ? 0xff295f7b : 0xff394853));
+    g.fillRoundedRectangle(bounds, 3);
+    g.setColour(Colour(hover || hasKeyboardFocus(false) ? 0xff83c9ee : 0xff536470));
+    g.drawRoundedRectangle(bounds, 3, 1);
+  }
+  if (image)
+    image->drawWithin(g, bounds.withSizeKeepingCentre(17, 17), RectanglePlacement::centred,
+                      isEnabled() ? 1.0f : 0.4f);
+  else
+  {
+    g.setColour(Colours::white.withAlpha(isEnabled() ? 1.0f : 0.4f));
+    g.drawText(getButtonText(), getLocalBounds(), Justification::centred);
+  }
+}
 
-    g.setColour (Colour (0x40000000));
-    g.fillRect (getWidth() - 89, 140, 80, 1);
+void PatchOrganiser::showHelp(Component* target)
+{
+  help = "Select a patch to edit. Use the patch selector in the status bar to activate it.";
+  if (target == &fresh) help = "Create an empty patch in this set.";
+  if (target == &duplicate) help = "Copy the selected patch with its latest edits.";
+  if (target == &remove) help = remove.isEnabled() ? "Delete the selected patch after confirmation."
+                                                  : "Switch patches first to delete the active patch.";
+  if (target == &startup) help = "Copy the startup default into this set.";
+  if (target == &done) help = "Close and discard any unconfirmed name.";
+  if (target == &ok) help = "Save the name and keep the manager open.";
+  if (target == &rename || rename.isParentOf(target)) help = "Enter saves the name. Esc cancels the edit.";
+  if (target == &copy) help = "Copy the active board with its current edits.";
+  if (target == &gear) help = "Close the patch manager.";
+  repaint();
+}
 
-    //[UserPaint] Add your own custom painting code here..
-    //[/UserPaint]
+void PatchOrganiser::mouseEnter(const MouseEvent& e) { if (managing) showHelp(e.eventComponent); }
+void PatchOrganiser::mouseExit(const MouseEvent&) { if (managing) showHelp(this); }
+
+void PatchOrganiser::captureEmptyBoard()
+{
+  // Capture the initial I/O nodes before the startup file loads any plug-ins.
+  emptyBoard.reset(new XmlElement(*board.patches[board.currentPatch]));
+  emptyBoard->setAttribute("tempo", 120.0);
 }
 
 void PatchOrganiser::resized()
 {
-    patchList->setBounds (8, 8, getWidth() - 106, getHeight() - 15);
-    addButton->setBounds (getWidth() - 90, 8, 82, 24);
-    copyButton->setBounds (getWidth() - 90, 40, 82, 24);
-    removeButton->setBounds (getWidth() - 90, 72, 82, 24);
-    moveUpButton->setBounds (getWidth() - 90, 152, 82, 24);
-    moveDownButton->setBounds (getWidth() - 90, 184, 82, 24);
-    importButton->setBounds (getWidth() - 90, 104, 82, 24);
-    //[UserResized] Add your own custom resize handling here..
-    //[/UserResized]
+  search.setBounds(56, getHeight()-33, 160, 24);
+  copy.setBounds(222, getHeight()-33, 24, 24);
+  gear.setBounds(248, getHeight()-33, 24, 24);
+  const int width = managing ? 435 : 216;
+  const int height = jmin(getHeight()-44, managing ? 420 : 8 + 24*jlimit(1, 10, matches.size()));
+  panel.setBounds(managing ? gear.getRight()-185 : search.getX(), search.getY()-height-4, width, height);
+  list.setBounds(4, managing ? 74 : 4, width-8, height-(managing ? 152 : 8));
+  int x = 10;
+  for (auto* button : { &fresh, &duplicate, &remove, &startup })
+  {
+    button->setBounds(x, 35, 34, 30);
+    x += 40;
+  }
+  rename.setBounds(10, height-40, width-76, 28);
+  ok.setBounds(width-60, height-40, 50, 28);
+  done.setBounds(width-40, 6, 30, 26);
 }
 
-void PatchOrganiser::buttonClicked (Button* buttonThatWasClicked)
+void PatchOrganiser::paint(Graphics& g)
 {
-    //[UserbuttonClicked_Pre]
+  if (!panel.isVisible()) return;
+  auto bounds = panel.getBounds();
+  g.setColour(Colour(0xff313840));
+  g.fillRoundedRectangle(bounds.toFloat(), 5);
+  g.setColour(Colours::white);
+  if (managing)
+  {
+    g.drawText("Patch manager", bounds.getX()+10, bounds.getY(), 180, 34, Justification::centredLeft);
+    g.setColour(Colour(0xff9bdcff));
+    g.setFont(14.0f);
+    g.drawFittedText(help, bounds.getX()+10, bounds.getBottom()-76, bounds.getWidth()-20, 34,
+                     Justification::centredLeft, 2);
+  }
+  else if (matches.isEmpty())
+    g.drawText("No matching patches", bounds, Justification::centred);
+}
 
-	int i, j;
+void PatchOrganiser::filter(const String& query)
+{
+  const auto term = query.trim();
+  matches.clear();
+  for (int i = 0; i < board.patches.size(); ++i)
+    if (term.isEmpty() || board.patchName(i).containsIgnoreCase(term))
+      matches.add(i);
 
-    //[/UserbuttonClicked_Pre]
+  for (auto* button : { &fresh, &duplicate, &remove, &startup, &ok, &done })
+    button->setVisible(managing);
+  rename.setVisible(managing);
+  list.setVisible(!matches.isEmpty());
+  panel.setVisible(true);
+  resized();
+  list.setRowHeight(managing ? 31 : 24);
+  list.updateContent();
+  if (!matches.isEmpty())
+    list.selectRow(jmax(0, matches.indexOf(managing ? selectedPatch : board.currentPatch)));
+  repaint();
+}
 
-    if (buttonThatWasClicked == addButton)
+void PatchOrganiser::refresh()
+{
+  const String name = board.patchName(board.currentPatch);
+  search.setText(name, false);
+  selectedPatch = board.currentPatch;
+  rename.setText(name, false);
+  ok.setEnabled(false);
+  remove.setEnabled(false);
+  if (managing) filter(String());
+  else closePanel();
+}
+
+void PatchOrganiser::closePanel()
+{
+  managing = false;
+  panel.setVisible(false);
+  search.setText(board.patchName(board.currentPatch), false);
+  repaint();
+}
+
+void PatchOrganiser::toggleManager()
+{
+  if (managing) closePanel();
+  else
+  {
+    managing = true;
+    showHelp(this);
+    refresh();
+    grabKeyboardFocus();
+  }
+}
+
+int PatchOrganiser::getNumRows() { return matches.size(); }
+
+void PatchOrganiser::paintListBoxItem(int row, Graphics& g, int width, int height, bool selected)
+{
+  if (!isPositiveAndBelow(row, matches.size())) return;
+  if (selected) g.fillAll(Colour(0xff266c93));
+  g.setColour(Colours::white);
+  if (managing && matches[row] == board.currentPatch)
+  {
+    g.setColour(Colour(0xffc3edff));
+    g.drawText("Active", width-65, 0, 55, height, Justification::centredRight);
+    width -= 64;
+    g.setColour(Colours::white);
+  }
+  g.drawText(String(matches[row]+1).paddedLeft('0', 2) + "   " + board.patchName(matches[row]),
+             8, 0, width-12, height, Justification::centredLeft);
+}
+
+void PatchOrganiser::activate(int row)
+{
+  if (!isPositiveAndBelow(row, matches.size())) return;
+  const int index = matches[row];
+  if (managing)
+  {
+    selectForEditing(index);
+    return;
+  }
+  closePanel();
+  board.switchPatch(index);
+  refresh();
+  grabKeyboardFocus();
+}
+
+void PatchOrganiser::listBoxItemClicked(int row, const MouseEvent&) { activate(row); }
+void PatchOrganiser::returnKeyPressed(int row) { activate(row); }
+
+void PatchOrganiser::textEditorFocusLost(TextEditor& editor)
+{
+  if (&editor == &search && !managing && !list.hasKeyboardFocus(true))
+    closePanel();
+}
+
+void PatchOrganiser::textEditorTextChanged(TextEditor& editor)
+{
+  if (&editor == &search)
+  {
+    if (search.hasKeyboardFocus(false)) filter(search.getText());
+  }
+  else
+  {
+    const auto name = rename.getText().trim();
+    ok.setEnabled(name.isNotEmpty() && name != board.patchName(selectedPatch));
+  }
+}
+
+void PatchOrganiser::selectedRowsChanged(int row)
+{
+  if (managing && isPositiveAndBelow(row, matches.size()) && matches[row] != selectedPatch)
+    selectForEditing(matches[row]);
+}
+
+void PatchOrganiser::selectForEditing(int index)
+{
+  selectedPatch = index;
+  rename.setText(board.patchName(index), false);
+  ok.setEnabled(false);
+  remove.setEnabled(index != board.currentPatch && board.patches.size() > 1);
+  list.selectRow(index);
+  list.repaint();
+}
+
+void PatchOrganiser::applyName()
+{
+  const auto name = rename.getText().trim();
+  if (name.isEmpty() || name == board.patchName(selectedPatch)) return;
+  board.patches[selectedPatch]->setAttribute("name", name);
+  board.changed();
+  search.setText(board.patchName(board.currentPatch), false);
+  selectForEditing(selectedPatch);
+  gear.grabKeyboardFocus();
+}
+
+bool PatchOrganiser::keyPressed(const KeyPress& key)
+{
+  if (key == KeyPress::escapeKey)
+  {
+    if (rename.hasKeyboardFocus(false))
     {
-        //[UserButtonCode_addButton] -- add your button handler code here..
-
-		int currentId;
-		ComboBox *patchComboBox = mainPanel->getPatchComboBox();
-
-		currentId = patchComboBox->getSelectedId();
-
-		//Creates the new patch, updates the combo box, loads the new patch.
-		//(we do it this way because ComboBox uses an AsyncUpdater to alert any
-		// listeners to its state change, which means most times
-		// comboBoxChanged() will not get called before
-		// patchList->updateContent(). Which is a pain in the bum.)
-		patchComboBox->setSelectedId(patchComboBox->getNumItems(), false);
-		mainPanel->comboBoxChanged(patchComboBox);
-
-		patchList->updateContent();
-		repaint();
-
-        //[/UserButtonCode_addButton]
+      selectForEditing(selectedPatch);
+      rename.setHighlightedRegion({ rename.getText().length(), rename.getText().length() });
+      gear.grabKeyboardFocus();
     }
-    else if (buttonThatWasClicked == copyButton)
+    else closePanel();
+    return true;
+  }
+  if (key == KeyPress::returnKey)
+  {
+    if (rename.hasKeyboardFocus(false)) applyName();
+    else if (panel.isVisible()) activate(list.getSelectedRow());
+    return true;
+  }
+  if (search.hasKeyboardFocus(false) && (key == KeyPress::upKey || key == KeyPress::downKey))
+  {
+    if (!panel.isVisible()) filter(String());
+    const int count = matches.size();
+    if (count)
+      list.selectRow((list.getSelectedRow()+count+(key == KeyPress::upKey ? -1 : 1)) % count);
+    return true;
+  }
+  return false;
+}
+
+String PatchOrganiser::uniqueName(String base) const
+{
+  String name = base;
+  for (int suffix = 2; ; ++suffix)
+  {
+    int i = 0;
+    while (i < board.patches.size() && !board.patchName(i).equalsIgnoreCase(name)) ++i;
+    if (i == board.patches.size()) break;
+    name = base + " " + String(suffix);
+  }
+  return name;
+}
+
+void PatchOrganiser::append(XmlElement* patch, String base)
+{
+  patch->setAttribute("name", uniqueName(base));
+  board.patches.add(patch);
+  board.changed();
+  managing = true;
+  filter(String());
+  selectForEditing(board.patches.size()-1);
+  help = "Patch added. Use the patch selector in the status bar to activate it.";
+  repaint();
+}
+
+void PatchOrganiser::deleteSelected()
+{
+  if (selectedPatch == board.currentPatch || board.patches.size() < 2) return;
+  auto* target = board.patches[selectedPatch];
+  if (!AlertWindow::showOkCancelBox(AlertWindow::WarningIcon, "Delete patch",
+      "Delete " + board.patchName(selectedPatch) + "?", "Delete", "Cancel")) return;
+
+  // A MIDI program change can arrive while the confirmation is open.
+  const int index = board.patches.indexOf(target);
+  if (index < 0 || index == board.currentPatch) return;
+  delete board.patches.removeAndReturn(index);
+  if (index < board.currentPatch) --board.currentPatch;
+  board.programChangePatch = board.currentPatch;
+  board.changed();
+  filter(String());
+  selectForEditing(jmin(index, board.patches.size()-1));
+}
+
+void PatchOrganiser::buttonClicked(Button* button)
+{
+  if (button == &gear) toggleManager();
+  else if (button == &done) closePanel();
+  else if (button == &ok) applyName();
+  else if (button == &remove) deleteSelected();
+  else if (button == &copy || button == &duplicate)
+  {
+    const int source = button == &copy ? board.currentPatch : selectedPatch;
+    if (source == board.currentPatch) board.savePatch();
+    append(new XmlElement(*board.patches[source]), board.patchName(source) + " copy");
+  }
+  else if (button == &fresh)
+    append(new XmlElement(*emptyBoard), "Untitled");
+  else if (button == &startup)
+  {
+    const auto file = JuceHelperStuff::getAppDataFolder().getChildFile("default.pdl");
+    if (!file.existsAsFile())
     {
-        //[UserButtonCode_copyButton] -- add your button handler code here..
-		for(i=0;i<patchList->getNumSelectedRows();++i)
-		{
-			mainPanel->duplicatePatch(patchList->getSelectedRow(i));
-
-			patchList->updateContent();
-			repaint();
-		}
-        //[/UserButtonCode_copyButton]
+      append(new XmlElement(*emptyBoard), "Default");
+      return;
     }
-    else if (buttonThatWasClicked == removeButton)
+    auto root = XmlDocument::parse(file);
+    auto* patch = root && root->hasTagName("Pedalboard2PatchFile") ? root->getChildByName("Patch") : nullptr;
+    if (!patch || !patch->getChildByName("FILTERGRAPH"))
     {
-        //[UserButtonCode_removeButton] -- add your button handler code here..
-
-		ComboBox *patchComboBox = mainPanel->getPatchComboBox();
-
-		if(patches.size() > 1)
-		{
-			//Delete the selected patches.
-			for(i=(patchList->getNumSelectedRows()-1);i>=0;--i)
-			{
-				//Make sure the user can't delete the last patch.
-				if(patches.size() == 1)
-					break;
-
-				j = patchList->getSelectedRow(i);
-
-				//Switch the active patch if we're deleting it.
-				if(patchComboBox->getSelectedItemIndex() == j)
-				{
-					if(j > 0)
-					{
-						patchComboBox->setSelectedItemIndex(j-1, true);
-						mainPanel->comboBoxChanged(patchComboBox);
-					}
-					else
-					{
-						patchComboBox->setSelectedItemIndex(j+1, true);
-						mainPanel->comboBoxChanged(patchComboBox);
-					}
-				}
-
-				//Delete the patch.
-				delete patches[j];
-				patches.remove(j);
-			}
-
-			//Update the combobox.
-			patchComboBox->clear(true);
-			for(i=0;i<patches.size();++i)
-				patchComboBox->addItem(patches[i]->getStringAttribute("name"), i+1);
-			patchComboBox->addItem("<new patch>", patches.size()+1);
-			patchComboBox->setSelectedId(1);
-
-			//Update the list box accordingly.
-			patchList->updateContent();
-			repaint();
-		}
-
-        //[/UserButtonCode_removeButton]
+      AlertWindow::showMessageBoxAsync(AlertWindow::WarningIcon, "Copy from default", "Cannot read default patch.");
+      return;
     }
-    else if (buttonThatWasClicked == moveUpButton)
-    {
-        //[UserButtonCode_moveUpButton] -- add your button handler code here..
-
-		ComboBox *patchComboBox = mainPanel->getPatchComboBox();
-
-		XmlElement *e1;
-		XmlElement *e2;
-		int tempint;
-
-		//for(i=0;i<patchList->getNumSelectedRows();++i)
-		{
-			tempint = patchList->getSelectedRow(0);
-
-			//Swap the two patches.
-			if(tempint > 0)
-			{
-				e1 = patches[tempint];
-				e2 = patches[tempint-1];
-
-				patches.set(tempint-1, e1);
-				patches.set(tempint, e2);
-
-				patchList->selectRow(patchList->getSelectedRow(0)-1);
-			}
-		}
-
-		//Update the combo box.
-		patchComboBox->clear(true);
-		for(i=0;i<patches.size();++i)
-			patchComboBox->addItem(patches[i]->getStringAttribute("name"), i+1);
-		patchComboBox->addItem("<new patch>", patches.size()+1);
-		mainPanel->nextSwitchDoNotSavePrev();
-		patchComboBox->setSelectedId(1);
-
-		//Update the list box.
-		patchList->updateContent();
-		repaint();
-
-        //[/UserButtonCode_moveUpButton]
-    }
-    else if (buttonThatWasClicked == moveDownButton)
-    {
-        //[UserButtonCode_moveDownButton] -- add your button handler code here..
-
-		ComboBox *patchComboBox = mainPanel->getPatchComboBox();
-
-		XmlElement *e1;
-		XmlElement *e2;
-		XmlElement *e3;
-		XmlElement *e4;
-		int tempint;
-
-		//for(i=(patchList->getNumSelectedRows()-1);i>=0;--i)
-		{
-			tempint = patchList->getSelectedRow(0);
-
-			//Swap the two patches.
-			if(tempint < (patches.size()-1))
-			{
-				e1 = patches[tempint];
-				e2 = patches[tempint+1];
-
-				patches.set(tempint+1, e1);
-				patches.set(tempint, e2);
-
-				e3 = patches[tempint];
-				e4 = patches[tempint+1];
-
-				patchList->selectRow(patchList->getSelectedRow(0)+1);
-			}
-		}
-
-		//Update the combo box.
-		patchComboBox->clear(true);
-		for(i=0;i<patches.size();++i)
-			patchComboBox->addItem(patches[i]->getStringAttribute("name"), i+1);
-		patchComboBox->addItem("<new patch>", patches.size()+1);
-		mainPanel->nextSwitchDoNotSavePrev();
-		patchComboBox->setSelectedId(1);
-
-		//Update the list box.
-		patchList->updateContent();
-		repaint();
-
-        //[/UserButtonCode_moveDownButton]
-    }
-    else if (buttonThatWasClicked == importButton)
-    {
-        //[UserButtonCode_importButton] -- add your button handler code here..
-
-		FileChooser phil(L"Select file to import patch from...",
-						 File(),
-						 L"*.pdl");
-
-		if(phil.browseForFileToOpen())
-		{
-			File philResult = phil.getResult();
-			XmlDocument doc(philResult);
-			auto root = doc.getDocumentElement();
-
-			if(root)
-			{
-				String tempstr;
-				StringArray patchNames;
-				XmlElement *tempEl = 0;
-
-				forEachXmlChildElementWithTagName(*root, tempEl2, "Patch")
-				{
-					patchNames.add(tempEl2->getStringAttribute("name"));
-				}
-
-				tempstr << "Patches in file: " << philResult.getFileName();
-				AlertWindow win(L"Select patch...",
-								tempstr,
-								AlertWindow::NoIcon);
-
-				win.addComboBox("patchName", patchNames);
-				win.addButton(L"OK", 1, KeyPress(KeyPress::returnKey));
-				win.addButton(L"Cancel", 0, KeyPress(KeyPress::escapeKey));
-
-				if(win.runModalLoop())
-				{
-					//Get the XmlElement the user selected.
-					int index = win.getComboBoxComponent("patchName")->getSelectedItemIndex();
-					forEachXmlChildElementWithTagName(*root, tempEl2, "Patch")
-					{
-						if(tempEl2->getStringAttribute("name") == patchNames[index])
-						{
-							tempEl = tempEl2;
-							break;
-						}
-					}
-
-					//Copy it to a new XmlElement *
-					XmlElement *newPatch = new XmlElement(*tempEl);
-
-					mainPanel->addPatch(newPatch);
-
-					patchList->updateContent();
-					repaint();
-				}
-			}
-		}
-
-        //[/UserButtonCode_importButton]
-    }
-
-    //[UserbuttonClicked_Post]
-    //[/UserbuttonClicked_Post]
+    append(new XmlElement(*patch), "Default");
+  }
 }
-
-
-
-//[MiscUserCode] You can add your own definitions of your custom methods or any other code here...
-
-//------------------------------------------------------------------------------
-int PatchOrganiser::getNumRows()
-{
-	return patches.size();
-}
-
-//------------------------------------------------------------------------------
-void PatchOrganiser::paintListBoxItem(int rowNumber,
-									  Graphics &g,
-									  int width,
-									  int height,
-									  bool rowIsSelected)
-{
-	map<String, Colour>& colours = ColourScheme::getInstance().colours;
-
-	if(rowIsSelected)
-	{
-		ColourGradient basil(colours[L"List Selected Colour"].brighter(0.4f),
-							 0.0f,
-							 0.0f,
-							 colours[L"List Selected Colour"].darker(0.125f),
-							 0.0f,
-							 (float)height,
-							 false);
-
-		g.setGradientFill(basil);
-
-		g.fillAll();
-	}
-	else if(rowNumber%2)
-		g.fillAll(Colour(0x10000000));
-}
-
-//------------------------------------------------------------------------------
-Component *PatchOrganiser::refreshComponentForRow(int rowNumber,
-												  bool isRowSelected,
-												  Component *existingComponentToUpdate)
-{
-	String tempstr;
-	Label *retval = dynamic_cast<Label *>(existingComponentToUpdate);
-
-	if(rowNumber >= patches.size())
-	{
-		if(existingComponentToUpdate)
-			delete existingComponentToUpdate;
-		return 0;
-	}
-
-	if(!retval)
-	{
-		retval = new Label();
-		retval->setEditable(false, true); //Double-click to edit, single-click to select.
-		retval->addListener(this);
-		retval->setInterceptsMouseClicks(false, true);
-	}
-
-	retval->setText(patches[rowNumber]->getStringAttribute("name"), dontSendNotification);
-	tempstr << rowNumber;
-	retval->setName(tempstr); //So we know which patch to update in labelTextChanged().
-
-	if(isRowSelected)
-		retval->setColour(Label::textColourId, Colour(0xFFFFFFFF));
-	else
-		retval->setColour(Label::textColourId, Colour(0xFF000000));
-
-	return retval;
-}
-
-//------------------------------------------------------------------------------
-void PatchOrganiser::listBoxItemClicked(int row, const MouseEvent &e)
-{
-	patchList->selectRow(row, false, !e.mods.isCtrlDown());
-
-	if(e.getNumberOfClicks() == 2)
-		((Label *)patchList->getComponentForRowNumber(row))->showEditor();
-}
-
-//------------------------------------------------------------------------------
-void PatchOrganiser::backgroundClicked()
-{
-	patchList->deselectAllRows();
-}
-
-//------------------------------------------------------------------------------
-void PatchOrganiser::labelTextChanged(Label *labelThatHasChanged)
-{
-	int index = labelThatHasChanged->getName().getIntValue();
-	ComboBox *patchComboBox = mainPanel->getPatchComboBox();
-
-	if((index > -1) && (index < patches.size()))
-	{
-		patches[index]->setAttribute("name", labelThatHasChanged->getText());
-		patchComboBox->changeItemText(index+1, labelThatHasChanged->getText());
-		if(patchComboBox->getSelectedItemIndex() == index)
-			patchComboBox->setSelectedId(index+1);
-	}
-}
-
-//[/MiscUserCode]
-
-
-//==============================================================================
-#if 0
-/*  -- Jucer information section --
-
-    This is where the Jucer puts all of its metadata, so don't change anything in here!
-
-BEGIN_JUCER_METADATA
-
-<JUCER_COMPONENT documentType="Component" className="PatchOrganiser" componentName=""
-                 parentClasses="public Component, public ListBoxModel, public Label::Listener"
-                 constructorParams="MainPanel *panel, Array&lt;XmlElement *&gt;&amp; patchArray"
-                 variableInitialisers="mainPanel(panel), patches(patchArray)"
-                 snapPixels="8" snapActive="1" snapShown="1" overlayOpacity="0.330000013"
-                 fixedSize="0" initialWidth="600" initialHeight="400">
-  <BACKGROUND backgroundColour="ffeeece1">
-    <RECT pos="89R 140 80 1" fill="solid: 40000000" hasStroke="0"/>
-  </BACKGROUND>
-  <GENERICCOMPONENT name="patchList" id="3e27a75ef7faac5f" memberName="patchList"
-                    virtualName="" explicitFocusOrder="0" pos="8 8 106M 15M" class="ListBox"
-                    params="&quot;patchList&quot;, this"/>
-  <TEXTBUTTON name="addButton" id="997ee36c9cdfc358" memberName="addButton"
-              virtualName="" explicitFocusOrder="0" pos="90R 8 82 24" buttonText="Add"
-              connectedEdges="0" needsCallback="1" radioGroupId="0"/>
-  <TEXTBUTTON name="copyButton" id="bffd955ef9ba38b9" memberName="copyButton"
-              virtualName="" explicitFocusOrder="0" pos="90R 40 82 24" buttonText="Copy"
-              connectedEdges="0" needsCallback="1" radioGroupId="0"/>
-  <TEXTBUTTON name="removeButton" id="6f6b296cd7a4761b" memberName="removeButton"
-              virtualName="" explicitFocusOrder="0" pos="90R 72 82 24" buttonText="Remove"
-              connectedEdges="0" needsCallback="1" radioGroupId="0"/>
-  <TEXTBUTTON name="moveUpButton" id="992f47bf383c5905" memberName="moveUpButton"
-              virtualName="" explicitFocusOrder="0" pos="90R 152 82 24" buttonText="Move Up"
-              connectedEdges="0" needsCallback="1" radioGroupId="0"/>
-  <TEXTBUTTON name="moveDownButton" id="d22a9df4cdb856de" memberName="moveDownButton"
-              virtualName="" explicitFocusOrder="0" pos="90R 184 82 24" buttonText="Move Down"
-              connectedEdges="0" needsCallback="1" radioGroupId="0"/>
-  <TEXTBUTTON name="importButton" id="1c2c6c20053653c" memberName="importButton"
-              virtualName="" explicitFocusOrder="0" pos="90R 104 82 24" buttonText="Import..."
-              connectedEdges="0" needsCallback="1" radioGroupId="0"/>
-</JUCER_COMPONENT>
-
-END_JUCER_METADATA
-*/
-#endif

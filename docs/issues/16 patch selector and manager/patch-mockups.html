@@ -1,0 +1,292 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>PedalBoard2 · Patch selector and manager</title>
+<style>
+  * { box-sizing:border-box }
+  body { margin:0; background:#171a1f; color:#edf1f4; font:15px Segoe UI,sans-serif }
+  main { width:min(940px,96%); margin:6vh auto }
+  header,footer,nav,label { display:flex; align-items:center; gap:8px }
+  header { background:#353b43; padding:14px; border-radius:0 0 9px 9px }
+  strong { margin-right:auto; letter-spacing:.4px }
+  button,input,select { font:inherit; background:#252a31; color:inherit;
+    border:1px solid #59616b; border-radius:5px; padding:8px 11px }
+  button { cursor:pointer }
+  button:hover,button[aria-expanded=true] { background:#425461; border-color:#70dacf }
+  button:disabled { opacity:.4; cursor:default }
+  #picker { position:relative }
+  #selector { width:235px; padding-right:32px }
+  #picker::after { content:"⌃"; position:absolute; right:12px; top:6px;
+    pointer-events:none; color:#7ce1cf }
+  #matches { position:absolute; bottom:100%; margin-bottom:4px; width:100%;
+    background:#252a31; border:1px solid #59616b; border-radius:5px;
+    max-height:260px; overflow:auto; box-shadow:0 10px 24px #0007; z-index:2 }
+  #matches div { padding:9px 12px; overflow-wrap:anywhere }
+  #matches .highlight { background:#205550; box-shadow:inset 3px 0 #72e1ce }
+  #matches [role=option] { cursor:pointer }
+  #matches [role=option]:hover { color:#7ce1cf }
+  aside { position:relative }
+  article { position:absolute; right:0; bottom:48px; background:#30363e;
+    width:440px; border:1px solid #616974; border-radius:9px; padding:16px;
+    box-shadow:0 16px 48px #0009 }
+  article strong { font-size:19px }
+  section { background:radial-gradient(#434850 1px,transparent 1px) 0 0/18px 18px,
+    #20242a; min-height:510px; padding:70px 3% }
+  .node { width:175px; padding:14px; border-radius:7px; background:#373e48;
+    border-top:4px solid #69dbca; box-shadow:0 5px 12px #0005 }
+  .node + .node { margin-top:55px; border-color:#edb56d }
+  small { display:block; color:#bac4cf; margin:6px 0 }
+  nav,label { margin:14px 0 }
+  nav button { display:grid; place-items:center; padding:9px }
+  nav svg { width:21px; height:21px; fill:none; stroke:currentColor;
+    stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round }
+  #remove { color:#ffb1a8; margin-left:0 }
+  #list { background:#20242a; height:170px; overflow:auto; border-radius:5px }
+  #list button { display:block; width:100%; text-align:left; border:none;
+    padding:10px 14px; background:transparent }
+  #list button:hover { background:#353e49 }
+  #list button.active { background:#205550; box-shadow:inset 3px 0 #72e1ce }
+  input { flex:1; min-width:0 }
+  footer { justify-content:space-between; color:#b8c5ce; font-size:13px }
+  #done { background:#7ce1cf; color:#142421; padding-inline:22px }
+  #gear,#copy { font-size:20px; line-height:21px }
+</style>
+<main>
+  <section id="board"></section>
+  <header>
+    <strong>PedalBoard2</strong>
+    <div id="picker">
+      <input value="Default" id="selector" role="combobox" aria-label="Search patches"
+        aria-controls="matches" aria-expanded="false" aria-autocomplete="list"
+        autocomplete="off" spellcheck="false">
+      <div id="matches" role="listbox" aria-label="Patches" hidden></div>
+    </div>
+    <button id="copy" title="Copy patch" aria-label="Copy patch">⧉</button>
+    <aside>
+      <button id="gear" title="Manage patches" aria-expanded="true">⚙</button>
+      <article id="manager">
+        <strong>Patch manager</strong>
+        <nav>
+          <button id="empty" title="New empty patch" aria-label="New empty patch">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 3h12v10M4 3v17h8M17 13v9m-4-4.5h8"/>
+            </svg>
+          </button>
+          <button id="duplicate" title="Copy patch" aria-label="Copy patch">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="13" height="13" rx="2"/>
+            <path d="M5 16H3V3h13v2"/>
+            </svg>
+          </button>
+          <button id="remove" title="Delete patch" aria-label="Delete patch">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7m4-7v7"/>
+            </svg>
+          </button>
+          <button id="fresh" title="Copy from default" aria-label="Copy from default">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 11l9-8 9 8M5 9v11h6M18 13v9m-4-4.5h8"/>
+            </svg>
+          </button>
+        </nav>
+        <small id="preview">Open this HTML file in a browser with JavaScript enabled to switch patches.</small>
+        <div id="list">
+          <button class="active">01     Default</button>
+          <button>02     Clean chorus</button>
+          <button>03     Tape echo</button>
+          <button>04     Mono test</button>
+          <button>05     Clean rhythm</button>
+          <button>06     Lead delay</button>
+        </div>
+        <div style="display:flex;align-items:center;gap:8px;margin:14px 0">
+          <label for="rename">Patch name</label>
+          <input id="rename" value="Default">
+          <button id="applyName" disabled>OK</button>
+        </div>
+        <footer>
+          <span id="count">6 patches</span>
+          <button id="done">Done</button>
+        </footer>
+      </article>
+    </aside>
+  </header>
+
+</main>
+<script>
+  const byId = id => document.getElementById(id);
+  const patches = Array.from(byId('list').children, row => ({
+    name: row.textContent.slice(2).trim(),
+    routing: row.textContent.includes('Mono test') ? 'Mono' : 'Stereo',
+    gain: 50
+  }));
+  let current = 0;
+  function showManager(open) {
+    byId('manager').hidden = !open;
+    byId('gear').setAttribute('aria-expanded',open);
+  }
+  function render() {
+    const patch = patches[current];
+    closeSearch();
+    byId('list').replaceChildren();
+    patches.forEach(({name},index) => {
+
+      const row = document.createElement('button');
+      row.textContent = String(index+1).padStart(2,'0') + '     ' + name;
+      if (index === current) row.className = 'active';
+      row.onclick = () => selectPatch(index);
+      byId('list').append(row);
+    });
+
+    byId('rename').value = patch.name;
+    byId('applyName').disabled = true;
+    byId('remove').disabled = patches.length === 1;
+    byId('count').textContent = patches.length === 1 ? '1 patch' : patches.length+' patches';
+    byId('board').innerHTML = patch.routing ?
+      `<div class="node">Audio input<small>Routing</small>
+        <button id="route">${patch.routing} ⇄</button></div>
+      <div class="node">Amplifier<small>Gain</small>
+        <input type="range" aria-label="Gain" value="${patch.gain}" id="gain"></div>
+      <div class="node">Audio output</div>` : 'Empty board';
+    if (patch.routing) {
+      byId('route').onclick = () => {
+        patch.routing = patch.routing === 'Stereo' ? 'Mono' : 'Stereo';
+        render();
+      };
+      byId('gain').oninput = event => patch.gain = event.target.value;
+    }
+  }
+  function selectPatch(index) {
+    current = index;
+    rename.value = patches[current].name;
+    selector.value = rename.value;
+    render();
+    byId('list').children[current].scrollIntoView({block:'nearest'});
+  }
+  function add(patch) {
+    const base = patch.name;
+    let suffix = 2;
+    while (patches.some(item => item.name === patch.name)) {
+      patch.name = base+' '+suffix++;
+    }
+    patches.push(patch);
+    selectPatch(patches.length-1);
+  }
+  byId('copy').onclick = byId('duplicate').onclick = () => {
+    const source = patches[current];
+    add({...source,name:source.name+' copy'});
+  };
+  byId('empty').onclick = () => add({name:'Untitled'});
+  byId('fresh').onclick = () => add({name:'Default',routing:'Stereo',gain:50});
+  const selector = byId('selector');
+  const matches = byId('matches');
+  let results = [];
+  let highlighted = 0;
+
+  function closeSearch() {
+    selector.value = patches[current].name;
+    selector.setAttribute('aria-expanded','false');
+    selector.removeAttribute('aria-activedescendant');
+    matches.hidden = true;
+  }
+
+  function highlight(position) {
+    matches.querySelector('.highlight')?.classList.remove('highlight');
+    highlighted = position;
+    const row = matches.children[position];
+    row.classList.add('highlight');
+    selector.setAttribute('aria-activedescendant',row.id);
+    row.scrollIntoView({block:'nearest'});
+  }
+
+  function search(query) {
+    showManager(false);
+    matches.replaceChildren();
+    matches.hidden = false;
+    selector.setAttribute('aria-expanded','true');
+    results = [];
+    patches.forEach(({name},index) => {
+      if (!name.toLowerCase().includes(query.trim().toLowerCase())) return;
+      results.push(index);
+      const row = document.createElement('div');
+      row.id = 'patch-'+index;
+      row.setAttribute('role','option');
+      row.setAttribute('aria-selected',index === current);
+      row.textContent = name;
+      row.onclick = () => {
+        selectPatch(index);
+        selector.blur();
+      };
+      matches.append(row);
+    });
+    if (results.length) {
+      highlight(Math.max(0,results.indexOf(current)));
+    } else {
+      selector.removeAttribute('aria-activedescendant');
+      matches.append(Object.assign(document.createElement('div'),
+        {textContent:'No matching patches'}));
+    }
+  }
+
+  matches.onmousedown = event => event.preventDefault();
+  selector.onclick = () => {
+    if (matches.hidden) {
+      search('');
+      selector.select();
+    }
+  };
+  selector.onfocus = () => selector.select();
+  selector.onblur = closeSearch;
+  selector.oninput = () => search(selector.value);
+  selector.onkeydown = event => {
+    if (event.key === 'Escape') {
+      event.stopPropagation();
+      closeSearch();
+      selector.select();
+    } else if (['ArrowDown','ArrowUp'].includes(event.key)) {
+      event.preventDefault();
+      if (matches.hidden) search('');
+      const step = event.key === 'ArrowDown' ? 1 : -1;
+      if (results.length) highlight((highlighted+step+results.length)%results.length);
+    } else if (event.key === 'Enter' && !matches.hidden && results.length) {
+      selectPatch(results[highlighted]);
+      selector.blur();
+    }
+  };
+  const rename = byId('rename');
+  const ok = byId('applyName');
+  rename.onfocus = () => rename.select();
+  rename.onmousedown = event => {
+    if (document.activeElement !== rename && event.button === 0) {
+      event.preventDefault();
+      rename.focus();
+    }
+  };
+  rename.oninput = () => {
+    const name = rename.value.trim();
+    ok.disabled = !name || name === patches[current].name;
+  };
+  ok.onclick = () => {
+    patches[current].name = rename.value.trim();
+    render();
+    byId('gear').focus();
+  };
+  rename.onkeydown = event => {
+    if (event.key === 'Enter') ok.click();
+    if (event.key === 'Escape') {
+      event.stopPropagation();
+      rename.value = patches[current].name;
+      rename.setSelectionRange(rename.value.length, rename.value.length);
+      ok.disabled = true;
+    }
+  };
+  byId('remove').onclick = () => {
+    if (confirm('Delete “'+patches[current].name+'”?')) {
+      patches.splice(current,1);
+      selectPatch(Math.min(current,patches.length-1));
+    }
+  };
+  byId('gear').onclick = () => showManager(byId('manager').hidden);
+  byId('done').onclick = () => showManager(false);
+  document.onkeydown = event => {
+    if (event.key === 'Escape') showManager(false);
+  };
+  render();
+  byId('preview').hidden = true;
+</script>
+</html>

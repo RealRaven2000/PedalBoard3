@@ -47,7 +47,6 @@ using namespace std;
 
 #include "MainPanel.h"
 
-
 //[MiscUserDefs] You can add your own user definitions and misc code here...
 
 //------------------------------------------------------------------------------
@@ -606,9 +605,7 @@ MainPanel::MainPanel (ApplicationCommandManager *appManager)
     : FileBasedDocument(".pdl", "*.pdl", "Choose a set of patches to open...", "Choose a set of patches to save as..."),
       Thread("OSC Thread"), commandManager(appManager), currentPatch(0),
       patchLabel (0),
-      prevPatch (0),
-      nextPatch (0),
-      patchComboBox (0),
+
       viewport (0),
       cpuSlider (0),
       cpuLabel (0),
@@ -625,21 +622,6 @@ MainPanel::MainPanel (ApplicationCommandManager *appManager)
     patchLabel->setEditable (false, false, false);
     patchLabel->setColour (TextEditor::textColourId, Colours::black);
     patchLabel->setColour (TextEditor::backgroundColourId, Colour (0x0));
-
-    addAndMakeVisible (prevPatch = new FlatControlButton ("prevPatch", "Previous patch", FlatControlButton::Kind::previousPatch));
-    prevPatch->addListener (this);
-
-    addAndMakeVisible (nextPatch = new FlatControlButton ("nextPatch", "Next patch", FlatControlButton::Kind::nextPatch));
-    nextPatch->addListener (this);
-
-    addAndMakeVisible (patchComboBox = new ComboBox (L"patchComboBox"));
-    patchComboBox->setEditableText (true);
-    patchComboBox->setJustificationType (Justification::centredLeft);
-    patchComboBox->setTextWhenNothingSelected (String());
-    patchComboBox->setTextWhenNoChoicesAvailable (L"(no choices)");
-    patchComboBox->addItem (L"1 - <untitled>", 1);
-    patchComboBox->addItem (L"<new patch>", 2);
-    patchComboBox->addListener (this);
 
     addAndMakeVisible (viewport = new Viewport (L"new viewport"));
     viewport->setScrollBarThickness(11);
@@ -690,25 +672,18 @@ MainPanel::MainPanel (ApplicationCommandManager *appManager)
     addAndMakeVisible (tapTempoButton = new FlatControlButton ("tapTempoButton", "Tap tempo", FlatControlButton::Kind::tapTempo));
     tapTempoButton->setName (L"tapTempoButton");
 
-
     //[UserPreSize]
 
 	//Logger::setCurrentLogger(this);
 
-
 	patches.add(0);
 
 	programChangePatch = currentPatch;
-	lastCombo = 1;
 
 	listWindow = 0;
 
-	doNotSaveNextPatch = false;
-
 	lastTempoTicks = 0;
 
-	prevPatch->setTooltip(L"Previous patch");
-	nextPatch->setTooltip(L"Next patch");
 	playButton->setTooltip(L"Play (main transport)");
 	rtzButton->setTooltip(L"Return to zero (main transport)");
 	tapTempoButton->setTooltip(L"Tap tempo");
@@ -793,9 +768,11 @@ MainPanel::MainPanel (ApplicationCommandManager *appManager)
 	viewport->setViewedComponent(field);
 	viewport->setWantsKeyboardFocus(false);
 
-	patchComboBox->setSelectedId(1);
+  addAndMakeVisible(patchControls = new PatchOrganiser(*this));
+  patchControls->setInterceptsMouseClicks(false, true);
+  patchControls->setWantsKeyboardFocus(true);
 
-	//Setup the socket.
+  //Setup the socket.
 	{
 		String port, address;
 
@@ -814,8 +791,10 @@ MainPanel::MainPanel (ApplicationCommandManager *appManager)
 	}
 
 	savePatch();
+  patchControls->captureEmptyBoard();
+  patchControls->refresh();
 
-	//Necessary?
+  //Necessary?
     Process::setPriority(Process::HighPriority);
 
 	//Used to ensure we get MidiAppMapping events even when the window's not
@@ -826,11 +805,10 @@ MainPanel::MainPanel (ApplicationCommandManager *appManager)
 
     setSize (1024, 570);
 
-
     //[Constructor] You can add your own custom stuff here..
 
 	//Setup the program change warning.
-	warningBox = new CallOutBox(warningText, patchComboBox->getBounds(), this);
+  warningBox = new CallOutBox(warningText, Rectangle<int>(56, getHeight()-33, 160, 24), this);
 	warningBox->setVisible(false);
 
 	//Start timers.
@@ -874,9 +852,8 @@ MainPanel::~MainPanel()
     //[/Destructor_pre]
 
     deleteAndZero (patchLabel);
-    deleteAndZero (prevPatch);
-    deleteAndZero (nextPatch);
-    deleteAndZero (patchComboBox);
+  deleteAndZero (patchControls);
+
     deleteAndZero (viewport);
     deleteAndZero (cpuSlider);
     deleteAndZero (cpuLabel);
@@ -885,7 +862,6 @@ MainPanel::~MainPanel()
     deleteAndZero (tempoLabel);
     deleteAndZero (tempoEditor);
     deleteAndZero (tapTempoButton);
-
 
     //[Destructor]. You can add your own custom destruction code here..
 
@@ -919,9 +895,8 @@ void MainPanel::resized()
 {
     const auto toolbarY = getHeight() - 33;
     patchLabel->setBounds (8, toolbarY, 48, 24);
-    patchComboBox->setBounds (56, toolbarY, 160, 24);
-    prevPatch->setBounds (222, toolbarY, 24, 24);
-    nextPatch->setBounds (248, toolbarY, 24, 24);
+    patchControls->setBounds(getLocalBounds());
+
     viewport->setBounds (0, 0, getWidth() - 0, getHeight() - 40);
     const auto transportX = jmax(429, getWidth() / 2 - 32);
     tempoLabel->setBounds (transportX - 151, toolbarY, 58, 24);
@@ -946,25 +921,7 @@ void MainPanel::buttonClicked (Button* buttonThatWasClicked)
 {
     //[UserbuttonClicked_Pre]
     //[/UserbuttonClicked_Pre]
-
-    if (buttonThatWasClicked == prevPatch)
-    {
-        //[UserButtonCode_prevPatch] -- add your button handler code here..
-		commandManager->invokeDirectly(PatchPrevPatch, true);
-        //[/UserButtonCode_prevPatch]
-    }
-    else if (buttonThatWasClicked == nextPatch)
-    {
-        //[UserButtonCode_nextPatch] -- add your button handler code here..
-        /*if(patchComboBox->getSelectedItemIndex() < (patchComboBox->getNumItems()-2))
-        	patchComboBox->setSelectedItemIndex(patchComboBox->getSelectedItemIndex()+1);*/
-		commandManager->invokeDirectly(PatchNextPatch, true);
-        //[/UserButtonCode_nextPatch]
-    }
-
-    //[UserbuttonClicked_Post]
-
-	else if(buttonThatWasClicked == playButton)
+    if(buttonThatWasClicked == playButton)
 		commandManager->invokeDirectly(TransportPlay, true);
 	else if(buttonThatWasClicked == rtzButton)
 		commandManager->invokeDirectly(TransportRtz, true);
@@ -978,62 +935,6 @@ void MainPanel::buttonClicked (Button* buttonThatWasClicked)
 	}
 
     //[/UserbuttonClicked_Post]
-}
-
-void MainPanel::comboBoxChanged (ComboBox* comboBoxThatHasChanged)
-{
-    //[UsercomboBoxChanged_Pre]
-    //[/UsercomboBoxChanged_Pre]
-
-    if (comboBoxThatHasChanged == patchComboBox)
-    {
-        //[UserComboBoxCode_patchComboBox] -- add your combo box handling code here..
-
-		//Add a new patch.
-		if(patchComboBox->getSelectedItemIndex() == (patchComboBox->getNumItems()-1))
-		{
-			String tempstr;
-
-			//Save current patch.
-			savePatch();
-
-			//Setup the new ComboBox stuff.
-			tempstr << patchComboBox->getNumItems() << " - <untitled>";
-			patchComboBox->changeItemText(patchComboBox->getNumItems(),
-										  tempstr);
-			patchComboBox->addItem("<new patch>", patchComboBox->getNumItems()+1);
-			patches.add(0);
-
-			//Make the new patch the current patch, clear it to the default
-			//state.
-			patchComboBox->setSelectedId(patchComboBox->getNumItems()-1, false);
-			switchPatch(patchComboBox->getNumItems()-2);
-			savePatch();
-
-			changed();
-		}
-		//Update the patch text if the user's changed it.
-		else if(patchComboBox->getSelectedItemIndex() == -1)
-		{
-		    patchComboBox->changeItemText(lastCombo,
-		    							  patchComboBox->getText());
-			patches[currentPatch]->setAttribute("name", patchComboBox->getText());
-
-			changed();
-		}
-		//Switch to the new patch.
-		else
-		{
-			switchPatch(patchComboBox->getSelectedItemIndex());
-		}
-
-		lastCombo = patchComboBox->getSelectedId();
-
-        //[/UserComboBoxCode_patchComboBox]
-    }
-
-    //[UsercomboBoxChanged_Post]
-    //[/UsercomboBoxChanged_Post]
 }
 
 void MainPanel::sliderValueChanged (Slider* sliderThatWasMoved)
@@ -1050,8 +951,6 @@ void MainPanel::sliderValueChanged (Slider* sliderThatWasMoved)
     //[UsersliderValueChanged_Post]
     //[/UsersliderValueChanged_Post]
 }
-
-
 
 //[MiscUserCode] You can add your own definitions of your custom methods or any other code here...
 
@@ -1249,8 +1148,8 @@ void MainPanel::getCommandInfo(const CommandID commandID,
 			result.addDefaultKeypress(KeyPress::backspaceKey, ModifierKeys());
 			break;
 		case EditOrganisePatches:
-			result.setInfo(L"Organise patches",
-						   L"Opens the patch organiser.",
+      result.setInfo("Manage patches", "Opens the patch manager.",
+
 						   editCategory,
 						   0);
 			break;
@@ -1370,17 +1269,11 @@ bool MainPanel::perform(const InvocationInfo &info)
 					//Load the default patch into patches.
 					patches.add(field->getXml());
 
-					patchComboBox->clear(true);
-					patchComboBox->addItem("1 - <untitled>", 1);
-					patchComboBox->addItem("<new patch>", 2);
-					patchComboBox->setSelectedId(1, true);
-					currentPatch = 0;
+          currentPatch = 0;
+          patches[0]->setAttribute("name", "1 - <untitled>");
+          patchControls->refresh();
 
 					changed();
-
-					int temp;
-
-					temp = patches.size();
 
 					field->clearDoubleClickMessage();
 				}
@@ -1440,28 +1333,8 @@ bool MainPanel::perform(const InvocationInfo &info)
 			changed();
 			break;
 		case EditOrganisePatches:
-			//Save the current patch.
-			{
-				XmlElement *patch = field->getXml();
+      patchControls->toggleManager();
 
-				patch->setAttribute("name", patchComboBox->getItemText(lastCombo-1));
-
-				delete patches[currentPatch];
-				patches.set(currentPatch, patch);
-			}
-			//Open the organiser.
-			{
-				PatchOrganiser patchOrganiser(this, patches);
-
-				patchOrganiser.setSize(400, 300);
-
-				JuceHelperStuff::showModalDialog(L"Patch Organiser",
-												 &patchOrganiser,
-												 0,
-												 ColourScheme::getInstance().colours[L"Window Background"],
-												 true,
-												 true);
-			}
 			break;
 		case EditUserPresetManagement:
 			//Open the preset window.
@@ -1533,7 +1406,7 @@ bool MainPanel::perform(const InvocationInfo &info)
           settings->setValue("audioSettingsWidth", win.getWidth());
           PropertiesSingleton::getInstance().saveIfNeeded();
         }
-				switchPatch(patchComboBox->getSelectedId()-1, false, true);
+        switchPatch(currentPatch, false, true);
 
 				auto audioState = deviceManager.createStateXml();
 				if(audioState)
@@ -1631,17 +1504,17 @@ bool MainPanel::perform(const InvocationInfo &info)
 			}
 			break;
 		case PatchNextPatch:
-			if(patchComboBox->getSelectedItemIndex() < (patchComboBox->getNumItems()-2))
-        		patchComboBox->setSelectedItemIndex(patchComboBox->getSelectedItemIndex()+1);
-			else if(PropertiesSingleton::getInstance().getUserSettings()->getBoolValue("LoopPatches", true))
-        		patchComboBox->setSelectedItemIndex(0);
+      if (currentPatch+1 < patches.size()) switchPatch(currentPatch+1);
+      else if (PropertiesSingleton::getInstance().getUserSettings()->getBoolValue("LoopPatches", true))
+        switchPatch(0);
+
 			field->clearDoubleClickMessage();
 			break;
 		case PatchPrevPatch:
-			if(patchComboBox->getSelectedItemIndex() > 0)
-        		patchComboBox->setSelectedItemIndex(patchComboBox->getSelectedItemIndex()-1);
-			else if(PropertiesSingleton::getInstance().getUserSettings()->getBoolValue("LoopPatches", true))
-				patchComboBox->setSelectedItemIndex(patchComboBox->getNumItems()-2);
+      if (currentPatch > 0) switchPatch(currentPatch-1);
+      else if (PropertiesSingleton::getInstance().getUserSettings()->getBoolValue("LoopPatches", true))
+        switchPatch(patches.size()-1);
+
 			field->clearDoubleClickMessage();
 			break;
 		case TransportPlay:
@@ -1702,62 +1575,27 @@ void MainPanel::updateTempoFromOtherThread(double tempo)
 //------------------------------------------------------------------------------
 void MainPanel::switchPatch(int newPatch, bool savePrev, bool reloadPatch)
 {
-	if(doNotSaveNextPatch)
-	{
-		savePrev = false;
-		doNotSaveNextPatch = false;
-	}
-
-	if(((newPatch != currentPatch) && !reloadPatch) || !savePrev)
-	{
-		PluginField *field = ((PluginField *)viewport->getViewedComponent());
-		XmlElement *patch = 0;
-
-		if(savePrev)
-		{
-			patch = field->getXml();
-
-			patch->setAttribute("name", patchComboBox->getItemText(lastCombo-1));
-		}
-
-		if((newPatch > -1) && (newPatch < patches.size()))
-		{
-			//Save current patch.
-			if(patch)
-			{
-				delete patches[currentPatch];
-				patches.set(currentPatch, patch);
-			}
-
-			//Load new patch if it exists.
-			currentPatch = newPatch;
-			programChangePatch = currentPatch;
-			patch = patches[currentPatch];
-			if(patch)
-			{
-				//patchComboBox->setText(patch->getStringAttribute("name"), true);
-				//field->loadFromXml(patch->getChildByName("FILTERGRAPH"));
-				field->loadFromXml(patch);
-				field->clearDoubleClickMessage();
-
-				tempoEditor->setText(String(field->getTempo(), 2), false);
-			}
-			else
-			{
-				String tempstr;
-
-				field->clear();
-				patch = field->getXml();
-
-				tempstr << (currentPatch+1) << " - <untitled>";
-				patch->setAttribute("name", tempstr);
-
-				patches.set(currentPatch, patch);
-
-				tempoEditor->setText(L"120.00");
-			}
-			lastTempoTicks = 0;
-		}
+  if (!isPositiveAndBelow(newPatch, patches.size())) return;
+  if (newPatch != currentPatch || reloadPatch || !savePrev)
+  {
+    auto* field = static_cast<PluginField*>(viewport->getViewedComponent());
+    if (savePrev) savePatch();
+    currentPatch = newPatch;
+    programChangePatch = currentPatch;
+    if (auto* patch = patches[currentPatch])
+    {
+      field->loadFromXml(patch);
+      field->clearDoubleClickMessage();
+    }
+    else
+    {
+      field->clear();
+      field->setTempo(120.0);
+      savePatch();
+    }
+    tempoEditor->setText(String(field->getTempo(), 2), false);
+    patchControls->refresh();
+    lastTempoTicks = 0;
 	}
 }
 
@@ -1768,13 +1606,6 @@ void MainPanel::timerCallback(int timerId)
 	{
 		case CpuTimer:
 			cpuSlider->setValue(deviceManager.getCpuUsage());
-
-			/*if(programChangePatch != currentPatch)
-			{
-				if((programChangePatch < patches.size()) && (programChangePatch > -1))
-					patchComboBox->setSelectedId(programChangePatch+1);
-				programChangePatch = currentPatch;
-			}*/
 			break;
 		case MidiAppTimer:
 			if(midiAppFifo.getNumWaitingID() > 0)
@@ -1800,7 +1631,7 @@ void MainPanel::timerCallback(int timerId)
 
 				if((index > -1) && (index < patches.size()))
 				{
-					patchComboBox->setSelectedItemIndex(index);
+          switchPatch(index);
 
 					if(warningBox->isVisible())
 						warningBox->setVisible(false);
@@ -1866,7 +1697,6 @@ void MainPanel::changeListenerCallback(ChangeBroadcaster *changedObject)
 		if(savedPluginList != 0)
 		{
 			PropertiesSingleton::getInstance().getUserSettings()->setValue("pluginList", savedPluginList.get());
-
 
 			PropertiesSingleton::getInstance().saveIfNeeded();
 		}
@@ -2075,12 +1905,6 @@ Result MainPanel::loadDocument (const File& file)
 				delete patches[i];
 			patches.clear();
 
-			//Clear patchComboBox.
-			patchComboBox->clear(true);
-			/*patchComboBox->addItem(L"1 - <untitled>", 1);
-			patchComboBox->addItem(L"<new patch>", 2);
-			patchComboBox->setSelectedId(1);*/
-
 			//If there are audio settings saved in this file and
 			//pdlAudioSettings is set, load them.
 			if(PropertiesSingleton::getInstance().getUserSettings()->getBoolValue("pdlAudioSettings"))
@@ -2105,25 +1929,19 @@ Result MainPanel::loadDocument (const File& file)
 			//Load any xml patches into patches.
 			forEachXmlChildElement(*root, patch)
 			{
-				if(patch->getTagName() == "Patch")
-					patches.add(patch);
+				if (patch->hasTagName("Patch") && patch->getChildByName("FILTERGRAPH")) patches.add(patch);
 			}
 
 			//Remove xml patches from root, so they don't get deleted.
 			for(i=(root->getNumChildElements()-1);i>=0;--i)
 			{
-				if(root->getChildElement(i)->getTagName() == "Patch")
+				if (patches.contains(root->getChildElement(i)))
 					root->removeChildElement(root->getChildElement(i), false);
 			}
 
-			//Load the current patch.
-			switchPatch(0, false);
+      if (patches.isEmpty()) patches.add(nullptr);
+      switchPatch(0, false);
 
-			//Fill out patchComboBox.
-			for(i=0;i<patches.size();++i)
-				patchComboBox->addItem(patches[i]->getStringAttribute("name"), i+1);
-			patchComboBox->addItem(L"<new patch>", patches.size()+1);
-			patchComboBox->setSelectedId(1, true);
 		}
 	}
 
@@ -2140,7 +1958,7 @@ Result MainPanel::saveDocument (const File& file)
 
 	//Save the current patch.
 	{
-		patch->setAttribute("name", patchComboBox->getText());
+    patch->setAttribute("name", patchName(currentPatch));
 
 		delete patches[currentPatch];
 		patches.set(currentPatch, patch);
@@ -2181,16 +1999,11 @@ void MainPanel::setLastDocumentOpened (const File& file)
 	lastDocument = file;
 }
 
-//------------------------------------------------------------------------------
-void MainPanel::addPatch(XmlElement *patch)
+String MainPanel::patchName(int index) const
 {
-	patches.add(patch);
-
-	patchComboBox->changeItemText(patchComboBox->getNumItems(),
-								  patch->getStringAttribute("name"));
-	patchComboBox->addItem("<new patch>", patchComboBox->getNumItems()+1);
-
-	changed();
+  const auto* patch = patches[index];
+  const auto name = patch ? patch->getStringAttribute("name") : String();
+  return name.isEmpty() ? String(index+1) + " - <untitled>" : name;
 }
 
 //------------------------------------------------------------------------------
@@ -2201,40 +2014,9 @@ void MainPanel::savePatch()
 
 	//Save current patch.
 	patch = field->getXml();
-	patch->setAttribute("name", patchComboBox->getItemText(lastCombo-1));
+  patch->setAttribute("name", patchName(currentPatch));
 	delete patches[currentPatch];
 	patches.set(currentPatch, patch);
-}
-
-//------------------------------------------------------------------------------
-void MainPanel::duplicatePatch(int index)
-{
-	String tempstr;
-	XmlElement *patch;
-	//PluginField *field = ((PluginField *)viewport->getViewedComponent());
-
-	jassert((index > -1) && (index < patches.size()));
-
-	//Save current patch.
-	savePatch();
-
-	//Setup the new ComboBox stuff.
-	tempstr << patches[index]->getStringAttribute("name") << " (copy)";
-	patchComboBox->changeItemText(patchComboBox->getNumItems(), tempstr);
-	patchComboBox->addItem("<new patch>", patchComboBox->getNumItems()+1);
-
-	//Copy the current patch to the new one.
-	patch = new XmlElement(*patches[index]);
-	patch->setAttribute("name", tempstr);
-	patches.set(patches.size(), patch);
-
-	changed();
-}
-
-//------------------------------------------------------------------------------
-void MainPanel::nextSwitchDoNotSavePrev()
-{
-	doNotSaveNextPatch = true;
 }
 
 //------------------------------------------------------------------------------
@@ -2260,7 +2042,6 @@ void MainPanel::switchPatchFromProgramChange(int newPatch)
 
 //[/MiscUserCode]
 
-
 //==============================================================================
 #if 0
 /*  -- Jucer information section --
@@ -2280,16 +2061,6 @@ BEGIN_JUCER_METADATA
          edBkgCol="0" labelText="Patch:" editableSingleClick="0" editableDoubleClick="0"
          focusDiscardsChanges="0" fontname="Default font" fontsize="15"
          bold="0" italic="0" justification="33"/>
-  <TEXTBUTTON name="prevPatch" id="342ff0e9a494b29" memberName="prevPatch"
-              virtualName="" explicitFocusOrder="0" pos="264 33R 24 24" buttonText="-"
-              connectedEdges="2" needsCallback="1" radioGroupId="0"/>
-  <TEXTBUTTON name="nextPatch" id="6247f6fccfbcb165" memberName="nextPatch"
-              virtualName="" explicitFocusOrder="0" pos="288 33R 24 24" buttonText="+"
-              connectedEdges="1" needsCallback="1" radioGroupId="0"/>
-  <COMBOBOX name="patchComboBox" id="20bec1c831d2831c" memberName="patchComboBox"
-            virtualName="" explicitFocusOrder="0" pos="56 33R 200 24" editable="1"
-            layout="33" items="1 - &lt;untitled&gt;&#10;&lt;new patch&gt;"
-            textWhenNonSelected="" textWhenNoItems="(no choices)"/>
   <VIEWPORT name="new viewport" id="17841313120b1834" memberName="viewport"
             virtualName="" explicitFocusOrder="0" pos="0 0 0M 40M" vscroll="1"
             hscroll="1" scrollbarThickness="18" contentType="0" jucerFile=""
