@@ -19,6 +19,7 @@
 
 #include "PluginField.h"
 #include "CableRouting.h"
+#include "ExchangeRouting.h"
 #include "FilterGraph.h"
 #include "PluginComponent.h"
 #include "PluginSelector.h"
@@ -1218,88 +1219,59 @@ bool PluginField::quickUnpatch(PluginComponent& plugin)
   return true;
 }
 
+namespace
+{
+  ExchangeRouting::Ports exchangePorts(const PluginComponent& plugin)
+  {
+    const auto mainBus = [&](bool output) -> ExchangeRouting::Bus
+    {
+      const auto index = plugin.getMainStereoPort(output);
+      if (index >= 0)
+      {
+        const auto& port = plugin.getStereoPorts()[static_cast<size_t>(index)];
+        return { port.left, port.right };
+      }
+      const auto* bus = plugin.getNode()->getProcessor()->getBus(!output, 0);
+      if (bus != nullptr && bus->getNumberOfChannels() == 1)
+        return { bus->getChannelIndexInProcessBlockBuffer(0), -1 };
+      return {};
+    };
+    return { mainBus(false), mainBus(true) };
+  }
+}
+
 PluginField::RoutingEdit PluginField::makeExchangeEdit(const PluginComponent& first,
                                                       const PluginComponent& second,
                                                       const Route& connections) const
 {
-  const auto mainPort = [](const PluginComponent& plugin, bool output) -> const PluginComponent::StereoPort&
-  {
-    return plugin.getStereoPorts()[static_cast<size_t>(plugin.getMainStereoPort(output))];
-  };
-  const auto firstId = first.getNode()->nodeID;
-  const auto secondId = second.getNode()->nodeID;
-  const auto sideFor = [&](Graph::NodeAndChannel endpoint, bool output)
-  {
-    const auto* plugin = endpoint.nodeID == firstId ? &first : endpoint.nodeID == secondId ? &second : nullptr;
-    if (plugin == nullptr) return -1;
-    const auto& port = mainPort(*plugin, output);
-    return endpoint.channelIndex == port.left ? 0 : endpoint.channelIndex == port.right ? 1 : -1;
-  };
-  const auto endpointFor = [&](const PluginComponent& plugin, bool output, int side) -> Graph::NodeAndChannel
-  {
-    const auto& port = mainPort(plugin, output);
-    return { plugin.getNode()->nodeID, side == 0 ? port.left : port.right };
-  };
-
   RoutingEdit edit;
-  int internalChannels = 0;
-  for (const auto& edge : connections)
-  {
-    const auto sourceSide = sideFor(edge.source, true);
-    const auto destinationSide = sideFor(edge.destination, false);
-    auto replacement = edge;
-    if (sourceSide >= 0 && destinationSide >= 0)
-    {
-      // The selected processors must share one complete, unambiguous stereo leg.
-      if (edge.source.nodeID != firstId || edge.destination.nodeID != secondId) return {};
-      ++internalChannels;
-      replacement.source = endpointFor(second, true, sourceSide);
-      replacement.destination = endpointFor(first, false, destinationSide);
-    }
-    else
-    {
-      // Main-bus branches leave the new last plugin and merges feed the new first.
-      // Auxiliary and sidechain endpoints stay attached to their own processors.
-      if (sourceSide >= 0) replacement.source = endpointFor(first, true, sourceSide);
-      if (destinationSide >= 0) replacement.destination = endpointFor(second, false, destinationSide);
-    }
-    if (!(replacement == edge))
-    {
-      edit.removed.push_back(edge);
-      edit.added.push_back(replacement);
-    }
-  }
-  if (internalChannels != 2 || !signalPath->getGraph().canReplaceConnections(edit.removed, edit.added))
+  if (!ExchangeRouting::plan(first.getNode()->nodeID, exchangePorts(first),
+                             second.getNode()->nodeID, exchangePorts(second), connections, edit)
+      || !signalPath->getGraph().canReplaceConnections(edit.removed, edit.added))
     return {};
   return edit;
 }
 
 PluginField::ExchangePlan PluginField::makeExchangePlan(const PluginComponent& plugin, bool upstream) const
 {
-  if (!plugin.hasInsertHandle()) return {};
+  const auto ports = exchangePorts(plugin);
+  if (!ports.valid()) return {};
   const auto id = plugin.getNode()->nodeID;
-  const auto& port = plugin.getStereoPorts()[static_cast<size_t>(plugin.getMainStereoPort(!upstream))];
+  const auto port = upstream ? ports.input : ports.output;
   const auto connections = signalPath->getConnections();
   std::vector<PluginComponent*> candidates;
   for (const auto& edge : connections)
   {
     const auto anchor = upstream ? edge.destination : edge.source;
-    if (anchor.nodeID != id || (anchor.channelIndex != port.left && anchor.channelIndex != port.right)) continue;
+    if (anchor.nodeID != id || port.side(anchor.channelIndex) < 0) continue;
     const auto peer = upstream ? edge.source : edge.destination;
     auto* neighbour = findPlugin(peer.nodeID);
-    if (neighbour == nullptr || neighbour == &plugin || !neighbour->hasInsertHandle()
+    if (neighbour == nullptr || neighbour == &plugin
         || std::find(candidates.begin(), candidates.end(), neighbour) != candidates.end()) continue;
 
-    const auto stereo = stereoRouteFor(edge, !upstream);
-    if (stereo.size() != 2) continue;
-    const auto& peerPort = neighbour->getStereoPorts()[static_cast<size_t>(neighbour->getMainStereoPort(upstream))];
-    const auto onPeerMainBus = [&](const Connection& channel)
-    {
-      const auto endpoint = upstream ? channel.source : channel.destination;
-      return endpoint.nodeID == peer.nodeID
-          && (endpoint.channelIndex == peerPort.left || endpoint.channelIndex == peerPort.right);
-    };
-    if (std::all_of(stereo.begin(), stereo.end(), onPeerMainBus)) candidates.push_back(neighbour);
+    const auto peerPorts = exchangePorts(*neighbour);
+    const auto peerPort = upstream ? peerPorts.output : peerPorts.input;
+    if (peerPorts.valid() && peerPort.side(peer.channelIndex) >= 0) candidates.push_back(neighbour);
   }
 
   const auto centre = plugin.getBounds().getCentre().toFloat();

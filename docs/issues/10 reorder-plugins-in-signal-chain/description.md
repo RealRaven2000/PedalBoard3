@@ -26,17 +26,20 @@ without manually disconnecting and reconnecting either plugin.
 
 ## Routing behaviour
 
-- An exchange requires a complete stereo connection between the two processors'
-  main stereo buses. Audio input and output devices are unavailable as exchange
+- An exchange requires one audio cable or a complete stereo pair between
+  the processors' main buses. Both processors need a mono or stereo main
+  input and output. Audio input and output devices are unavailable as exchange
   partners. Respect the optional stereo grouping from #7.
 - Apply the new routing in a single validated audio graph update, retaining
   each processor's identity, parameters, presets, mappings and bypass state.
 - Swap the two processors' positions on the canvas and persist the new positions
   with the patch. Recalculate cable routes using the existing #6 logic.
-- Incoming connections to either processor's main stereo input follow the new
-  first processor. Outgoing connections from either processor's main stereo
-  output follow the new last processor. Preserve their original channel
-  assignments, including any individually connected channels.
+- Incoming connections to either processor's main input follow the new
+  first processor. Outgoing connections from either processor's main
+  output follow the new last processor. For a single cable, follow the connected pin on each
+  processor. For example, A right → B mono becomes B mono → A right.
+  Keep the external endpoints unchanged. Reject a swap if a second channel
+  would be lost or merged onto a mono pin.
 - Preserve unrelated connections, auxiliary buses, sidechains and MIDI or
   parameter mappings. Disable exchanges that would create a feedback loop or
   collapse distinct connections into one.
@@ -67,6 +70,8 @@ originally leaves B, it moves to A after the exchange.
 - Confirm the available arrows update when routing or plugin positions change.
 - Verify lateral neighbour preference in a branched chain, incoming and outgoing
   branch handling, preserved channel assignments and unrelated connections.
-- Reject an incomplete stereo connection, duplicate routes or a feedback loop
+- Exchange two mono-only plugins, a mono and a stereo plugin, and stereo
+  plugins joined by one cable. Check left, right and crossed pins in both directions.
+- Reject ambiguous channel pairs, missing pins, duplicate routes or a feedback loop
   without altering the patch.
 - Save and reopen the patch with the exchanged signal flow and layout.
