@@ -496,7 +496,7 @@ void PluginComponent::mouseUp(const MouseEvent& e)
 	if (unpatchMouseDown)
 	{
 		unpatchMouseDown = false;
-		if (!e.mouseWasDraggedSinceMouseDown() && getRoutingHandleAt(e.getPosition(), e.source.isTouch()) == insertHandle)
+		if (getRoutingHandleAt(e.getPosition(), e.source.isTouch()) == insertHandle)
 			findParentComponentOfClass<PluginField>()->quickUnpatch(*this);
 	}
 	if (routingMouseDown)
@@ -1274,7 +1274,12 @@ int PluginComponent::getMainStereoPort(bool output) const
 
 bool PluginComponent::hasInsertHandle() const
 {
-  return getMainStereoPort(false) >= 0 && getMainStereoPort(true) >= 0;
+  const auto eligible = [&](bool output)
+  {
+    const auto* bus = getNode()->getProcessor()->getBus(!output, 0);
+    return getMainStereoPort(output) >= 0 || (bus != nullptr && bus->getNumberOfChannels() == 1);
+  };
+  return eligible(false) && eligible(true);
 }
 
 Point<int> PluginComponent::getRoutingHandleCentre(int index) const
@@ -1401,8 +1406,8 @@ void PluginComponent::paintOverChildren(Graphics& g)
         g.drawEllipse(bounds.expanded(2.0f), 1.0f);
     }
 
-    if (state == Highlight::hovered)
-      g.setColour(Colours::white);
+    if (active)
+      g.setColour(state == Highlight::hovered ? Colours::white : Colours::lightgrey);
     if (idle) g.setColour(Colour(0xff707070));
     drawInsertGlyph(g, bounds);
   };

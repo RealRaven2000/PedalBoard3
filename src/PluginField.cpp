@@ -1009,6 +1009,7 @@ bool PluginField::beginCableDrag(PluginConnection& cable, bool fromOutput, bool 
     return false;
 
   routingTouch = touch;
+  insertShift = ModifierKeys::getCurrentModifiersRealtime().isShiftDown();
   looseOutput = fromOutput;
   const auto fixedEnd = [&](const Connection& edge)
   {
@@ -1024,13 +1025,42 @@ bool PluginField::beginCableDrag(PluginConnection& cable, bool fromOutput, bool 
   return true;
 }
 
+namespace
+{
+  ExchangeRouting::Ports exchangePorts(const PluginComponent&);
+}
+
 PluginField::Route PluginField::makeRoutingDrop(const PluginComponent& plugin, int port) const
 {
   const auto id = plugin.getNode()->nodeID;
   if (port == PluginComponent::insertHandle)
   {
     const auto& route = routeToReplace(port);
-    if (route.size() != 2 || !plugin.hasInsertHandle())
+    const auto ports = exchangePorts(plugin);
+    if (!ports.valid() || route.empty() || route.front().source.nodeID == id
+        || route.front().destination.nodeID == id)
+      return {};
+
+    if (route.size() == 1)
+    {
+      const auto& lead = route.front();
+      const auto connections = signalPath->getConnections();
+      const bool stereo = ports.input.right >= 0 && ports.output.right >= 0;
+      const int preferred = stereo && insertShift ? 1 : 0;
+      for (int attempt = 0; attempt < (stereo ? 2 : 1); ++attempt)
+      {
+        const int side = preferred ^ attempt;
+        const Graph::NodeAndChannel input { id, ports.input.channel(side) };
+        const Graph::NodeAndChannel output { id, ports.output.channel(side) };
+        const bool occupied = std::any_of(connections.begin(), connections.end(),
+          [&](const Connection& edge) { return edge.destination == input || edge.source == output; });
+        if (!occupied)
+          return { { lead.source, input }, { output, lead.destination } };
+      }
+      return {};
+    }
+
+    if (route.size() != 2 || ports.input.right < 0 || ports.output.right < 0)
       return {};
 
     const auto& input = plugin.getStereoPorts()[static_cast<size_t>(plugin.getMainStereoPort(false))];
@@ -1075,13 +1105,14 @@ PluginField::Route PluginField::makeRoutingDrop(const PluginComponent& plugin, i
 
 const PluginField::Route& PluginField::routeToReplace(int port) const
 {
-  return port == PluginComponent::insertHandle && stereoStart.getComponent() != nullptr
+  return port == PluginComponent::insertHandle && (stereoStart.getComponent() != nullptr || draggingConnection != nullptr)
        ? handleInsertRoute : originalRoute;
 }
 
 PluginField::RoutingHighlight PluginField::getRoutingHighlight(const PluginComponent& plugin, int port) const
 {
-  if (routingActive)
+  if (routingActive || (draggingConnection != nullptr && !handleInsertRoute.empty()
+                        && port == PluginComponent::insertHandle))
   {
     if (stereoStart.getComponent() == &plugin && stereoStartPort == port)
       return RoutingHighlight::hovered;
@@ -1136,42 +1167,14 @@ bool PluginField::isInsertCable(const PluginConnection& cable) const
 
 PluginField::RoutingEdit PluginField::makeQuickUnpatchEdit(const PluginComponent& plugin) const
 {
-  if (routingActive || draggingConnection != nullptr || !plugin.hasInsertHandle())
+  if (routingActive || draggingConnection != nullptr)
     return {};
 
-  const auto id = plugin.getNode()->nodeID;
-  const auto connections = signalPath->getConnections();
-  const auto getLeg = [&](bool output) -> Route
-  {
-    const auto& port = plugin.getStereoPorts()[static_cast<size_t>(plugin.getMainStereoPort(output))];
-    const Connection* left = nullptr;
-    const Connection* right = nullptr;
-    for (const auto& cable : connections)
-    {
-      const auto endpoint = output ? cable.source : cable.destination;
-      if (endpoint.nodeID != id || (endpoint.channelIndex != port.left && endpoint.channelIndex != port.right))
-        continue;
-
-      auto*& channel = endpoint.channelIndex == port.left ? left : right;
-      if (channel != nullptr)
-        return {};
-      channel = &cable;
-    }
-    return left != nullptr && right != nullptr ? stereoRouteFor(*left, output) : Route {};
-  };
-
-  const auto incoming = getLeg(false);
-  const auto outgoing = getLeg(true);
-  if (incoming.size() != 2 || outgoing.size() != 2)
+  RoutingEdit edit;
+  const auto connected = [&](const Connection& edge) { return signalPath->getGraph().isConnected(edge); };
+  if (!ExchangeRouting::unpatch(plugin.getNode()->nodeID, exchangePorts(plugin),
+                                signalPath->getConnections(), edit, connected))
     return {};
-
-  RoutingEdit edit { { incoming[0], incoming[1], outgoing[0], outgoing[1] }, {} };
-  for (size_t channel = 0; channel < incoming.size(); ++channel)
-  {
-    const Connection direct { incoming[channel].source, outgoing[channel].destination };
-    if (!signalPath->getGraph().isConnected(direct))
-      edit.added.push_back(direct);
-  }
   if (!signalPath->getGraph().canReplaceConnections(edit.removed, edit.added))
     return {};
   return edit;
@@ -1203,7 +1206,7 @@ bool PluginField::quickUnpatch(PluginComponent& plugin)
     const auto edit = unpatchUndo.edit;
     if (!applyRoutingEdit(edit.removed, edit.added)) return false;
     if (LogFile::getInstance().getIsLogging())
-      LogFile::getInstance().logEvent("Pedalboard", "Repatched " + plugin.getUserName() + " into the stereo route.");
+      LogFile::getInstance().logEvent("Pedalboard", "Repatched " + plugin.getUserName() + " into the audio route.");
     repaint();
     return true;
   }
@@ -1214,7 +1217,7 @@ bool PluginField::quickUnpatch(PluginComponent& plugin)
   // A pre-existing direct connection must survive the inverse edit.
   unpatchUndo = { &plugin, { edit.added, edit.removed }, signalPath->getConnections() };
   if (LogFile::getInstance().getIsLogging())
-    LogFile::getInstance().logEvent("Pedalboard", "Unpatched " + plugin.getUserName() + " from the stereo route.");
+    LogFile::getInstance().logEvent("Pedalboard", "Unpatched " + plugin.getUserName() + " from the audio route.");
   repaint();
   return true;
 }
@@ -1375,6 +1378,24 @@ void PluginField::paintOverChildren(Graphics& graphics)
     return;
   }
   const auto accent = ColourScheme::getInstance().colours[L"Audio Connection"];
+  if ((draggingConnection != nullptr && !handleInsertRoute.empty()) || originalRoute.size() == 1)
+  {
+    if (auto* plugin = dynamic_cast<PluginComponent*>(getPinAt(routePointer.x, routePointer.y)))
+      if (getRoutingHighlight(*plugin, PluginComponent::insertHandle) == RoutingHighlight::hovered)
+      {
+        const auto edit = makeRoutingDrop(*plugin, PluginComponent::insertHandle);
+        const bool fromOutput = draggingConnection != nullptr || looseOutput;
+        const auto drawRing = [&](PluginPinComponent* pin, bool receiving)
+        {
+          if (pin == nullptr) return;
+          graphics.setColour(receiving ? Colours::white : Colour(0xffffad55));
+          graphics.drawEllipse(getLocalArea(pin, pin->getLocalBounds()).toFloat().expanded(2.0f),
+                               receiving ? 2.0f : 1.0f);
+        };
+        drawRing(plugin->getInputPin(edit.front().destination.channelIndex), fromOutput);
+        drawRing(plugin->getOutputPin(edit.back().source.channelIndex), !fromOutput);
+      }
+  }
   if (routingActive && routePointer != routeAnchor)
   {
     auto endpoint = routePointer;
@@ -1461,22 +1482,56 @@ bool PluginField::applyRoutingEdit(const Route& removed, const Route& added)
 void PluginField::addConnection(PluginPinComponent* source, bool connectAll)
 {
   cancelRoutingDrag();
+  // A pin drag normally adds a connection. Only an Insert drop replaces
+  // the existing lead, and only when its destination is unambiguous.
+  if (!connectAll && !source->getParameterPin())
+  {
+    const Graph::NodeAndChannel output { Graph::NodeID(source->getUid()), source->getChannel() };
+    for (const auto& edge : signalPath->getConnections())
+    {
+      if (!(edge.source == output)) continue;
+      if (!handleInsertRoute.empty())
+      {
+        handleInsertRoute.clear();
+        break;
+      }
+      handleInsertRoute.push_back(edge);
+    }
+    routeAnchor = routePointer = getLocalPoint(source, source->getLocalBounds().getCentre());
+  }
   draggingConnection = new PluginConnection(source, nullptr, connectAll);
   draggingConnection->setSize(10, 12);
   addAndMakeVisible(draggingConnection);
   grabKeyboardFocus();
 }
 
+bool PluginField::keyStateChanged(bool)
+{
+  if ((routingActive && originalRoute.size() == 1) || handleInsertRoute.size() == 1)
+  {
+    insertShift = ModifierKeys::getCurrentModifiers().isShiftDown();
+    repaint();
+  }
+  return false;
+}
+
 void PluginField::dragConnection(int x, int y)
 {
   if (routingActive)
   {
+    insertShift = ModifierKeys::getCurrentModifiersRealtime().isShiftDown();
     routePointer = { x, y };
     repaint();
   }
   else if (draggingConnection != nullptr)
   {
     auto position = Point<int>(x, y);
+    if (!handleInsertRoute.empty())
+    {
+      routePointer = position;
+      insertShift = ModifierKeys::getCurrentModifiersRealtime().isShiftDown();
+      repaint();
+    }
     if (auto* pin = dynamic_cast<PluginPinComponent*>(getPinAt(x, y)))
       if (!pin->getDirection() && pin->getParameterPin() == draggingConnection->getParameterConnection())
         position = getLocalPoint(pin, pin->getLocalBounds().getCentre());
@@ -1494,6 +1549,7 @@ void PluginField::releaseConnection(int x, int y)
   auto* pin = dynamic_cast<PluginPinComponent*>(target);
   if (routingActive)
   {
+    insertShift = ModifierKeys::getCurrentModifiersRealtime().isShiftDown();
     Route added;
     auto handle = PluginComponent::noRoutingHandle;
     if (auto* plugin = dynamic_cast<PluginComponent*>(target))
@@ -1517,7 +1573,7 @@ void PluginField::releaseConnection(int x, int y)
     {
       const auto& name = static_cast<PluginComponent*>(target)->getUserName();
       if (committed)
-        LogFile::getInstance().logEvent("Pedalboard", "Inserted " + name + " into the stereo route.");
+        LogFile::getInstance().logEvent("Pedalboard", "Inserted " + name + " into the audio route.");
       else
         LogFile::getInstance().logEvent("Pedalboard", "Could not insert " + name + (removed.empty()
           ? ": no complete stereo route was found at the dragged end."
@@ -1525,6 +1581,23 @@ void PluginField::releaseConnection(int x, int y)
     }
     cancelRoutingDrag();
     return;
+  }
+
+  if (!handleInsertRoute.empty())
+  {
+    if (auto* plugin = dynamic_cast<PluginComponent*>(target))
+    {
+      const auto handle = plugin->getRoutingHandleAt(plugin->getLocalPoint(this, Point<int>(x, y)), routingTouch);
+      if (handle == PluginComponent::insertHandle)
+      {
+        insertShift = ModifierKeys::getCurrentModifiersRealtime().isShiftDown();
+        const auto added = makeRoutingDrop(*plugin, handle);
+        if (!added.empty())
+          applyRoutingEdit(handleInsertRoute, added);
+        cancelRoutingDrag();
+        return;
+      }
+    }
   }
 
   const auto* source = draggingConnection->getSource();

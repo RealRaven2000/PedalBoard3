@@ -70,6 +70,7 @@ class PluginField : public Component,
 	void mouseMove(const MouseEvent&) override { repaint(); }
 	void paintOverChildren(Graphics&) override;
 	bool keyPressed(const KeyPress&) override;
+  bool keyStateChanged(bool) override;
 	void beginStereoDrag(PluginComponent&, int port, bool touch = false);
 	bool beginCableDrag(PluginConnection&, bool fromOutput, bool stereo, bool touch = false);
 	void raiseCable(PluginConnection&);
@@ -267,6 +268,7 @@ class PluginField : public Component,
   Route stereoRouteFor(const Connection&) const;
 	Point<int> portCentre(AudioProcessorGraph::NodeAndChannel, bool output) const;
 	Point<int> routePointer, routeAnchor;
+  bool insertShift = false;
 	Route originalRoute;
 	Route handleInsertRoute;
 	Component::SafePointer<PluginComponent> stereoStart;

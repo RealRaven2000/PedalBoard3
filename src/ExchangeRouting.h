@@ -21,11 +21,51 @@ namespace ExchangeRouting
     bool valid() const { return input.left >= 0 && output.left >= 0; }
   };
 
+  // Match each occupied main input with the corresponding output, even
+  // when the two sides of a stereo processor have different neighbours.
+  template <typename Id, typename Route, typename Edit, typename Connected>
+  bool unpatch(Id id, Ports ports, const Route& cables, Edit& edit, Connected connected)
+  {
+    if (!ports.valid()) return false;
+    using Edge = typename Route::value_type;
+    for (int side = 0; side < 2; ++side)
+    {
+      const Edge* incoming = nullptr;
+      const Edge* outgoing = nullptr;
+      for (const auto& cable : cables)
+      {
+        if (cable.destination.nodeID == id && ports.input.side(cable.destination.channelIndex) == side)
+        {
+          if (incoming != nullptr) return false;
+          incoming = &cable;
+        }
+        if (cable.source.nodeID == id && ports.output.side(cable.source.channelIndex) == side)
+        {
+          if (outgoing != nullptr) return false;
+          outgoing = &cable;
+        }
+      }
+      if (!incoming && !outgoing) continue;
+      if (!incoming || !outgoing) return false;
+      edit.removed.push_back(*incoming);
+      edit.removed.push_back(*outgoing);
+      const Edge direct { incoming->source, outgoing->destination };
+      if (!connected(direct)) edit.added.push_back(direct);
+    }
+    return !edit.removed.empty();
+  }
+
   // Build a proposed edit only. The graph still checks duplicates and cycles.
   template <typename Id, typename Route, typename Edit>
   bool plan(Id a, Ports first, Id b, Ports second, const Route& connections, Edit& edit)
   {
     if (!first.valid() || !second.valid() || a == b) return false;
+
+    // Keep each mono branch on its own side of a split or merge.
+    const bool stereo = first.input.right >= 0;
+    if ((first.output.right >= 0) != stereo || (second.input.right >= 0) != stereo
+        || (second.output.right >= 0) != stereo)
+      return false;
 
     int sources = 0, destinations = 0;
     for (const auto& edge : connections)
