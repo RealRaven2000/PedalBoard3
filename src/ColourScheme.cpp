@@ -25,6 +25,7 @@ using namespace std;
 namespace
 {
   constexpr auto dialogFaceKey = "Dialog Face";
+  constexpr auto pluginTitleKey = "Plugin Title Colour";
 }
 
 ColourScheme::DialogPalette ColourScheme::getDialogPalette() const
@@ -102,6 +103,7 @@ void ColourScheme::loadPreset(const String& name)
 			{
         // Older presets have no Dialog Face. Use the original light blue default.
         colours[dialogFaceKey] = DialogPalette{}.face;
+        colours.erase(pluginTitleKey);
 				forEachXmlChildElement(*rootXml, colour)
 				{
 					if(colour->hasTagName("Colour"))
@@ -115,6 +117,7 @@ void ColourScheme::loadPreset(const String& name)
 							colours[colName] = Colour(tempstr.getHexValue32());
 					}
 				}
+        colours.emplace(pluginTitleKey, colours[L"Text Colour"]);
 				presetName = name;
 			}
 		}
@@ -169,6 +172,7 @@ bool ColourScheme::doesColoursMatchPreset(const String& name)
 			if(rootXml->hasTagName("Pedalboard2ColourScheme"))
 			{
         bool hasDialogFace = false;
+        bool hasPluginTitle = false;
 				forEachXmlChildElement(*rootXml, colour)
 				{
 					if(colour->hasTagName("Colour"))
@@ -180,6 +184,8 @@ bool ColourScheme::doesColoursMatchPreset(const String& name)
 						value = colour->getStringAttribute("value", "FFFFFFFF");
             if (colName == dialogFaceKey)
               hasDialogFace = true;
+            if (colName == pluginTitleKey)
+              hasPluginTitle = true;
 
 						if(colours[colName] != Colour(value.getHexValue32()))
 						{
@@ -189,6 +195,8 @@ bool ColourScheme::doesColoursMatchPreset(const String& name)
 					}
 				}
         if (!hasDialogFace && colours[dialogFaceKey] != DialogPalette{}.face)
+          retval = false;
+        if (!hasPluginTitle && colours[pluginTitleKey] != colours[L"Text Colour"])
           retval = false;
 				presetName = name;
 			}
@@ -215,6 +223,7 @@ ColourScheme::ColourScheme()
 		colours[L"Window Background"] = Colour(0xFFEEECE1);
 		colours[L"Field Background"] = Colour(Colour(0xFFEEECE1).brighter(0.5f));
 		colours[L"Text Colour"] = Colour(0xFF000000);
+    colours[pluginTitleKey] = colours[L"Text Colour"];
 		colours[L"Plugin Border"] = Colour(0xFFB0B0FF);
 		colours[L"Plugin Background"] = Colour(0xFFFFFFFF);
 		colours[L"Audio Connection"] = Colour(0xFFB0B0FF).darker(0.25f);

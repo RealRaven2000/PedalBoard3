@@ -24,8 +24,7 @@
 using namespace std;
 
 //------------------------------------------------------------------------------
-BranchesLAF::BranchesLAF():
-LookAndFeel_V2()
+BranchesLAF::BranchesLAF()
 {
   refreshThemeColours();
 }
@@ -47,8 +46,7 @@ void BranchesLAF::refreshThemeColours()
   setColour(PopupMenu::headerTextColourId, text);
   setColour(PopupMenu::highlightedBackgroundColourId, selection);
   setColour(PopupMenu::highlightedTextColourId, background.overlaidWith(selection).contrasting(text, 0.55f));
-  setColour(AlertWindow::backgroundColourId, background);
-  setColour(AlertWindow::textColourId, text);
+  ColourScheme::getInstance().getDialogPalette().applyAlertColours(*this);
   setColour(ComboBox::buttonColourId, colours[L"Button Colour"]);
   setColour(ComboBox::textColourId, text);
   setColour(TextEditor::backgroundColourId, editorBackground);
@@ -75,115 +73,21 @@ void BranchesLAF::drawButtonBackground(Graphics &g,
 									   bool isMouseOverButton,
 									   bool isButtonDown)
 {
-	Path highlight, shadow;
-	Colour buttonCol = ColourScheme::getInstance().colours[L"Button Colour"];
-	/*GradientBrush grad(backgroundColour.brighter(0.8f),
-					   0.0f,
-					   0.0f,
-					   backgroundColour.darker(0.05f),
-					   0.0f,
-					   (float)(button.getHeight()),
-					   false);*/
-	/*ColourGradient grad(backgroundColour.brighter(0.8f),
-					    0.0f,
-					    0.0f,
-					    backgroundColour.darker(0.05f),
-					    0.0f,
-					    (float)(button.getHeight()),
-					    false);*/
-	ColourGradient grad(buttonCol.brighter(0.8f),
-					    0.0f,
-					    0.0f,
-					    buttonCol.darker(0.05f),
-					    0.0f,
-					    (float)(button.getHeight()),
-					    false);
-
-	g.setColour(Colours::black);
-	g.drawRoundedRectangle(1.0f,
-						   1.0f,
-						   (float)(button.getWidth()-2),
-						   (float)(button.getHeight()-2),
-						   4.0f,
-						   1.0f);
-	//g.setColour(Colour(0xFFEEECE1));
-	//g.setColour(backgroundColour);
-	//g.setBrush(&grad);
-	g.setGradientFill(grad);
-	g.fillRoundedRectangle(1.0f,
-						   1.0f,
-						   (float)(button.getWidth()-2),
-						   (float)(button.getHeight()-2),
-						   4.0f);
-
-	/*g.setColour(Colour(0x08000000));
-	g.fillRoundedRectangle(1.0f,
-						   (float)(button.getHeight()/2),
-						   (float)(button.getWidth()-2),
-						   (float)(button.getHeight()-2),
-						   4.0f);*/
-
-	//Draw mouse over.
-	if(isMouseOverButton)
-	{
-		g.setColour(ColourScheme::getInstance().colours[L"Button Highlight"]);
-		g.drawRoundedRectangle(2.0f,
-							   2.0f,
-							   (float)(button.getWidth()-4),
-							   (float)(button.getHeight()-4),
-							   4.0f,
-							   3.0f);
-	}
-
-	//Draw highlight.
-	highlight.startNewSubPath(2.0f, (float)(button.getHeight()-3));
-	highlight.lineTo(2.0f, 4.0f);
-	highlight.quadraticTo(2.0f, 2.0f, 4.0f, 2.0f);
-	highlight.lineTo((float)(button.getWidth()-3), 2.0f);
-	if(!isButtonDown)
-	{
-		if(!isMouseOverButton)
-			g.setColour(buttonCol.brighter(1.0f).withAlpha(0.69f));
-		else
-			g.setColour(buttonCol.brighter(1.0f).withAlpha(0.38f));
-		g.strokePath(highlight, PathStrokeType(2.0f,
-											   PathStrokeType::curved,
-											   PathStrokeType::rounded));
-	}
-	else
-	{
-		g.setColour(Colour(0x20000000));
-		g.strokePath(highlight, PathStrokeType(1.0f,
-											   PathStrokeType::curved,
-											   PathStrokeType::rounded));
-	}
-
-	//Draw shadow.
-	shadow.startNewSubPath(3.0f, (float)(button.getHeight()-2));
-	shadow.lineTo((float)(button.getWidth()-4),
-				  (float)(button.getHeight()-2));
-	shadow.quadraticTo((float)(button.getWidth()-2),
-						  (float)(button.getHeight()-2),
-						  (float)(button.getWidth()-2),
-						  (float)(button.getHeight()-4));
-	shadow.lineTo((float)(button.getWidth()-2), 3.0f);
-	if(!isButtonDown)
-	{
-		g.setColour(Colour(0x20000000));
-		g.strokePath(shadow, PathStrokeType(1.0f,
-											PathStrokeType::curved,
-											PathStrokeType::rounded));
-	}
-	else
-	{
-		if(!isMouseOverButton)
-			g.setColour(buttonCol.brighter(1.0f).withAlpha(0.69f));
-		else
-			g.setColour(buttonCol.brighter(1.0f).withAlpha(0.38f));
-		g.strokePath(shadow, PathStrokeType(2.0f,
-											PathStrokeType::curved,
-											PathStrokeType::rounded));
-	}
+  if (dynamic_cast<AlertWindow*>(button.getParentComponent()))
+    return AlertTheme::drawButtonBackground(g, button, backgroundColour,
+                                            isMouseOverButton, isButtonDown);
+  const auto& colours = ColourScheme::getInstance().colours;
+  const auto face = colours.at(L"Button Colour");
+  const auto ink = face.contrasting(colours.at(L"Text Colour"), 0.55f);
+  const auto focused = button.hasKeyboardFocus(false);
+  const auto bounds = button.getLocalBounds().toFloat().reduced(focused ? 1.0f : 0.5f);
+  const auto active = isButtonDown || button.getToggleState();
+  const auto fill = active ? face.overlaidWith(colours.at(L"Button Highlight"))
+                           : face.interpolatedWith(ink, isMouseOverButton ? 0.10f : 0.0f);
+  g.setColour(fill);
+  g.fillRoundedRectangle(bounds, 4.0f);
+  g.setColour(ink.withMultipliedAlpha(focused ? 1.0f : 0.48f));
+  g.drawRoundedRectangle(bounds, 4.0f, focused ? 2.0f : 1.0f);
 }
 
 //------------------------------------------------------------------------------
@@ -192,6 +96,9 @@ void BranchesLAF::drawButtonText(Graphics &g,
 								 bool isMouseOverButton,
 								 bool isButtonDown)
 {
+  if (dynamic_cast<AlertWindow*>(button.getParentComponent()))
+    return AlertTheme::drawButtonText(g, button, isMouseOverButton, isButtonDown);
+
 	int inc;
 
 	const auto buttonFont = getTextButtonFont(button, button.getHeight());
@@ -525,7 +432,8 @@ void BranchesLAF::drawLabel(Graphics& g, Label& label)
     {
         const float alpha = label.isEnabled() ? 1.0f : 0.5f;
 
-		g.setColour(ColourScheme::getInstance().colours[L"Text Colour"]);
+    auto& palette = ColourScheme::getInstance().colours;
+    g.setColour(palette[label.getName() == "titleLabel" ? "Plugin Title Colour" : "Text Colour"]);
         g.setFont(label.getFont());
         g.drawFittedText(label.getText(),
                          label.getBorderSize().subtractedFrom(label.getLocalBounds()),
@@ -588,27 +496,35 @@ void BranchesLAF::drawTickBox(Graphics& g,
                               bool isMouseOverButton,
                               bool isButtonDown)
 {
-    const float boxSize = w * 0.7f;
+  const auto& colours = ColourScheme::getInstance().colours;
+  const auto face = colours.at(L"Tick Box Colour");
+  const auto ink = face.contrasting(colours.at(L"Vector Colour"), 0.55f);
+  const auto alpha = isEnabled ? 1.0f : 0.45f;
+  const auto size = jmin(w, h) * 0.8f;
+  const Rectangle<float> box(x + (w - size) * 0.5f, y + (h - size) * 0.5f, size, size);
+  const auto* button = dynamic_cast<Button*>(&component);
+  const bool radio = button != nullptr && button->getRadioGroupId() != 0;
+  const auto radius = radio ? size * 0.5f : 2.0f;
+  g.setColour(face.withMultipliedAlpha(alpha));
+  g.fillRoundedRectangle(box, radius);
+  const bool focus = component.hasKeyboardFocus(false);
+  g.setColour(ink.withMultipliedAlpha(alpha));
+  g.drawRoundedRectangle(box, radius, focus || isMouseOverButton || isButtonDown ? 2.0f : 1.0f);
+  if (!ticked)
+    return;
 
-    drawGlassSphere(g, x, y + (h - boxSize) * 0.5f, boxSize,
-					ColourScheme::getInstance().colours[L"Tick Box Colour"].withMultipliedAlpha(isEnabled ? 1.0f : 0.5f),
-                    isEnabled ? ((isButtonDown || isMouseOverButton) ? 1.1f : 0.5f) : 0.3f);
+  if (radio)
+  {
+    g.fillEllipse(box.reduced(size * 0.23f));
+    return;
+  }
 
-    if(ticked)
-    {
-        Path tick;
-		Colour tempCol = ColourScheme::getInstance().colours[L"Vector Colour"];
-        tick.startNewSubPath(1.5f, 3.0f);
-        tick.lineTo(3.0f, 6.0f);
-        tick.lineTo(6.0f, 0.0f);
-
-		g.setColour(isEnabled ? tempCol : tempCol.withAlpha(0.25f));
-
-        const AffineTransform trans(AffineTransform::scale(w / 9.0f, h / 9.0f)
-                                         .translated(x, y));
-
-        g.strokePath(tick, PathStrokeType(2.5f), trans);
-    }
+  Path tick;
+  tick.startNewSubPath(0.18f, 0.5f);
+  tick.lineTo(0.41f, 0.74f);
+  tick.lineTo(0.82f, 0.24f);
+  tick.applyTransform(AffineTransform::scale(size).translated(box.getX(), box.getY()));
+  g.strokePath(tick, PathStrokeType(size * 0.16f, PathStrokeType::curved, PathStrokeType::rounded));
 }
 
 //------------------------------------------------------------------------------

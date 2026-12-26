@@ -30,6 +30,13 @@ struct ColourScheme
   public:
   struct DialogPalette
   {
+    void applyAlertColours(LookAndFeel& theme) const
+    {
+      theme.setColour(AlertWindow::backgroundColourId, face);
+      theme.setColour(AlertWindow::textColourId, ink);
+      theme.setColour(AlertWindow::outlineColourId, border);
+    }
+
     Colour face { 0xffe8f1f4 };
     Colour section { 0xfff8fbfc };
     Colour field { 0xffffffff };

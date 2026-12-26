@@ -21,9 +21,10 @@
 #define BRANCHESLAF_H_
 
 #include "../JuceLibraryCode/JuceHeader.h"
+#include "AlertTheme.h"
 
 ///	LookAndFeel class implementing some different buttons.
-class BranchesLAF : public LookAndFeel_V2
+class BranchesLAF : public AlertTheme<LookAndFeel_V2>
 {
   public:
 	///	Constructor.

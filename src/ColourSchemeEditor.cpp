@@ -35,12 +35,15 @@
 
 using namespace std;
 
-class ColourSchemeEditor::EditorLookAndFeel final : public LookAndFeel_V4
+#include "AlertTheme.h"
+
+class ColourSchemeEditor::EditorLookAndFeel final : public AlertTheme<LookAndFeel_V4>
 {
 public:
   void setPalette(const ::ColourScheme::DialogPalette& newPalette)
   {
     palette = newPalette;
+    palette.applyAlertColours(*this);
     setColour(PopupMenu::backgroundColourId, palette.field);
     setColour(PopupMenu::textColourId, palette.ink);
     setColour(PopupMenu::highlightedBackgroundColourId, palette.selection);

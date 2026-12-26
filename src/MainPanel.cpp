@@ -75,7 +75,9 @@ public:
   }
 };
 
-class FlatDialogLookAndFeel : public LookAndFeel_V2
+#include "AlertTheme.h"
+
+class FlatDialogLookAndFeel : public AlertTheme<LookAndFeel_V2>
 {
 public:
   explicit FlatDialogLookAndFeel(ColourScheme::DialogPalette colours = {})
@@ -86,6 +88,7 @@ public:
   void applyPalette(const ColourScheme::DialogPalette& colours)
   {
     palette = colours;
+    palette.applyAlertColours(*this);
     ink = palette.ink;
     border = palette.border;
     line = palette.line;
@@ -146,8 +149,11 @@ public:
 
   Font getTextButtonFont(TextButton&, int) override { return Font(15.0f); }
 
-  void drawButtonBackground(Graphics& g, Button& button, const Colour&, bool hovered, bool down) override
+  void drawButtonBackground(Graphics& g, Button& button, const Colour& colour, bool hovered, bool down) override
   {
+    if (dynamic_cast<AlertWindow*>(button.getParentComponent()))
+      return AlertTheme::drawButtonBackground(g, button, colour, hovered, down);
+
     const auto bounds = button.getLocalBounds().toFloat().reduced(0.5f);
     const auto alpha = button.isEnabled() ? 1.0f : 0.48f;
     g.setColour((hovered || down ? palette.hover : palette.field).withAlpha(alpha));
@@ -156,8 +162,11 @@ public:
     g.drawRoundedRectangle(bounds, 4.0f, button.hasKeyboardFocus(false) ? 2.0f : 1.0f);
   }
 
-  void drawButtonText(Graphics& g, TextButton& button, bool, bool) override
+  void drawButtonText(Graphics& g, TextButton& button, bool hovered, bool down) override
   {
+    if (dynamic_cast<AlertWindow*>(button.getParentComponent()))
+      return AlertTheme::drawButtonText(g, button, hovered, down);
+
     g.setColour(ink.withAlpha(button.isEnabled() ? 1.0f : 0.48f));
     g.setFont(getTextButtonFont(button, button.getHeight()));
     g.drawText(button.getButtonText(), button.getLocalBounds(), Justification::centred);
