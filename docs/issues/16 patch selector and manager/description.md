@@ -36,9 +36,8 @@ Use four icon-only buttons across the top of the panel, in the following order. 
 4. Click *OK* or press Enter to update the selected row and main selector together. Keep the same patch active and the manager open.
 5. Esc in the field restores the original name and clears the text selection. A second Esc closes the manager. Closing with *Done* discards any unconfirmed rename.
 
-## Mono test workflow
+## Create and edit Board B
 
-Start with the default board, click *Copy patch*, open the gear, rename the copy *Mono test* and confirm with *OK*. Change its routing to mono and adjust a plug-in setting. Search for the original and verify that its routing and settings are intact. Switch back to *Mono test* and verify that its 
-edits persist. Both patches must be available in the same patch set without opening another file.
+Start with the default board. Click *Copy patch*, rename the selected copy *Board B* and confirm with *OK*. Close the manager and choose *Board B* from the bottom selector. Change a connection and adjust a plug-in setting. Switch back to the original and verify that its routing and settings are intact. Return to *Board B* and verify that both edits persist. Both patches must be available in the same patch set without opening another file.
 
 [Interactive mockup](https://realraven2000.github.io/PedalBoard3/patch-selector/)

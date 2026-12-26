@@ -90,7 +90,7 @@
           <button class="active">01     Default</button>
           <button>02     Clean chorus</button>
           <button>03     Tape echo</button>
-          <button>04     Mono test</button>
+          <button>04     Board B</button>
           <button>05     Clean rhythm</button>
           <button>06     Lead delay</button>
         </div>
@@ -112,7 +112,7 @@
   const byId = id => document.getElementById(id);
   const patches = Array.from(byId('list').children, row => ({
     name: row.textContent.slice(2).trim(),
-    routing: row.textContent.includes('Mono test') ? 'Mono' : 'Stereo',
+    routing: row.textContent.includes('Board B') ? 'Mono' : 'Stereo',
     gain: 50
   }));
   let current = 0;
