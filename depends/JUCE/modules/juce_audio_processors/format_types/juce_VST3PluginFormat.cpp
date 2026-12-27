@@ -1436,6 +1436,31 @@ struct VST3PluginWindow : public AudioProcessorEditor,
     {
         if (incomingView != nullptr && newSize != nullptr && incomingView == view)
         {
+           #if JUCE_WINDOWS
+            // During a DPI change getSize() may still report the old pixel size
+            // until onSize() acknowledges the plug-in's request.
+            if (pluginHandle != nullptr && ! recursiveResize)
+            {
+                const ScopedValueSetter<bool> guard (recursiveResize, true);
+                auto requested = *newSize;
+                ViewRect current;
+                const auto needsUpdate = view->getSize (&current) != kResultTrue
+                                      || current.getWidth() != requested.getWidth()
+                                      || current.getHeight() != requested.getHeight();
+
+                resizeWithRect (*this, requested, nativeScaleFactor);
+               #if JUCE_WIN_PER_MONITOR_DPI_AWARE
+                setThreadDPIAwarenessForWindow (pluginHandle);
+               #endif
+                SetWindowPos (pluginHandle, nullptr, 0, 0, requested.getWidth(), requested.getHeight(),
+                              SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE);
+
+                if (needsUpdate)
+                    view->onSize (&requested);
+
+                return kResultTrue;
+            }
+           #endif
             resizeWithRect (embeddedComponent, *newSize, nativeScaleFactor);
             setSize (embeddedComponent.getWidth(), embeddedComponent.getHeight());
 
