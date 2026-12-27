@@ -226,7 +226,7 @@ ColourScheme::ColourScheme()
     colours[pluginTitleKey] = colours[L"Text Colour"];
 		colours[L"Plugin Border"] = Colour(0xFFB0B0FF);
 		colours[L"Plugin Background"] = Colour(0xFFFFFFFF);
-		colours[L"Audio Connection"] = Colour(0xFFB0B0FF).darker(0.25f);
+		colours[L"Audio Connection"] = Colour(0xFFFFB512);
 		colours[L"Parameter Connection"] = Colour(0xFFFFD3B3).darker(0.25f);
 		colours[L"Button Colour"] = Colour(0xFFEEECE1);
 		colours[L"Button Highlight"] = Colour(0xB0B0B0FF);
