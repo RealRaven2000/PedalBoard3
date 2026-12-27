@@ -7,7 +7,8 @@ class FlatControlButton final : public Button
 {
 public:
   enum class Kind { edit, midi, bypass, play, returnToZero, previousPatch, nextPatch,
-                    exchangeLeft, exchangeRight, newPreset, savePreset, deletePreset, tapTempo };
+                    exchangeLeft, exchangeRight, newPreset, savePreset, deletePreset, undoPreset,
+                    copy, tapTempo };
 
   FlatControlButton(const String& name, const String& tooltip, Kind type)
     : Button(name), kind(type)
@@ -49,6 +50,11 @@ public:
         normal = makeIcon("<path d='M4 12h16 M13 5l7 7-7 7' fill='none' stroke='#000000' "
                           "stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'/>");
         break;
+      case Kind::copy:
+        normal = makeIcon("<path d='M15 7V3H4v13h4 M9 8h11v13H9z' "
+                          "fill='none' stroke='#000000' stroke-width='2' "
+                          "stroke-linecap='round' stroke-linejoin='round'/>");
+        break;
       case Kind::newPreset:
         normal = makeIcon("<path d='M5 3h9l5 5v13H5z M14 3v6h5 M9 15h6 M12 12v6' "
                           "fill='none' stroke='#000000' stroke-width='1.7' "
@@ -57,6 +63,11 @@ public:
       case Kind::savePreset:
         normal = makeIcon("<path d='M4 3h13l3 3v15H4z M8 3v6h8V3 M8 21v-8h8v8' "
                           "fill='none' stroke='#000000' stroke-width='1.7' "
+                          "stroke-linecap='round' stroke-linejoin='round'/>");
+        break;
+      case Kind::undoPreset:
+        normal = makeIcon("<path d='M9 4L3 10L9 16 M3 10H14a6 6 0 0 1 0 12H9' "
+                          "fill='none' stroke='#000000' stroke-width='1.8' "
                           "stroke-linecap='round' stroke-linejoin='round'/>");
         break;
       case Kind::deletePreset:
@@ -76,7 +87,8 @@ public:
     const bool tap = kind == Kind::tapTempo;
     const bool transport = kind == Kind::play || kind == Kind::returnToZero || patch || tap;
     const bool exchange = kind == Kind::exchangeLeft || kind == Kind::exchangeRight;
-    const bool toolbar = kind == Kind::newPreset || kind == Kind::savePreset || kind == Kind::deletePreset;
+    const bool toolbar = kind == Kind::newPreset || kind == Kind::savePreset
+                      || kind == Kind::deletePreset || kind == Kind::undoPreset || kind == Kind::copy;
     const auto background = colours[transport ? L"Window Background" : L"Plugin Background"];
     auto ink = background.contrasting(colours[L"Text Colour"], 0.55f);
     const auto bounds = getLocalBounds().toFloat();

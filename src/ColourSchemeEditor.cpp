@@ -135,6 +135,11 @@ ColourSchemeEditor::ColourSchemeEditor ()
 
     //[UserPreSize]
 
+  undoButton.reset(new FlatControlButton("undoButton", "Undo all unsaved colour changes",
+                                         FlatControlButton::Kind::undoPreset));
+  addAndMakeVisible(*undoButton);
+  undoButton->addListener(this);
+  rememberPreset();
   colourSelector->setOutlineThickness(1);
   colourSelector->setRowHeight(25);
   updateAppearance();
@@ -230,6 +235,8 @@ void ColourSchemeEditor::resized()
   toolbar.removeFromRight(7);
   newButton->setBounds(toolbar.removeFromRight(32));
   toolbar.removeFromRight(7);
+  undoButton->setBounds(toolbar.removeFromRight(32));
+  toolbar.removeFromRight(7);
   presetSelector->setBounds(toolbar);
   area.removeFromTop(10);
   colourSelector->setBounds(area.removeFromLeft(jmin(215, area.getWidth() / 3)));
@@ -245,9 +252,21 @@ void ColourSchemeEditor::comboBoxChanged(ComboBox* changed)
   const auto name = presetSelector->getText();
   if (!scheme.getPresets().contains(name)) return;
   scheme.loadPreset(name);
+  rememberPreset();
+  deleteButton->setEnabled(presetSelector->getNumItems() > 1);
+  refreshPalette();
+}
+
+void ColourSchemeEditor::rememberPreset()
+{
+  savedColours = ColourScheme::getInstance().colours;
+  undoButton->setEnabled(false);
+}
+
+void ColourSchemeEditor::refreshPalette()
+{
   colourSelector->updateContent();
   selectedRowsChanged(colourSelector->getSelectedRow());
-  deleteButton->setEnabled(presetSelector->getNumItems() > 1);
   updateAppearance();
   sendChangeMessage();
 }
@@ -308,6 +327,13 @@ void ColourSchemeEditor::buttonClicked(Button* button)
 {
   colourEditor->dispatchPendingMessages();
   auto& scheme = ColourScheme::getInstance();
+  if (button == undoButton.get())
+  {
+    scheme.colours = savedColours;
+    undoButton->setEnabled(false);
+    refreshPalette();
+    return;
+  }
   auto name = presetSelector->getText().trim();
   const auto existing = scheme.getPresets();
   if (button == newButton)
@@ -369,6 +395,7 @@ bool ColourSchemeEditor::saveScheme(const String& name)
   for (int i = 0; i < presets.size(); ++i)
     presetSelector->addItem(presets[i], i + 1);
   presetSelector->setText(name, dontSendNotification);
+  rememberPreset();
   deleteButton->setEnabled(presets.size() > 1);
   return true;
 }
@@ -383,6 +410,7 @@ void ColourSchemeEditor::changeListenerCallback(ChangeBroadcaster* source)
   const auto colour = colourEditor->getCurrentColour();
   if (item->second == colour) return;
   item->second = colour;
+  undoButton->setEnabled(colours != savedColours);
   colourSelector->updateContent();
   updateAppearance();
   sendChangeMessage();
@@ -413,6 +441,7 @@ void ColourSchemeEditor::updateAppearance()
       slider->setColour(Slider::textBoxHighlightColourId, palette.selection);
       slider->repaint();
     }
+  undoButton->repaint();
   newButton->repaint();
   saveButton->repaint();
   deleteButton->repaint();

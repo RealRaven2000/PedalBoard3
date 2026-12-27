@@ -24,6 +24,7 @@
 
 //[Headers]     -- You can add your own extra header files here --
 #include "../JuceLibraryCode/JuceHeader.h"
+#include <map>
 //[/Headers]
 
 
@@ -87,6 +88,10 @@ private:
   std::unique_ptr<EditorLookAndFeel> editorLookAndFeel;
   void updateAppearance();
   bool saveScheme(const String& name);
+  std::unique_ptr<Button> undoButton;
+  std::map<String, Colour> savedColours;
+  void rememberPreset();
+  void refreshPalette();
   int editedRow = -1;
 
     //[/UserVariables]
