@@ -1,0 +1,435 @@
+body {
+  margin: 0;
+  background: white;
+  --bar-height: max(54px, 2.5rem);
+  color: #344356;
+  font: 1rem/1.6 "Segoe UI Variable", "Segoe UI", system-ui, sans-serif;
+  --rule: 1px solid #d5e0ea;
+}
+
+html {
+  scroll-padding-top: calc(var(--help-offset, 6rem) + 1rem);
+}
+
+#page {
+  background: inherit;
+  width: min(92%, 72rem);
+  margin: 0 auto 2rem;
+  display: grid;
+  grid-template-columns: 13rem minmax(0, 1fr);
+  gap: 1.5rem 2rem;
+}
+
+#header, #footer {
+  grid-column: 1 / -1;
+}
+
+#header {
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.25rem 1rem;
+  min-height: var(--bar-height);
+  padding-block: 1.25rem 1rem;
+  background: inherit;
+  border-bottom: var(--rule);
+}
+
+/* Keep the grid row stable as the header shrinks. */
+#header.compact {
+  padding-block: 0.25rem;
+  margin-bottom: 1.75rem;
+}
+
+#header.compact h1 {
+  font-size: 1.35rem;
+}
+
+#header nav {
+  display: flex;
+  gap: 0.4rem;
+  margin-left: auto;
+  font-size: 0.9rem;
+}
+
+#header nav > * {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  background: light-dark(#edf4fa, #2b4056);
+  border-radius: 0.45rem;
+  text-decoration: none;
+}
+
+#header nav svg {
+  width: 24px;
+  height: 24px;
+  fill: currentColor;
+}
+
+#header nav a:hover {
+  background: light-dark(#d7e8f7, #395673);
+}
+
+#header nav span {
+  opacity: 0.55;
+}
+
+@media (max-width: 52rem) {
+  #header h1 {
+    flex-basis: 100%;
+    font-size: 1.5rem;
+    min-height: 1.875rem;
+  }
+
+  #header nav {
+    margin-left: 0;
+  }
+}
+
+#index {
+  position: sticky;
+  top: calc(var(--help-offset, 6rem) + 1rem);
+  max-height: calc(100vh - var(--help-offset, 6rem) - 2rem);
+  overflow-y: auto;
+  padding-right: 1.5rem;
+  border-right: var(--rule);
+  align-self: start;
+}
+
+#index p {
+  margin: 0 0 0.25rem;
+}
+
+#index .indexSubLinks {
+  margin-left: 1rem;
+  font-size: 0.9rem;
+}
+
+#content {
+  min-width: 0;
+}
+
+#content > :first-child {
+  margin-top: 0;
+}
+
+#footer {
+  border-top: var(--rule);
+  font-size: 0.9rem;
+  color: #53677c;
+}
+
+h1, h2, h3 {
+  color: #234461;
+  line-height: 1.25;
+  font-weight: 600;
+}
+
+h1 {
+  margin: 0;
+  font-size: 2rem;
+  letter-spacing: -0.025em;
+}
+
+h2 {
+  margin: 2rem 0 0.75rem;
+  font-size: 1.5rem;
+}
+
+a {
+  color: #15598a;
+  text-underline-offset: 0.18em;
+}
+
+#index a {
+  display: block;
+  padding-inline: 0.55rem;
+  border-radius: 0.3rem;
+  text-decoration: none;
+}
+
+#index a[aria-current="page"] {
+  background: #15598a;
+  color: white;
+  font-weight: 600;
+}
+
+#index a:hover, #index a:focus-visible {
+  text-decoration: underline;
+}
+
+img {
+  max-width: 100%;
+  height: auto;
+}
+
+@media (max-width: 44rem) {
+  #page {
+    display: flex;
+    flex-direction: column;
+  }
+
+  #index {
+    position: static;
+    max-height: none;
+    order: 1;
+    border-right: 0;
+    border-top: var(--rule);
+    padding: 1rem 0 0;
+    align-self: stretch;
+  }
+}
+
+.font-controls {
+  display: flex;
+  gap: 4px;
+  padding: 4px;
+  background: white;
+  border: var(--rule);
+  border-radius: 10px;
+}
+
+.font-controls button {
+  min-width: 44px;
+  min-height: 44px;
+  border: 0;
+  border-radius: 6px;
+  background: #edf4fa;
+  color: #234461;
+  font: 600 1rem "Segoe UI", system-ui, sans-serif;
+  cursor: pointer;
+}
+
+.font-controls button:enabled:hover {
+  background: #d7e8f7;
+}
+
+.font-controls button:focus-visible {
+  outline: 2px solid #15598a;
+}
+
+.font-controls button:disabled {
+  color: #667789;
+  cursor: default;
+}
+
+.font-controls[hidden] {
+  display: none;
+}
+
+.themeToggle {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 0.4em;
+  color: light-dark(#28364d, #f0f3f8);
+  font-size: 0.85em;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+#darkMode {
+  position: absolute;
+  opacity: 0;
+}
+
+.themeTrack {
+  display: flex;
+  align-items: center;
+  box-sizing: border-box;
+  inline-size: 1.9em;
+  block-size: 1.1em;
+  padding-inline: 0.14em;
+  border: 1px solid light-dark(#7d8798, #a6c5ff);
+  border-radius: 1em;
+  background-color: light-dark(#e6ebf4, #a6c5ff);
+}
+
+.themeTrack::before {
+  content: "";
+  inline-size: 0.65em;
+  block-size: 0.65em;
+  border-radius: 50%;
+  background-color: #3a4c65;
+}
+
+#darkMode:checked + .themeTrack {
+  justify-content: flex-end;
+}
+
+.themeState {
+  display: grid;
+}
+
+.themeState > span {
+  grid-area: 1 / 1;
+}
+
+#darkMode:not(:checked) ~ .themeState [data-theme="dark"],
+#darkMode:checked ~ .themeState [data-theme="light"] {
+  visibility: hidden;
+}
+
+#darkMode:focus-visible + .themeTrack {
+  outline: 2px solid light-dark(#416aaa, #9bbaf0);
+  outline-offset: 2px;
+}
+
+.themeToggle {
+  padding-inline: 0.5rem;
+}
+
+@media (max-width: 23rem) {
+  .themeState {
+    display: none;
+  }
+
+}
+
+:root[data-mode="dark"] {
+  color-scheme: dark;
+}
+
+:root[data-mode="dark"] body {
+  --rule: 1px solid #405367;
+  background: #141d27;
+  color: #dce5ef;
+}
+
+:root[data-mode="dark"] :is(h1, h2, h3) {
+  color: #e2efff;
+}
+
+:root[data-mode="dark"] a {
+  color: #93ceff;
+}
+
+:root[data-mode="dark"] #footer {
+  color: #b6c7d9;
+}
+
+:root[data-mode="dark"] .font-controls {
+  background: #192532;
+}
+
+:root[data-mode="dark"] button {
+  background: #2b4056;
+  color: #edf6ff;
+}
+
+:root[data-mode="dark"] button:enabled:hover {
+  background: #395673;
+}
+
+:root[data-mode="dark"] button:disabled {
+  color: #a4b7ca;
+}
+
+:root[data-mode="dark"] button:focus-visible {
+  outline-color: #93ceff;
+}
+
+.screenshot {
+  border-radius: 8px;
+  outline: 1px solid light-dark(#aabccc, #647e98);
+  box-shadow: 0 4px 12px rgb(10 32 54 / 16%),
+              0 1px 3px rgb(10 32 54 / 12%);
+}
+
+.screenshot-preview {
+  display: block;
+  width: fit-content;
+  max-width: min(100%, 620px);
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: zoom-in;
+}
+
+.screenshot-preview img {
+  display: block;
+}
+
+.screenshot-preview:focus-visible {
+  outline: 2px solid #428ac0;
+  outline-offset: 4px;
+}
+
+.screenshot-viewer {
+  width: max-content;
+  max-width: 90%;
+  max-height: 92vh;
+  padding: 0;
+  border: 0;
+  background: Canvas;
+  cursor: zoom-out;
+}
+
+.screenshot-viewer::backdrop {
+  background: rgb(5 15 26 / 78%);
+}
+
+.screenshot-viewer img {
+  display: block;
+  max-width: 100%;
+}
+
+.screenshot-viewer button {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border: 1px solid rgb(255 255 255 / 65%);
+  border-radius: 50%;
+  background: rgb(10 24 38 / 62%);
+  color: white;
+  font: 400 26px/1 "Segoe UI", sans-serif;
+  cursor: pointer;
+  transition: background-color 120ms ease;
+}
+
+.screenshot-viewer button:hover,
+.screenshot-viewer button:focus-visible {
+  background: #0a1826;
+  border-color: white;
+  outline: 2px solid white;
+  outline-offset: 1px;
+}
+
+.plugin-controls {
+  list-style: none;
+  padding-left: 0;
+}
+
+.plugin-controls li {
+  position: relative;
+  padding-left: 2em;
+  margin-bottom: 0.6em;
+}
+
+.plugin-controls svg,
+.plugin-controls .control-icon {
+  position: absolute;
+  left: 0;
+  top: 0.05em;
+  width: 1.5em;
+  height: 1.5em;
+}
+
+.control-icon {
+  width: 1.5em;
+  height: 1.5em;
+  vertical-align: middle;
+}
+
+:root[data-mode="dark"] .control-icon {
+  filter: invert(1);
+}

@@ -1,0 +1,540 @@
+<!DOCTYPE HTML PUBLIC "-//W3C//DTD HTML 4.01 Transitional//EN">
+
+<html>
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PedalBoard3 Help: Getting Started</title>
+<meta name="keywords" content="Pedalboard 2">
+
+<link rel="Stylesheet" href="style.css" type="text/css" title="Default" media="screen">
+</head>
+
+<body>
+  <div class="font-controls" role="group" aria-label="Reading preferences" hidden>
+    <label class="themeToggle">
+      <input type="checkbox" role="switch" id="darkMode"
+        aria-label="Dark mode">
+      <span class="themeTrack" aria-hidden="true"></span>
+      <span class="themeState" aria-hidden="true">
+        <span data-theme="light">Light mode</span>
+        <span data-theme="dark">Dark mode</span>
+      </span>
+    </label>
+    <button type="button" aria-label="Decrease text size"
+      title="Decrease text size">A&minus;</button>
+    <button type="button" aria-label="Increase text size"
+      title="Increase text size">A+</button>
+  </div>
+  <script defer src="font-size.js"></script>
+  <script defer src="screenshots.js"></script>
+
+<div ID="page">
+
+<div ID="header">
+<h1>PedalBoard3 Help</h1>
+</div>
+
+<div ID="index">
+	<p class="indexLinks"><a href="index.html">Introduction</a></p>
+	<p class="indexLinks"><a href="getting-started.html">Getting Started</a></p>
+	<p class="indexLinks"><a href="plugins.html">Plugins</a></p>
+    <p class="indexSubLinks"><a href="plugin-selector.html">- Plugin Selector</a></p>
+		<p class="indexSubLinks"><a href="plugin-presets.html">- Plugin Presets</a></p>
+	<p class="indexLinks"><a href="midi-mappings.html">MIDI Mappings</a></p>
+	<p class="indexLinks"><a href="osc-mappings.html">OSC Mappings</a></p>
+		<p class="indexSubLinks"><a href="osc-primer.html">- OSC Primer</a></p>
+	<p class="indexLinks"><a href="application-mappings.html">Application Mappings</a></p>
+	<p class="indexLinks"><a href="patches.html">Patches</a></p>
+  <p class="indexLinks"><a href="layout-tools.html">Layout Tools</a></p>
+	<p class="indexLinks"><a href="pedalboard-files.html">Pedalboard Files</a></p>
+	<p class="indexLinks"><a href="misc-settings.html">Misc Settings</a></p>
+	<p class="indexLinks"><a href="colour-schemes.html">Colour Schemes</a></p>
+	<p class="indexLinks"><a href="built-in-processors.html">Built-in Processors</a></p>
+		<p class="indexSubLinks"><a href="component-level.html">- Level</a></p>
+		<p class="indexSubLinks"><a href="component-output-toggle.html">- Output Toggle</a></p>
+		<p class="indexSubLinks"><a href="component-file-player.html">- File Player</a></p>
+		<p class="indexSubLinks"><a href="component-vu-meter.html">- VU Meter</a></p>
+		<p class="indexSubLinks"><a href="component-audio-recorder.html">- Audio Recorder</a></p>
+		<p class="indexSubLinks"><a href="component-metronome.html">- Metronome</a></p>
+		<p class="indexSubLinks"><a href="component-looper.html">- Looper</a></p>
+</div>
+
+<div ID="content">
+  <p>PedalBoard 2 reference. Some controls have changed in PedalBoard3.</p>
+	<h2>Getting Started</h2>
+
+	<p>
+		Assuming this is the first time you've used the app, there are a few
+		things you'll want to setup before you can get the most out of it:
+	</p>
+
+	<ul>
+		<li>
+			<a href="getting-started.html#AudioSettings">Audio Settings</a>
+		</li>
+		<li>
+			<a href="getting-started.html#PluginList">Plugin List</a>
+		</li>
+		<li>
+			<a href="getting-started.html#YourFirstPatch">Your First Patch</a>
+      <ul>
+        <li><a href="#insert">Insert a plug-in</a></li>
+        <li><a href="#mono-insert">Insert and unpatch a mono cable</a></li>
+        <li><a href="#unpatch">Unpatch and undo</a></li>
+        <li><a href="#bus-order">Change the order of plug-ins on a bus</a></li>
+        <li><a href="#reroute">Move or unplug a cable</a></li>
+      </ul>
+		</li>
+		<li>
+			<a href="getting-started.html#ABasicMIDIMapping">A Basic MIDI Mapping</a>
+		</li>
+		<li>
+			<a href="getting-started.html#SwitchingBetweenPatches">Switching Between Patches</a>
+		</li>
+	</ul>
+	
+	<h2><a name="AudioSettings"></a>Audio Settings</h2>
+
+	<p>
+		To start off, you should check your audio settings are set up the way
+		you want. The Audio Settings dialog can be accessed from the Options
+		menu:
+	</p>
+	
+	<p>
+		<img class="screenshot" src="images/Options-AudioSettings.png" alt="Audio Settings entry in the Options menu"/>
+	</p>
+
+	<p>
+		The available options are fairly standard, and should be familiar to you
+		from other apps.
+	</p>
+	
+	<p>
+		<img class="screenshot" src="images/AudioSettings.png" alt="Audio Settings dialog"/>
+	</p>
+
+	<p>
+		Given that the Pedalboard is intended for realtime use, I'd recommend a
+		buffer size no more than 256 samples (this'll give you a total latency
+		of about 10ms). On Windows, you're probably better off going with your
+		soundcard's ASIO drivers, as they have traditionally had better low
+		latency performance. On OSX the standard CoreAudio drivers should be
+		fine.
+	</p>
+
+	<p>
+		The test button will send a short sine tone to your soundcard's output
+		so you can check everything's working correctly. Also note that
+		(although it's not shown here), you can select multiple MIDI inputs
+		if your system has more than one interface.
+	</p>
+
+	<h2><a name="PluginList"></a>Plugin List</h2>
+
+	<p>
+		Next you'll want to tell the app where to find your plugins. This is
+		done from the Plugin List dialog, which can again be accessed from
+		the Options menu:
+	</p>
+	
+	<p>
+		<img class="screenshot" src="images/Options-PluginList.png" alt="Plugin List entry in the Options menu"/>
+	</p>
+
+	<p>
+		Here you'll see a list of all the available plugins on your system,
+		along with some useful metadata (of course, at the moment, all you can
+		see is the Pedalboard's built-in processors).
+	</p>
+	
+	<p>
+		<img class="screenshot" src="images/PluginList.png" alt="Plugin List dialog"/>
+	</p>
+
+	<p>
+		To add your own plugins, click the <em>Options...</em> button, and
+		select <em>Scan for new or Updated VST plugins...</em> (note: OSX
+		users will also have an option to scan for AudioUnit plugins).
+	</p>
+	
+	<p>
+		<img class="screenshot" src="images/PluginList-Scan1.png" width="360" alt="Plugin List Scan for Plugins menu entry"/>
+	</p>
+
+	<p>
+		This will bring up the following window, where you can add and remove
+		plugin directories with the <em>+</em> and <em>-</em> buttons.
+	</p>
+	
+	<p>
+		<img class="screenshot" src="images/PluginList-Scan2.png" width="480" alt="Plugin List Scan folders dialog"/>
+	</p>
+
+	<p>
+		Clicking <em>Scan</em> will then attempt to load all the plugins it
+		finds in the directories you selected, one after the other, in order
+		to check that they are valid plugins. Once the scan is complete you
+		should see all your plugins listed in the <em>Available Plugins</em>
+		window.
+	</p>
+
+	<h2><a name="YourFirstPatch"></a>Your First Patch</h2>
+
+	<p>
+		Now that the app knows where to find your plugins, you can go ahead and
+		use them in a patch. All Pedalboard patches start off looking like this:
+	</p>
+	
+	<p>
+		<img class="screenshot" src="images/NewPatch.png" alt="New patch"/>
+	</p>
+
+	<p>
+		Double-click an empty spot on the board to open the
+    <a href="plugin-selector.html">Plugin Selector</a>. You can start typing
+    straight away or click a manufacturer to browse its plug-ins.
+	</p>
+	
+	<p>
+		<img class="screenshot" src="images/PluginSelection.png" alt="Plugin Selector grouped by manufacturer"/>
+	</p>
+
+	<p>
+    Click a plug-in name to add it to the patch. Inputs are on the left
+    and outputs are on the right. The first three controls below run from
+    left to right along the bottom of the plug-in.
+  </p>
+
+  <ul class="plugin-controls">
+    <li>
+      <svg viewBox="0 0 24 24" aria-hidden="true">
+        <text x="12" y="19" text-anchor="middle" fill="currentColor"
+          font-family="Arial, sans-serif" font-weight="bold" font-size="24">e</text>
+      </svg>
+      <em>Edit</em> opens the plug-in's editor. See
+      <a href="plugin-presets.html#PresetToolbar">where to find presets</a>.
+    </li>
+    <li>
+      <img class="control-icon" src="images/midi.svg" alt="">
+      <em>Mappings</em> opens the plug-in's mappings window.
+    </li>
+    <li>
+      <img class="control-icon" src="images/bypass.svg" alt="">
+      <em>Bypass</em> switches the effect off or back on while keeping
+      the plug-in in the patch.
+    </li>
+    <li>
+      <svg viewBox="0 0 24 24" aria-hidden="true">
+        <path d="M7 7L17 17M17 7L7 17" stroke="currentColor"
+          stroke-width="4" stroke-linecap="round"/>
+      </svg>
+      <em>Delete</em> is in the top-right corner. Click it to remove the
+      plug-in from the patch.
+    </li>
+  </ul>
+  <p>
+		<img class="screenshot" src="images/DecapitatorProcessor.png" alt="Decapitator plugin processor"/>
+	</p>
+  <p>
+    Click <em>Edit</em> to open Decapitator. Click the screenshot to zoom in.
+  </p>
+  <p>
+    <img class="screenshot" src="images/DecapitatorEditor.png" width="480"
+      alt="Soundtoys Decapitator plug-in editor">
+  </p>
+
+	<p>
+		To then connect the plugin to your soundcard's input, you simply drag
+		from the relevant port on the <em>Audio Input</em> processor, to your
+		desired port on the plugin.
+	</p>
+	
+	<p>
+		<img class="screenshot" src="images/DecapitatorPatch-MONO.png" alt="MONO Decapitator patch"/>
+	</p>
+
+	<p>
+		To create a stereo connection, drag the new Stereo connection Output node to another plugin's Stereo Input node:
+	</p>
+
+	<p>
+		<img class="screenshot" src="images/DecapitatorPatch-STEREO.png" alt="STEREO Decapitator patch"/>
+	</p>
+
+	<h3 id="insert">Insert a plug-in into a stereo path</h3>
+  <p>
+    Start with two cables running directly from <em>Audio Input</em> to
+    <em>Audio Output</em>. Place a stereo plug-in below the cables. The
+    video shows how to insert Decapitator, unpatch it and undo the change.
+  </p>
+  <video controls playsinline preload="metadata" width="850" height="288"
+    style="max-width: 100%; height: auto"
+    aria-label="Insert, unpatch and restore Decapitator in a stereo path"
+    poster="images/Decapitator-Stereo-Start.png">
+    <source src="images/Decapitator-Stereo-Insert.mp4" type="video/mp4">
+    <source src="images/Decapitator-Stereo-Insert.webm" type="video/webm">
+    <a href="images/Decapitator-Stereo-Insert.mp4">Watch the MP4</a>
+  </video>
+  <ol>
+    <li>
+      <strong>Insert both channels.</strong> Drag the green <strong>=</strong>
+      connector beside <em>L</em> and <em>R</em> on <em>Audio Input</em>
+      onto the <em>INSERT</em> handle at the top centre of Decapitator.
+      Release when both existing cables turn red.
+    </li>
+    <li>
+      <strong>Unpatch.</strong> Click the pink handle below the plug-in name.
+      Both cables go straight to <em>Audio Output</em> again.
+      Decapitator stays on the board.
+    </li>
+    <li>
+      <strong>Undo.</strong> Click the orange arrow in the same spot
+      before changing another connection. Both channels pass through
+      Decapitator again.
+    </li>
+  </ol>
+  <p>
+    You can also hold <kbd>Shift</kbd> and drag one cable near its
+    destination onto <em>INSERT</em> to move the stereo pair together.
+    To insert one channel at a time, drag the cable without
+    <kbd>Shift</kbd>.
+  </p>
+
+  <h3 id="mono-insert">Insert and unpatch a mono cable</h3>
+  <p>
+    To process left and right independently, use two mono plug-ins.
+    This is called <strong>dual mono</strong>. Here, each channel has
+    its own copy of <em>DeEsser Mono</em>.
+  </p>
+  <video controls playsinline preload="metadata" width="850" height="418"
+    style="max-width: 100%; height: auto"
+    aria-label="Insert and unpatch two mono de-essers, one per channel"
+    poster="images/DeEsser-Dual-Mono.png">
+    <source src="images/DeEsser-Dual-Mono.mp4" type="video/mp4">
+    <source src="images/DeEsser-Dual-Mono.webm" type="video/webm">
+    <a href="images/DeEsser-Dual-Mono.mp4">Watch the MP4</a>
+  </video>
+  <ol>
+    <li>
+      <strong>Patch the left channel.</strong> Grab the upper cable
+      (<em>L</em>) without holding <kbd>Shift</kbd>. Drag it onto the
+      <em>INSERT</em> handle of the upper de-esser. Release when only
+      that cable turns red.
+    </li>
+    <li>
+      <strong>Patch the right channel.</strong> Drag the remaining straight
+      cable (<em>R</em>) onto the lower de-esser’s <em>INSERT</em> handle.
+    </li>
+    <li>
+      <strong>Unpatch one channel at a time.</strong> Click the pink handle
+      on the upper de-esser. The left cable now runs straight to
+      <em>Audio Output</em> while the right still passes through the lower
+      de-esser. Click its pink handle to restore both direct connections.
+    </li>
+  </ol>
+
+  <h3 id="unpatch">Unpatch and undo</h3>
+  <p>
+    Move the pointer over the pink <em>INSERT</em> handle. When it shows
+    a cross, click it to reconnect the input directly to the output.
+    Decapitator stays on the board with its settings intact.
+  </p>
+  <p>
+    To put Decapitator back in the signal path, click the orange
+    <em>Undo</em> arrow in the same spot before changing any other
+    connections. The cross in the top-right corner deletes the plug-in.
+  </p>
+  <p>
+    Click the picture to watch the stereo cables go around <em>Level</em>
+    and then reconnect through it. Close and reopen the picture to replay.
+  </p>
+  <p>
+    <img class="screenshot" src="images/Unpatch-Preview.png" width="480"
+      data-animation="images/Unpatch-Undo.png"
+      alt="Level between Audio Input and Audio Output. Unpatch routes both channels directly to the output. Undo restores the original connections.">
+  </p>
+
+  <h3 id="bus-order">Change the order of plug-ins on a bus</h3>
+  <p>
+    Start with the <a href="#mono-insert">mono patch</a> and add
+    <em>Looper</em> after <em>Level</em>. Follow the single cable from
+    <em>Audio Input L</em> through both processors to <em>Audio Output L</em>.
+    Click the picture to watch them swap places and swap back.
+  </p>
+  <p>
+    <img class="screenshot" src="images/Mono-Bus-Exchange-Preview.png" width="620"
+      data-animation="images/Mono-Bus-Exchange.png"
+      alt="Level moves after Looper and back before it. The left channel
+        stays connected throughout and the right sockets stay empty.">
+  </p>
+  <ol>
+    <li>
+      <strong>Before recording:</strong> With <em>Level</em> before
+      <em>Looper</em>, the dial controls the signal going into the loop.
+    </li>
+    <li>
+      <strong>Move later:</strong> Click <strong>&rarr;</strong> at the
+      bottom of <em>Level</em>. The cable now reaches <em>Looper</em>
+      first. You can adjust playback volume without changing the level
+      recorded into the loop.
+    </li>
+    <li>
+      <strong>Move back:</strong> Follow the highlighted border to
+      <em>Level</em> in its new position. Click <strong>&larr;</strong>
+      on <em>Level</em> to restore the original order.
+    </li>
+  </ol>
+  <p>
+    Hover over an arrow to see which neighbour will trade places with
+    the plug-in. The arrows follow the signal path and appear only when
+    the swap is possible. Leave room for the wider processor in either
+    position. Dragging a title bar changes the layout alone.
+  </p>
+  <details>
+    <summary>Compare the same swap on a stereo bus</summary>
+    <p>
+      Click the picture to see both cables move together. The same arrows
+      change the order for the left and right channels in one click.
+    </p>
+    <p>
+      <img class="screenshot" src="images/Stereo-Bus-Exchange-Preview.png" width="620"
+        data-animation="images/Stereo-Bus-Exchange.png"
+        alt="Level swaps places with Looper and back on both stereo channels.">
+    </p>
+  </details>
+
+  <h3 id="reroute">Move or unplug a cable</h3>
+  <p>
+    Grab a cable near the end you want to move. The other end stays
+    connected. To move both channels of a stereo pair together, hold
+    <kbd>Shift</kbd> before you start dragging.
+  </p>
+  <video controls playsinline preload="metadata" width="850" height="528"
+    style="max-width: 100%; height: auto"
+    aria-label="Move two cables to different inputs, one at a time"
+    poster="images/Cable-Reroute-Start.png">
+    <source src="images/Cable-Reroute.mp4" type="video/mp4">
+    <source src="images/Cable-Reroute.webm" type="video/webm">
+    <a href="images/Cable-Reroute.mp4">Watch the MP4</a>
+  </video>
+  <ol>
+    <li>
+      Connect <em>L</em> and <em>R</em> on <em>Audio Input</em> to the
+      matching inputs on <em>DeEsser Stereo</em>.
+    </li>
+    <li>
+      Grab the orange cable near the <em>R</em> input on
+      <em>DeEsser Stereo</em>. Drag that end down to <em>Mono In</em>
+      on <em>DeEsser Mono</em> and release.
+    </li>
+    <li>
+      Grab the yellow cable near the <em>L</em> input on
+      <em>DeEsser Stereo</em> and drag it to the <em>R</em> input
+      you just freed. The orange cable stays connected to the mono plug-in.
+    </li>
+  </ol>
+  <p>
+    To unplug the cable, drop the loose end on empty board space.
+    You can also click a cable to select it and press <kbd>Delete</kbd>
+    or <kbd>Backspace</kbd>.
+  </p>
+  <p>
+    Click the next picture to see the left cable unplugged from
+    <em>Level</em> and dropped on empty space.
+  </p>
+  <p>
+    <img class="screenshot" src="images/Cable-Unplug-Preview.png" width="480"
+      data-animation="images/Cable-Unplug.png"
+      alt="Dropping the left lead on empty space leaves only the right cable connected.">
+  </p>
+  <p>
+    Once the connections are in place, use the
+    <a href="layout-tools.html">layout tools</a> to line up your plug-ins
+    and space them evenly.
+  </p>
+  <h2><a name="ABasicMIDIMapping"></a>A Basic MIDI Mapping</h2>
+
+	<p>
+		One of the key motivations behind the development of the Pedalboard 2
+		was to provide an easy way of mapping plugin parameters to physical
+		controllers, so I'll quickly walk you through the process of mapping
+		a MIDI CC to a plugin parameter.
+	</p>
+	
+	<p>
+		<img class="screenshot" src="images/DecapitatorPatch2-sm.png" alt="Decapitator with a MIDI mapping connection"/>
+	</p>
+
+	<p>
+		The first step is to drag a connection from the Midi Input processor
+		to the plugin's <em>param</em> input. By default this will automatically
+		open the plugin's Mappings window.
+	</p>
+	
+	<p>
+		<img class="screenshot" src="images/DecapitatorMappings-Empty.png" alt="Decapitator mappings window (empty)"/>
+	</p>
+
+	<p>
+		In this window you can setup a MIDI mapping by clicking the <em>add
+		MIDI</em> button.
+	</p>
+	
+	<p>
+		<img class="screenshot" src="images/DecapitatorMappings-Volume.png" alt="Decapitator mappings window (1 MIDI mapping)"/>
+	</p>
+
+	<p>
+		In the entry that is created, the left combo box selects the MIDI CC,
+		and the right combo box selects the parameter it will be mapped to. If
+		you play with your MIDI controller you should now see/hear the plugin's
+		parameter changing accordingly. For an explanation of the other
+		controls, see the <a href="midi-mappings.html">MIDI Mappings</a> page.
+	</p>
+
+	<h2><a name="SwitchingBetweenPatches"></a>Switching Between Patches</h2>
+
+	<p>
+		The last thing I'll discuss in this guide is one of the app's other
+		key features: patches. The Pedalboard is designed to make it easy to
+		set up multiple patches and quickly switch between them. The main
+		patch controls are located at the bottom left of the main screen:
+	</p>
+	
+	<p>
+		<img class="screenshot" src="images/PatchControls.png" alt="Patch controls"/>
+	</p>
+
+	<p>
+		To add a new patch, you just click the combo box's drop down button,
+		and select <em>&lt;new patch&gt;</em>.
+	</p>
+	
+	<p>
+		<img class="screenshot" src="images/NewPatchComboBox.png" alt="New patch combo box selection"/>
+	</p>
+
+	<p>
+		This will create a new patch, and you can now switch between it and your
+		original patch either via the combo box, or via the <em>+/-</em> buttons
+		to its right.
+	</p>
+
+	<p>
+		An important point to note is that patch switching can also be mapped to
+		MIDI CCs or Open Sound Control messages. For more information, check
+		the <a href="application-mappings.html">Application Mappings</a> page.
+	</p>
+
+	<p>
+		I'm going to stop here, because this guide has already gotten awfie
+		long, but be sure to check out the links on the left for more
+		information.
+	</p>
+</div>
+
+</div>
+
+</body>

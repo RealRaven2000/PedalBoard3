@@ -1,0 +1,146 @@
+<!DOCTYPE HTML PUBLIC "-//W3C//DTD HTML 4.01 Transitional//EN">
+
+<html>
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PedalBoard3 Help: Plugin Selector</title>
+<meta name="keywords" content="Plugin Selector, search, favorites">
+
+<link rel="Stylesheet" href="style.css" type="text/css" title="Default" media="screen">
+</head>
+
+<body>
+  <div class="font-controls" role="group" aria-label="Reading preferences" hidden>
+    <label class="themeToggle">
+      <input type="checkbox" role="switch" id="darkMode"
+        aria-label="Dark mode">
+      <span class="themeTrack" aria-hidden="true"></span>
+      <span class="themeState" aria-hidden="true">
+        <span data-theme="light">Light mode</span>
+        <span data-theme="dark">Dark mode</span>
+      </span>
+    </label>
+    <button type="button" aria-label="Decrease text size"
+      title="Decrease text size">A&minus;</button>
+    <button type="button" aria-label="Increase text size"
+      title="Increase text size">A+</button>
+  </div>
+  <script defer src="font-size.js"></script>
+  <script defer src="screenshots.js"></script>
+
+<div ID="page">
+
+<div ID="header">
+<h1>PedalBoard3 Help</h1>
+</div>
+
+<div ID="index">
+	<p class="indexLinks"><a href="index.html">Introduction</a></p>
+	<p class="indexLinks"><a href="getting-started.html">Getting Started</a></p>
+	<p class="indexLinks"><a href="plugins.html">Plugins</a></p>
+    <p class="indexSubLinks"><a href="plugin-selector.html">- Plugin Selector</a></p>
+		<p class="indexSubLinks"><a href="plugin-presets.html">- Plugin Presets</a></p>
+	<p class="indexLinks"><a href="midi-mappings.html">MIDI Mappings</a></p>
+	<p class="indexLinks"><a href="osc-mappings.html">OSC Mappings</a></p>
+		<p class="indexSubLinks"><a href="osc-primer.html">- OSC Primer</a></p>
+	<p class="indexLinks"><a href="application-mappings.html">Application Mappings</a></p>
+	<p class="indexLinks"><a href="patches.html">Patches</a></p>
+  <p class="indexLinks"><a href="layout-tools.html">Layout Tools</a></p>
+	<p class="indexLinks"><a href="pedalboard-files.html">Pedalboard Files</a></p>
+	<p class="indexLinks"><a href="misc-settings.html">Misc Settings</a></p>
+	<p class="indexLinks"><a href="colour-schemes.html">Colour Schemes</a></p>
+	<p class="indexLinks"><a href="built-in-processors.html">Built-in Processors</a></p>
+		<p class="indexSubLinks"><a href="component-level.html">- Level</a></p>
+		<p class="indexSubLinks"><a href="component-output-toggle.html">- Output Toggle</a></p>
+		<p class="indexSubLinks"><a href="component-file-player.html">- File Player</a></p>
+		<p class="indexSubLinks"><a href="component-vu-meter.html">- VU Meter</a></p>
+		<p class="indexSubLinks"><a href="component-audio-recorder.html">- Audio Recorder</a></p>
+		<p class="indexSubLinks"><a href="component-metronome.html">- Metronome</a></p>
+		<p class="indexSubLinks"><a href="component-looper.html">- Looper</a></p>
+</div>
+
+<div ID="content">
+  <h2>Plugin Selector</h2>
+  <p>
+    Double-click an empty spot on the board where you want the plug-in to
+    appear. The search box already has focus, so you can start typing.
+    Click a plug-in name to add it to your patch.
+  </p>
+  <p>
+    If a plug-in is missing, turn off <em>Favorites only</em> and clear the
+    search box. If it still doesn't appear, check the
+    <a href="getting-started.html#PluginList"><em>Plugin List</em></a>
+    and scan the folder containing the plug-in.
+  </p>
+
+  <h2 id="browse">Browse by manufacturer or category</h2>
+  <p>
+    Use the switch beside the search box to change how the list is grouped.
+    PedalBoard3 remembers your choice the next time you open the selector.
+  </p>
+  <h3><em>M</em> (Manufacturer)</h3>
+  <p>
+    Click a manufacturer to see its categories. For example, open
+    <em>Eventide</em>, then <em>Delay</em>, and click <em>UltraTap</em>
+    to add it to the board.
+  </p>
+  <p>
+    <img class="screenshot" src="images/PluginSelection-Manufacturer.png" width="420"
+      alt="Manufacturer view with Eventide expanded to show Delay and UltraTap">
+  </p>
+  <h3><em>C</em> (Category)</h3>
+  <p>
+    Choose a category to see plug-ins from all manufacturers together.
+    Here, opening <em>Bass</em> gives you seven plug-ins to choose from.
+  </p>
+  <p>
+    <img class="screenshot" src="images/PluginSelection-Category.png" width="420"
+      alt="Category view with seven plug-ins listed under Bass">
+  </p>
+
+  <h2 id="search">Narrow the list</h2>
+  <p>
+    Type part of a plug-in name, manufacturer or category. Both views
+    search all three fields and ignore capitalisation. Every word must
+    match, but the words can appear in different fields.
+  </p>
+  <p>
+    Try <code>bass M</code>. In the example below, <em>Bass Mint</em>
+    and <em>MaxxBass Stereo</em> match both parts of the search in their
+    names. <em>EKramer BA Stereo</em> matches because its category is
+    <em>Bass</em> and its name contains an <em>m</em>.
+  </p>
+  <p>
+    <img class="screenshot" src="images/PluginSelection-search.png" width="420"
+      alt="Search for bass M showing three matches under Plugin Alliance and Waves">
+  </p>
+  <p>
+    Matching groups open automatically. If exactly one plug-in matches,
+    press <kbd>Enter</kbd> to add it. Press <kbd>Esc</kbd> to clear the
+    search. With the box empty, <kbd>Esc</kbd> closes the selector.
+  </p>
+
+  <h2 id="favorites">Keep your favorites handy</h2>
+  <p>
+    Move the pointer over a plug-in row and click its star to mark that
+    plug-in as a favorite. Click the star again to remove it from your
+    favorites. The star on the board also identifies a favorite.
+  </p>
+
+  <p>
+    Click the star beside the search box to show <em>Favorites only</em>.
+    This adds <code>*</code> to the search. You can also type it yourself
+    as a separate word. For example, <code>* delay</code> finds favorites
+    that match <code>delay</code>. Click the same star again to search
+    your whole collection while keeping the other search words.
+  </p>
+  <p>
+    <img class="screenshot" src="images/PluginSelection-favorites.png" width="400"
+      alt="Favorites only with a gold filter star and gold stars beside the matching plug-ins">
+  </p>
+</div>
+
+</div>
+</body>
+</html>

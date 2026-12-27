@@ -1,4 +1,7 @@
-param([switch]$ShowTarget)
+param(
+  [switch]$ShowTarget,
+  [switch]$LocalHelp
+)
 
 $ErrorActionPreference = 'Stop'
 
@@ -22,14 +25,26 @@ try {
   if ($null -eq $latest) {
     throw "No PedalBoard Windows x64 build was found under $release."
   }
+  $launch = @{
+    FilePath = $latest.FullName
+    WorkingDirectory = $latest.DirectoryName
+  }
+  if ($LocalHelp) {
+    $docs = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..\..\documentation'))
+    if (-not (Test-Path -LiteralPath (Join-Path $docs 'index.html') -PathType Leaf)) {
+      throw "Cannot find the local help page: $docs\index.html"
+    }
+    $launch.ArgumentList = '--docsHome "' + $docs + '"'
+  }
   if ($ShowTarget) {
     $latest.FullName
+    if ($LocalHelp) { $launch.ArgumentList }
     return
   }
 
   # Use the normal PedalBoard3 application-data profile for preview builds.
   Remove-Item Env:PEDALBOARD2_PROFILE_DIR -ErrorAction SilentlyContinue
-  Start-Process -FilePath $latest.FullName -WorkingDirectory $latest.DirectoryName
+  Start-Process @launch
 } catch {
   if ($ShowTarget) {
     throw

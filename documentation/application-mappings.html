@@ -1,0 +1,125 @@
+<!DOCTYPE HTML PUBLIC "-//W3C//DTD HTML 4.01 Transitional//EN">
+
+<html>
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PedalBoard3 Help: Application Mappings</title>
+<meta name="keywords" content="Pedalboard 2">
+
+<link rel="Stylesheet" href="style.css" type="text/css" title="Default" media="screen">
+</head>
+
+<body>
+  <div class="font-controls" role="group" aria-label="Reading preferences" hidden>
+    <label class="themeToggle">
+      <input type="checkbox" role="switch" id="darkMode"
+        aria-label="Dark mode">
+      <span class="themeTrack" aria-hidden="true"></span>
+      <span class="themeState" aria-hidden="true">
+        <span data-theme="light">Light mode</span>
+        <span data-theme="dark">Dark mode</span>
+      </span>
+    </label>
+    <button type="button" aria-label="Decrease text size"
+      title="Decrease text size">A&minus;</button>
+    <button type="button" aria-label="Increase text size"
+      title="Increase text size">A+</button>
+  </div>
+  <script defer src="font-size.js"></script>
+  <script defer src="screenshots.js"></script>
+
+<div ID="page">
+
+<div ID="header">
+<h1>PedalBoard3 Help</h1>
+</div>
+
+<div ID="index">
+	<p class="indexLinks"><a href="index.html">Introduction</a></p>
+	<p class="indexLinks"><a href="getting-started.html">Getting Started</a></p>
+	<p class="indexLinks"><a href="plugins.html">Plugins</a></p>
+    <p class="indexSubLinks"><a href="plugin-selector.html">- Plugin Selector</a></p>
+		<p class="indexSubLinks"><a href="plugin-presets.html">- Plugin Presets</a></p>
+	<p class="indexLinks"><a href="midi-mappings.html">MIDI Mappings</a></p>
+	<p class="indexLinks"><a href="osc-mappings.html">OSC Mappings</a></p>
+		<p class="indexSubLinks"><a href="osc-primer.html">- OSC Primer</a></p>
+	<p class="indexLinks"><a href="application-mappings.html">Application Mappings</a></p>
+	<p class="indexLinks"><a href="patches.html">Patches</a></p>
+  <p class="indexLinks"><a href="layout-tools.html">Layout Tools</a></p>
+	<p class="indexLinks"><a href="pedalboard-files.html">Pedalboard Files</a></p>
+	<p class="indexLinks"><a href="misc-settings.html">Misc Settings</a></p>
+	<p class="indexLinks"><a href="colour-schemes.html">Colour Schemes</a></p>
+	<p class="indexLinks"><a href="built-in-processors.html">Built-in Processors</a></p>
+		<p class="indexSubLinks"><a href="component-level.html">- Level</a></p>
+		<p class="indexSubLinks"><a href="component-output-toggle.html">- Output Toggle</a></p>
+		<p class="indexSubLinks"><a href="component-file-player.html">- File Player</a></p>
+		<p class="indexSubLinks"><a href="component-vu-meter.html">- VU Meter</a></p>
+		<p class="indexSubLinks"><a href="component-audio-recorder.html">- Audio Recorder</a></p>
+		<p class="indexSubLinks"><a href="component-metronome.html">- Metronome</a></p>
+		<p class="indexSubLinks"><a href="component-looper.html">- Looper</a></p>
+</div>
+
+<div ID="content">
+  <p>PedalBoard 2 reference. Some controls have changed in PedalBoard3.</p>
+	<h2>Application Mappings</h2>
+
+	<p>
+		In the same way that plugin parameters can be mapped to MIDI and OSC
+		inputs, multiple functions of the Pedalboard app itself can be mapped
+		to MIDI and OSC inputs, as well as keyboard commands/shortcuts.
+	</p>
+
+	<p>
+		<img class="screenshot" src="images/ApplicationMappingsMenu.png" alt="Application Mappings entry in the Options menu"/>
+	</p>
+
+	<p>
+		To setup or alter the application mappings, select <em>Application
+		Mappings</em> from the <em>Options</em> menu.
+	</p>
+
+	<p>
+		<img class="screenshot" src="images/ApplicationMappings.png" alt="Application Mappings window"/>
+	</p>
+
+	<p>
+		The Application Mappings window lists all the functions which can be
+		mapped to keyboard, MIDI and OSC triggers. To add a new mapping, click
+		the <em>+</em> button adjacent to the relevant function.
+	</p>
+
+	<p>
+		<img class="screenshot" src="images/ApplicationMappingsPopup.png" alt="Application Mappings add mapping popup menu"/>
+	</p>
+
+	<p>
+		From here you can select which type of mapping you want to add, upon
+		which a dialog like the following will appear, letting you select the
+		input you're interested in.
+	</p>
+
+	<p>
+		<img class="screenshot" src="images/KeypressMapping.png" alt="Application Mappings; keypress mapping dialog"/>
+	</p>
+
+	<p>
+		To delete an existing mapping, simply click that mapping's button and
+		select <em>Remove Mapping</em>. 
+	</p>
+
+	<p>
+		<img class="screenshot" src="images/RemoveMapping.png" alt="Application Mappings; remove mapping option"/>
+	</p>
+
+	<p>
+		The application mappings are stored in a file named
+		<em>AppMappings.xml</em> within the Pedalboard's user data directory.
+		See the <a href="pedalboard-files.html">Pedalboard Files</a> page for
+		more details.
+	</p>
+</div>
+
+</div>
+
+</body>

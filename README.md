@@ -82,7 +82,7 @@ includes your current routing and plug-in settings, including unsaved edits.
 Open the gear, enter a name such as “Compression first” in *Patch name*
 and press Enter.
 
-![Monitoring board with a blue playback path and yellow metering branch](docs/images/monitoring-board.jpg)
+![Monitoring board with a blue playback path and yellow metering branch](documentation/images/Pedalboard-Main-bright.png)
 
 In the board above, follow the blue cables from *Audio Input* to *Pro-Q 4*
 and then *Pro-C 2*. Click the left arrow on *Pro-C 2* to put the compressor
@@ -96,7 +96,7 @@ Click the patch name in the bottom bar and type part of a name. Use ↑ and ↓
 to highlight a match, then press Enter to load it. Press Esc to cancel
 and keep working on the current board.
 
-![Patch manager showing the active patch and a second mono patch](docs/images/patch-manager.jpg)
+![Patch manager showing the active patch and a second mono patch](documentation/images/patch-manager.png)
 
 The gear opens *Patch manager*. Select a row to rename it while the patch
 marked *Active* keeps playing. Confirm the new name with *OK* or Enter.

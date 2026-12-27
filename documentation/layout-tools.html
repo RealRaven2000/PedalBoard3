@@ -1,0 +1,134 @@
+<!DOCTYPE HTML PUBLIC "-//W3C//DTD HTML 4.01 Transitional//EN">
+
+<html>
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PedalBoard3 Help: Layout Tools</title>
+<meta name="keywords" content="PedalBoard3, alignment, spacing">
+
+<link rel="Stylesheet" href="style.css" type="text/css" title="Default" media="screen">
+</head>
+
+<body>
+  <div class="font-controls" role="group" aria-label="Reading preferences" hidden>
+    <label class="themeToggle">
+      <input type="checkbox" role="switch" id="darkMode"
+        aria-label="Dark mode">
+      <span class="themeTrack" aria-hidden="true"></span>
+      <span class="themeState" aria-hidden="true">
+        <span data-theme="light">Light mode</span>
+        <span data-theme="dark">Dark mode</span>
+      </span>
+    </label>
+    <button type="button" aria-label="Decrease text size"
+      title="Decrease text size">A&minus;</button>
+    <button type="button" aria-label="Increase text size"
+      title="Increase text size">A+</button>
+  </div>
+  <script defer src="font-size.js"></script>
+  <script defer src="screenshots.js"></script>
+
+<div ID="page">
+
+<div ID="header">
+<h1>PedalBoard3 Help</h1>
+</div>
+
+<div ID="index">
+	<p class="indexLinks"><a href="index.html">Introduction</a></p>
+	<p class="indexLinks"><a href="getting-started.html">Getting Started</a></p>
+	<p class="indexLinks"><a href="plugins.html">Plugins</a></p>
+    <p class="indexSubLinks"><a href="plugin-selector.html">- Plugin Selector</a></p>
+		<p class="indexSubLinks"><a href="plugin-presets.html">- Plugin Presets</a></p>
+	<p class="indexLinks"><a href="midi-mappings.html">MIDI Mappings</a></p>
+	<p class="indexLinks"><a href="osc-mappings.html">OSC Mappings</a></p>
+		<p class="indexSubLinks"><a href="osc-primer.html">- OSC Primer</a></p>
+	<p class="indexLinks"><a href="application-mappings.html">Application Mappings</a></p>
+	<p class="indexLinks"><a href="patches.html">Patches</a></p>
+  <p class="indexLinks"><a href="layout-tools.html">Layout Tools</a></p>
+	<p class="indexLinks"><a href="pedalboard-files.html">Pedalboard Files</a></p>
+	<p class="indexLinks"><a href="misc-settings.html">Misc Settings</a></p>
+	<p class="indexLinks"><a href="colour-schemes.html">Colour Schemes</a></p>
+	<p class="indexLinks"><a href="built-in-processors.html">Built-in Processors</a></p>
+		<p class="indexSubLinks"><a href="component-level.html">- Level</a></p>
+		<p class="indexSubLinks"><a href="component-output-toggle.html">- Output Toggle</a></p>
+		<p class="indexSubLinks"><a href="component-file-player.html">- File Player</a></p>
+		<p class="indexSubLinks"><a href="component-vu-meter.html">- VU Meter</a></p>
+		<p class="indexSubLinks"><a href="component-audio-recorder.html">- Audio Recorder</a></p>
+		<p class="indexSubLinks"><a href="component-metronome.html">- Metronome</a></p>
+		<p class="indexSubLinks"><a href="component-looper.html">- Looper</a></p>
+</div>
+
+<div ID="content">
+  <h2>Layout Tools</h2>
+  <p>
+    To tidy up a row of effects, drag a selection rectangle from an empty
+    spot on the board across the plug-ins you want to move. The rectangle
+    selects every plug-in it touches. Leave any nearby meters outside it
+    if you want them to stay where they are.
+  </p>
+  <p>
+    The last plug-in the rectangle touches sets the reference edge.
+    Look for its solid outline. The other selected plug-ins have dashed
+    borders. In this example, the rightmost <em>Level</em> sets the top edge
+    for the row.
+  </p>
+  <p>
+    <img class="screenshot" src="images/Layout-Selection.png" width="570"
+      alt="Three selected Level processors at different heights with uneven gaps.">
+  </p>
+
+  <h3 id="align">Line up a row or column</h3>
+  <p>
+    Select at least two plug-ins. Hover over a layout button on the top
+    toolbar to preview the result. Move away to cancel the preview or
+    click to apply it.
+  </p>
+  <ul>
+    <li>
+      For a row, choose <em>Align Top</em>, <em>Align Vertical Centre</em>
+      or <em>Align Bottom</em>.
+    </li>
+    <li>
+      For a column, choose <em>Align Left</em>,
+      <em>Align Horizontal Centre</em> or <em>Align Right</em>.
+    </li>
+  </ul>
+  <p>
+    Click the picture to see the dashed outlines preview <em>Align Top</em>.
+    The two plug-ins on the left move to match the top edge of the
+    rightmost plug-in.
+  </p>
+  <p>
+    <img class="screenshot" src="images/Layout-Align-Preview.png" width="570"
+      data-animation="images/Layout-Align.png"
+      alt="Align Top preview and the resulting row of three Level processors.">
+  </p>
+
+  <h3 id="gaps">Make the gaps equal</h3>
+  <p>
+    Select at least three plug-ins. Choose <em>Equal Horizontal Gaps</em>
+    for a row or <em>Equal Vertical Gaps</em> for a column. PedalBoard3
+    measures the space between neighbouring edges, so a wide plug-in
+    can sit beside a narrow one with the same gap on either side.
+  </p>
+  <p>
+    Click the picture to watch <em>Equal Horizontal Gaps</em> move the
+    middle plug-in to the right. The two outer plug-ins stay in place.
+  </p>
+  <p>
+    <img class="screenshot" src="images/Layout-Gaps-Preview.png" width="570"
+      data-animation="images/Layout-Gaps.png"
+      alt="The middle Level processor moves until the gaps on both sides match.">
+  </p>
+  <p>
+    Choose <em>Edit &rarr; Undo Layout</em> to reverse the last layout
+    operation. To restore a plug-in you just unpatched, use the
+    <a href="getting-started.html#unpatch">orange arrow on the plug-in</a>.
+  </p>
+</div>
+
+</div>
+</body>
+</html>

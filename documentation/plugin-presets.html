@@ -1,0 +1,161 @@
+<!DOCTYPE HTML PUBLIC "-//W3C//DTD HTML 4.01 Transitional//EN">
+
+<html>
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PedalBoard3 Help: Plugin Presets</title>
+<meta name="keywords" content="Pedalboard 2">
+
+<link rel="Stylesheet" href="style.css" type="text/css" title="Default" media="screen">
+</head>
+
+<body>
+  <div class="font-controls" role="group" aria-label="Reading preferences" hidden>
+    <label class="themeToggle">
+      <input type="checkbox" role="switch" id="darkMode"
+        aria-label="Dark mode">
+      <span class="themeTrack" aria-hidden="true"></span>
+      <span class="themeState" aria-hidden="true">
+        <span data-theme="light">Light mode</span>
+        <span data-theme="dark">Dark mode</span>
+      </span>
+    </label>
+    <button type="button" aria-label="Decrease text size"
+      title="Decrease text size">A&minus;</button>
+    <button type="button" aria-label="Increase text size"
+      title="Increase text size">A+</button>
+  </div>
+  <script defer src="font-size.js"></script>
+  <script defer src="screenshots.js"></script>
+
+<div ID="page">
+
+<div ID="header">
+<h1>PedalBoard3 Help</h1>
+</div>
+
+<div ID="index">
+	<p class="indexLinks"><a href="index.html">Introduction</a></p>
+	<p class="indexLinks"><a href="getting-started.html">Getting Started</a></p>
+	<p class="indexLinks"><a href="plugins.html">Plugins</a></p>
+    <p class="indexSubLinks"><a href="plugin-selector.html">- Plugin Selector</a></p>
+		<p class="indexSubLinks"><a href="plugin-presets.html">- Plugin Presets</a></p>
+	<p class="indexLinks"><a href="midi-mappings.html">MIDI Mappings</a></p>
+	<p class="indexLinks"><a href="osc-mappings.html">OSC Mappings</a></p>
+		<p class="indexSubLinks"><a href="osc-primer.html">- OSC Primer</a></p>
+	<p class="indexLinks"><a href="application-mappings.html">Application Mappings</a></p>
+	<p class="indexLinks"><a href="patches.html">Patches</a></p>
+  <p class="indexLinks"><a href="layout-tools.html">Layout Tools</a></p>
+	<p class="indexLinks"><a href="pedalboard-files.html">Pedalboard Files</a></p>
+	<p class="indexLinks"><a href="misc-settings.html">Misc Settings</a></p>
+	<p class="indexLinks"><a href="colour-schemes.html">Colour Schemes</a></p>
+	<p class="indexLinks"><a href="built-in-processors.html">Built-in Processors</a></p>
+		<p class="indexSubLinks"><a href="component-level.html">- Level</a></p>
+		<p class="indexSubLinks"><a href="component-output-toggle.html">- Output Toggle</a></p>
+		<p class="indexSubLinks"><a href="component-file-player.html">- File Player</a></p>
+		<p class="indexSubLinks"><a href="component-vu-meter.html">- VU Meter</a></p>
+		<p class="indexSubLinks"><a href="component-audio-recorder.html">- Audio Recorder</a></p>
+		<p class="indexSubLinks"><a href="component-metronome.html">- Metronome</a></p>
+		<p class="indexSubLinks"><a href="component-looper.html">- Looper</a></p>
+</div>
+
+<div ID="content">
+  <h2>Plugin Presets</h2>
+  <p>
+    Click <em>Edit</em> on a plug-in to open its editor. If a VST3 plug-in
+    opens its own editor, use the preset browser provided by the plug-in,
+    if available. PedalBoard3 opens this window without adding its own
+    <em>Preset Toolbar</em>.
+  </p>
+
+  <ul>
+		<li>
+			<a href="plugin-presets.html#PresetToolbar">The Preset Toolbar</a>
+		</li>
+		<li>
+			<a href="plugin-presets.html#PresetManagement">User Preset Management</a>
+		</li>
+		<li>
+			<a href="plugin-presets.html#PresetFiles">Preset Files</a>
+		</li>
+	</ul>
+
+	<h2><a name="PresetToolbar"></a>The Preset Toolbar</h2>
+  <p>
+    If the plug-in has no editor of its own, PedalBoard3 opens a generic
+    editor. Its <em>Preset Toolbar</em> has these controls from left to right.
+  </p>
+  <p>
+		<img class="screenshot" src="images/DecimateEditor.png" alt="+decimate plugin editor"/>
+	</p>
+
+  <ul>
+    <li>
+      <em>Presets</em> lets you choose a factory preset or one of your
+      own saved presets. User presets appear after the factory presets.
+    </li>
+    <li>
+      <em>Import</em> loads settings from an <code>.fxp</code> file into
+      the current plug-in. Click <em>Save</em> afterwards if you want to
+      keep those settings in the list.
+    </li>
+    <li>
+      <em>Save</em> stores the current settings as a user preset. You can
+      then recall it in other instances of the same plug-in.
+    </li>
+  </ul>
+  <h2><a name="PresetManagement"></a>User Preset Management</h2>
+
+	<p>
+		The list of plugin user presets stored by the app can be managed via the
+		User Preset Management window. It can be accessed via <i>Edit-&gt;User
+		Preset Management</i>.
+	</p>
+	
+	<p>
+		<img class="screenshot" src="images/EditUserPresetManagement.png" alt="Edit menu: User Preset Management"/>
+	</p>
+
+	<p>
+		The User Preset Management window lists all the user presets the
+		Pedalboard is aware of, and provides options to rename, copy, delete,
+		and import and export them. Any changes made here will then show up in
+		the affected plugin's list of presets.
+	</p>
+	
+	<p>
+		<img class="screenshot" src="images/UserPresetManagement.png" alt="User Preset Management window"/>
+	</p>
+
+	<p>
+		Rename, Copy and Remove are fairly self-explanatory. Note that Remove
+		will delete the preset from the system, after which it cannot be
+		retrieved.
+	</p>
+
+	<p>
+		The Import button will import a preset into the list of user presets
+		from a .fxp file. This is a two-step process; before selecting the .fxp
+		file to import, you must first select which plugin the preset applies
+		to.
+	</p>
+
+	<p>
+		The Export button will export the selected preset as a .fxp file, which
+		may be used in other hosts.
+	</p>
+
+	<h2><a name="PresetFiles"></a>Preset Files</h2>
+
+	<p>
+		All user presets are stored as .fxp files within the <i>presets</i>
+		subdirectory of the Pedalboard's user data directory. See the
+		<a href="pedalboard-files.html">Pedalboard Files</a> page for more
+		details.
+	</p>
+</div>
+
+</div>
+
+</body>

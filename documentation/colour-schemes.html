@@ -1,0 +1,144 @@
+<!DOCTYPE HTML PUBLIC "-//W3C//DTD HTML 4.01 Transitional//EN">
+
+<html>
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PedalBoard3 Help: Colour Schemes</title>
+<meta name="keywords" content="Pedalboard 2">
+
+<link rel="Stylesheet" href="style.css" type="text/css" title="Default" media="screen">
+</head>
+
+<body>
+  <div class="font-controls" role="group" aria-label="Reading preferences" hidden>
+    <label class="themeToggle">
+      <input type="checkbox" role="switch" id="darkMode"
+        aria-label="Dark mode">
+      <span class="themeTrack" aria-hidden="true"></span>
+      <span class="themeState" aria-hidden="true">
+        <span data-theme="light">Light mode</span>
+        <span data-theme="dark">Dark mode</span>
+      </span>
+    </label>
+    <button type="button" aria-label="Decrease text size"
+      title="Decrease text size">A&minus;</button>
+    <button type="button" aria-label="Increase text size"
+      title="Increase text size">A+</button>
+  </div>
+  <script defer src="font-size.js"></script>
+  <script defer src="screenshots.js"></script>
+
+<div ID="page">
+
+<div ID="header">
+<h1>PedalBoard3 Help</h1>
+</div>
+
+<div ID="index">
+	<p class="indexLinks"><a href="index.html">Introduction</a></p>
+	<p class="indexLinks"><a href="getting-started.html">Getting Started</a></p>
+	<p class="indexLinks"><a href="plugins.html">Plugins</a></p>
+    <p class="indexSubLinks"><a href="plugin-selector.html">- Plugin Selector</a></p>
+		<p class="indexSubLinks"><a href="plugin-presets.html">- Plugin Presets</a></p>
+	<p class="indexLinks"><a href="midi-mappings.html">MIDI Mappings</a></p>
+	<p class="indexLinks"><a href="osc-mappings.html">OSC Mappings</a></p>
+		<p class="indexSubLinks"><a href="osc-primer.html">- OSC Primer</a></p>
+	<p class="indexLinks"><a href="application-mappings.html">Application Mappings</a></p>
+	<p class="indexLinks"><a href="patches.html">Patches</a></p>
+  <p class="indexLinks"><a href="layout-tools.html">Layout Tools</a></p>
+	<p class="indexLinks"><a href="pedalboard-files.html">Pedalboard Files</a></p>
+	<p class="indexLinks"><a href="misc-settings.html">Misc Settings</a></p>
+	<p class="indexLinks"><a href="colour-schemes.html">Colour Schemes</a></p>
+	<p class="indexLinks"><a href="built-in-processors.html">Built-in Processors</a></p>
+		<p class="indexSubLinks"><a href="component-level.html">- Level</a></p>
+		<p class="indexSubLinks"><a href="component-output-toggle.html">- Output Toggle</a></p>
+		<p class="indexSubLinks"><a href="component-file-player.html">- File Player</a></p>
+		<p class="indexSubLinks"><a href="component-vu-meter.html">- VU Meter</a></p>
+		<p class="indexSubLinks"><a href="component-audio-recorder.html">- Audio Recorder</a></p>
+		<p class="indexSubLinks"><a href="component-metronome.html">- Metronome</a></p>
+		<p class="indexSubLinks"><a href="component-looper.html">- Looper</a></p>
+</div>
+
+<div ID="content">
+  <h2>Colour Schemes</h2>
+  <p>
+    Open <em>Options &rarr; Colour Schemes</em> to choose a scheme or
+    change individual colours. Each item in the list shows its current
+    colour. A dashed outline marks the item you are editing.
+  </p>
+  <p>
+    <img class="screenshot" src="images/ColourSchemes.png"
+      alt="The default scheme with Plugin Border selected and its blue
+        colour shown in the editor on the right.">
+  </p>
+
+	<ul>
+		<li>
+			<a href="colour-schemes.html#Selection">Colour Scheme Selection/Saving</a>
+		</li>
+		<li>
+			<a href="colour-schemes.html#Editing">Colour Scheme Editing</a>
+		</li>
+	</ul>
+	
+	<h2><a name="Selection"></a>Colour Scheme Selection/Saving</h2>
+	
+  <p>
+    Choose a scheme from the drop-down list. To try out new colours
+    without overwriting the original, type a new name in the box and
+    click the page with a plus sign.
+  </p>
+  <p>
+    <img class="screenshot" src="images/ColourSchemes-Selection.png"
+      alt="The dark scheme selected, with Undo, New, Save and Delete
+        buttons from left to right.">
+  </p>
+  <ul>
+    <li>
+      <em>Undo</em> (curved arrow) discards all unsaved colour changes.
+      The arrow is grey until you change a colour.
+    </li>
+    <li>
+      <em>New</em> (page with a plus sign) copies the current colours.
+      If you leave the original name in place, PedalBoard3 picks a new
+      name for the copy.
+    </li>
+    <li>
+      <em>Save</em> (disk) saves the colours under the name in the box.
+    </li>
+    <li>
+      <em>Delete</em> (cross beside the disk) asks you to confirm before
+      deleting the selected scheme. You must keep at least one scheme.
+    </li>
+  </ul>
+	
+	<h2><a name="Editing"></a>Colour Scheme Editing</h2>
+	
+  <p>
+    Select <em>Field Background</em> in the list on the left. Drag the
+    slider on the rainbow strip to choose a hue, then drag inside the
+    colour square to adjust its brightness and saturation. The board
+    updates as you drag.
+  </p>
+  <video controls playsinline preload="metadata" width="850" height="478"
+    style="max-width: 100%; height: auto"
+    aria-label="Change the board background to green and plug-in borders to pink"
+    poster="images/Colour-Scheme-Editing.png">
+    <source src="images/Colour-Scheme-Editing.mp4" type="video/mp4">
+    <source src="images/Colour-Scheme-Editing.webm" type="video/webm">
+    <a href="images/Colour-Scheme-Editing.mp4">Watch the MP4</a>
+  </video>
+  <p>
+    Next, select <em>Plugin Border</em>. Watch the outlines around the
+    plug-ins change from blue to pink while the board stays green.
+  </p>
+  <p>
+    Click the disk icon to save the current scheme. To discard all
+    unsaved colour changes, click the curved arrow beside the scheme name.
+  </p>
+</div>
+
+</div>
+
+</body>

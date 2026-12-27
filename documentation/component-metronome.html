@@ -1,0 +1,125 @@
+<!DOCTYPE HTML PUBLIC "-//W3C//DTD HTML 4.01 Transitional//EN">
+
+<html>
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PedalBoard3 Help: Metronome Processor</title>
+<meta name="keywords" content="Pedalboard 2">
+
+<link rel="Stylesheet" href="style.css" type="text/css" title="Default" media="screen">
+</head>
+
+<body>
+  <div class="font-controls" role="group" aria-label="Reading preferences" hidden>
+    <label class="themeToggle">
+      <input type="checkbox" role="switch" id="darkMode"
+        aria-label="Dark mode">
+      <span class="themeTrack" aria-hidden="true"></span>
+      <span class="themeState" aria-hidden="true">
+        <span data-theme="light">Light mode</span>
+        <span data-theme="dark">Dark mode</span>
+      </span>
+    </label>
+    <button type="button" aria-label="Decrease text size"
+      title="Decrease text size">A&minus;</button>
+    <button type="button" aria-label="Increase text size"
+      title="Increase text size">A+</button>
+  </div>
+  <script defer src="font-size.js"></script>
+  <script defer src="screenshots.js"></script>
+
+<div ID="page">
+
+<div ID="header">
+<h1>PedalBoard3 Help</h1>
+</div>
+
+<div ID="index">
+	<p class="indexLinks"><a href="index.html">Introduction</a></p>
+	<p class="indexLinks"><a href="getting-started.html">Getting Started</a></p>
+	<p class="indexLinks"><a href="plugins.html">Plugins</a></p>
+    <p class="indexSubLinks"><a href="plugin-selector.html">- Plugin Selector</a></p>
+		<p class="indexSubLinks"><a href="plugin-presets.html">- Plugin Presets</a></p>
+	<p class="indexLinks"><a href="midi-mappings.html">MIDI Mappings</a></p>
+	<p class="indexLinks"><a href="osc-mappings.html">OSC Mappings</a></p>
+		<p class="indexSubLinks"><a href="osc-primer.html">- OSC Primer</a></p>
+	<p class="indexLinks"><a href="application-mappings.html">Application Mappings</a></p>
+	<p class="indexLinks"><a href="patches.html">Patches</a></p>
+  <p class="indexLinks"><a href="layout-tools.html">Layout Tools</a></p>
+	<p class="indexLinks"><a href="pedalboard-files.html">Pedalboard Files</a></p>
+	<p class="indexLinks"><a href="misc-settings.html">Misc Settings</a></p>
+	<p class="indexLinks"><a href="colour-schemes.html">Colour Schemes</a></p>
+	<p class="indexLinks"><a href="built-in-processors.html">Built-in Processors</a></p>
+		<p class="indexSubLinks"><a href="component-level.html">- Level</a></p>
+		<p class="indexSubLinks"><a href="component-output-toggle.html">- Output Toggle</a></p>
+		<p class="indexSubLinks"><a href="component-file-player.html">- File Player</a></p>
+		<p class="indexSubLinks"><a href="component-vu-meter.html">- VU Meter</a></p>
+		<p class="indexSubLinks"><a href="component-audio-recorder.html">- Audio Recorder</a></p>
+		<p class="indexSubLinks"><a href="component-metronome.html">- Metronome</a></p>
+		<p class="indexSubLinks"><a href="component-looper.html">- Looper</a></p>
+</div>
+
+<div ID="content">
+  <p>PedalBoard 2 reference. Some controls have changed in PedalBoard3.</p>
+	<h2>Metronome Processor</h2>
+
+	<p>
+		<img class="screenshot" src="images/Metronome.png" alt="Metronome processor"/>
+	</p>
+
+	<p>
+		The Metronome processor provides a simple metronome function. The
+		controls are as follows:
+	</p>
+
+	<p>
+		<img class="screenshot" src="images/MetronomePlay.png" alt="Metronome play button"/>
+	</p>
+
+	<p>
+		Starts and stops the metronome playing.
+	</p>
+
+	<p>
+		<img src="images/MetronomeMeasure.png" alt="Metronome measure control"/>
+	</p>
+
+	<p>
+		The measure the metronome is set to play at can be altered by clicking
+		the numbers here and entering new values.
+	</p>
+
+	<p>
+		<img class="screenshot" src="images/MetronomeSync.png" alt="Metronome sync button"/>
+	</p>
+
+	<p>
+		As with the <a href="component-file-player.html">File Player</a>
+		processor, this links the metronome's play button to the main
+		transport's play button. Meaning it will start playing when the main
+		transport starts playing.
+	</p>
+
+	<h3>Click Sound</h3>
+
+	<p>
+		By default the metronome plays a simple sine tone as its
+		click, with a higher pitched tone marking the start of the bar. This
+		can be overridden by opening the Metronome's editor:
+	</p>
+
+	<p>
+		<img class="screenshot" src="images/MetronomeEditor.png" alt="Metronome editor"/>
+	</p>
+
+	<p>
+		Here, the accent and click sounds can be replaced with sound files. The
+		available sound file formats are the same as with the
+		<a href="component-file-player.html">File Player</a> processor.
+	</p>
+</div>
+
+</div>
+
+</body>

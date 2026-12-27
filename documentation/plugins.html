@@ -1,0 +1,213 @@
+<!DOCTYPE HTML PUBLIC "-//W3C//DTD HTML 4.01 Transitional//EN">
+
+<html>
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PedalBoard3 Help: Plugins</title>
+<meta name="keywords" content="PedalBoard3, VST3, plug-ins">
+
+<link rel="Stylesheet" href="style.css" type="text/css" title="Default" media="screen">
+</head>
+
+<body>
+  <div class="font-controls" role="group" aria-label="Reading preferences" hidden>
+    <label class="themeToggle">
+      <input type="checkbox" role="switch" id="darkMode"
+        aria-label="Dark mode">
+      <span class="themeTrack" aria-hidden="true"></span>
+      <span class="themeState" aria-hidden="true">
+        <span data-theme="light">Light mode</span>
+        <span data-theme="dark">Dark mode</span>
+      </span>
+    </label>
+    <button type="button" aria-label="Decrease text size"
+      title="Decrease text size">A&minus;</button>
+    <button type="button" aria-label="Increase text size"
+      title="Increase text size">A+</button>
+  </div>
+  <script defer src="font-size.js"></script>
+  <script defer src="screenshots.js"></script>
+
+<div ID="page">
+
+<div ID="header">
+<h1>PedalBoard3 Help</h1>
+</div>
+
+<div ID="index">
+	<p class="indexLinks"><a href="index.html">Introduction</a></p>
+	<p class="indexLinks"><a href="getting-started.html">Getting Started</a></p>
+	<p class="indexLinks"><a href="plugins.html">Plugins</a></p>
+    <p class="indexSubLinks"><a href="plugin-selector.html">- Plugin Selector</a></p>
+		<p class="indexSubLinks"><a href="plugin-presets.html">- Plugin Presets</a></p>
+	<p class="indexLinks"><a href="midi-mappings.html">MIDI Mappings</a></p>
+	<p class="indexLinks"><a href="osc-mappings.html">OSC Mappings</a></p>
+		<p class="indexSubLinks"><a href="osc-primer.html">- OSC Primer</a></p>
+	<p class="indexLinks"><a href="application-mappings.html">Application Mappings</a></p>
+	<p class="indexLinks"><a href="patches.html">Patches</a></p>
+  <p class="indexLinks"><a href="layout-tools.html">Layout Tools</a></p>
+	<p class="indexLinks"><a href="pedalboard-files.html">Pedalboard Files</a></p>
+	<p class="indexLinks"><a href="misc-settings.html">Misc Settings</a></p>
+	<p class="indexLinks"><a href="colour-schemes.html">Colour Schemes</a></p>
+	<p class="indexLinks"><a href="built-in-processors.html">Built-in Processors</a></p>
+		<p class="indexSubLinks"><a href="component-level.html">- Level</a></p>
+		<p class="indexSubLinks"><a href="component-output-toggle.html">- Output Toggle</a></p>
+		<p class="indexSubLinks"><a href="component-file-player.html">- File Player</a></p>
+		<p class="indexSubLinks"><a href="component-vu-meter.html">- VU Meter</a></p>
+		<p class="indexSubLinks"><a href="component-audio-recorder.html">- Audio Recorder</a></p>
+		<p class="indexSubLinks"><a href="component-metronome.html">- Metronome</a></p>
+		<p class="indexSubLinks"><a href="component-looper.html">- Looper</a></p>
+</div>
+
+<div ID="content">
+  <h2>Plugins</h2>
+  <p>
+    The Windows version of PedalBoard3 hosts 64-bit VST3 plug-ins.
+    Scan your plug-in folders once, then use the <em>Plugin Selector</em>
+    to add effects and instruments to your patches.
+  </p>
+
+  <ul>
+		<li>
+			<a href="plugins.html#PluginScanning">Plugin Scanning</a>
+		</li>
+		<li>
+			<a href="plugins.html#AddingPluginsToYourPatch">Adding Plugins to Your Patch</a>
+		</li>
+		<li>
+			<a href="plugins.html#PluginButtons">Plugin Buttons</a>
+		</li>
+		<li>
+			<a href="plugins.html#RenamingPlugins">Renaming Plugins</a>
+		</li>
+	</ul>
+
+  <h2 id="PluginScanning">Plugin Scanning</h2>
+  <p>
+    Choose <em>Options &rarr; Plugin List</em> to open <em>Available Plugins</em>.
+  </p>
+  <p>
+    <img class="screenshot" src="images/Options-PluginList.png" alt="Plugin List in the Options menu">
+  </p>
+  <p>
+    Click <em>Options...</em> at the bottom left and choose
+    <em>Scan for new or updated VST3 plug-ins</em>. Check the folders
+    and click <em>Scan</em>. Run the scan again after installing or
+    updating a plug-in.
+  </p>
+  <p>
+    <img class="screenshot" src="images/PluginList.png"
+      alt="Available Plugins with the filter, BL column and favorite stars">
+  </p>
+  <ul>
+    <li>
+      Type in <em>Filter plug-ins</em> to narrow the list. Click
+      <em>Clear</em> to remove the text filter.
+    </li>
+    <li>
+      Click the star beside a plug-in to
+      <a href="plugin-selector.html#favorites">mark it as a favorite</a>.
+      The star beside <em>Clear</em> filters the list to favorites.
+    </li>
+    <li>
+      Tick <em>BL</em> to hide a plug-in from the <em>Plugin Selector</em>.
+      To bring it back, enable <em>Include blacklisted</em>, find the
+      plug-in and clear its <em>BL</em> checkbox.
+    </li>
+  </ul>
+  <p>
+    If a scan crashes, PedalBoard3 uses <code>RecentlyCrashedPluginsList</code>
+    in the <a href="pedalboard-files.html#UserFilesLocation">active profile
+    folder</a> to identify plug-ins to blacklist on the next scan.
+  </p>
+
+  <h2 id="AddingPluginsToYourPatch">Adding Plugins to Your Patch</h2>
+  <p>
+    Double-click an empty spot on the board to open the
+    <a href="plugin-selector.html">Plugin Selector</a>. Search by name,
+    manufacturer or category, then click a plug-in name to add it there.
+  </p>
+
+  <h2 id="PluginButtons">Plugin Buttons</h2>
+  <p>
+    The Decapitator example shows inputs on the left and outputs on the
+    right. Along the bottom are <em>Edit</em>, <em>Mappings</em> and
+    <em>Bypass</em>. The <em>Delete</em> button sits in the top-right corner.
+  </p>
+  <p>
+    <img class="screenshot" src="images/DecapitatorProcessor.png" alt="Decapitator on the board">
+  </p>
+
+  <h3><strong>e</strong> &ndash; <em>Edit</em></h3>
+  <p>
+    <img class="screenshot" src="images/DecapitatorEditor.png" width="480"
+      alt="Soundtoys Decapitator plug-in editor">
+  </p>
+  <p>
+    Click <em>Edit</em> to open the plug-in's editor in a separate window.
+    If the plug-in has no editor of its own, PedalBoard3 shows a generic
+    editor with sliders for its parameters. See
+    <a href="plugin-presets.html#PresetToolbar">Plugin Presets</a> for
+    help finding presets in each type of editor.
+  </p>
+
+  <h3>
+    <img class="control-icon" src="images/midi.svg" alt="">
+    <em>Mappings</em>
+  </h3>
+  <p>
+    Click the MIDI socket to open the mappings window. Choose a MIDI
+    channel to restrict which messages the plug-in receives. The example
+    shows one MIDI mapping for Decapitator.
+  </p>
+  <p>
+    <img class="screenshot" src="images/DecapitatorMappings-Volume.png"
+      alt="Decapitator mappings window with one MIDI mapping">
+  </p>
+  <p>
+    See <a href="midi-mappings.html">MIDI Mappings</a> and
+    <a href="osc-mappings.html">OSC Mappings</a> for setup instructions.
+  </p>
+
+  <h3>
+    <img class="control-icon" src="images/bypass.svg" alt="">
+    <em>Bypass</em>
+  </h3>
+  <p>
+    Click <em>Bypass</em> to pass audio straight through the plug-in.
+    The icon turns yellow while bypass is active. Click it again to
+    restore processing. You can also map <em>Bypass</em> to MIDI or OSC.
+  </p>
+
+  <h3>&times; &ndash; <em>Delete</em></h3>
+  <p>
+    Click the cross in the top-right corner to remove the plug-in from
+    the patch along with its connections and mappings.
+  </p>
+
+  <h2 id="RenamingPlugins">Renaming Plugins</h2>
+  <p>
+    Double-click the name at the top of a plug-in to rename it in your
+    patch. For example, if you use two copies of the same meter, name
+    them after the signals they measure.
+  </p>
+  <p>
+    <img class="screenshot" src="images/YouleanNameEdit.png"
+      alt="Editing the name of a Youlean Loudness Meter on the board">
+  </p>
+  <p>
+    Long input and output names can make a plug-in take up extra space.
+    Open <em>Options &rarr; Misc Settings</em> and tick
+    <em>Ignore plug-in pin names</em> to use shorter labels.
+  </p>
+  <p>
+    <img class="screenshot" src="images/IgnorePluginPinNames.png"
+      alt="Ignore plug-in pin names selected in Misc Settings">
+  </p>
+
+  </div>
+
+</div>
+
+</body>
