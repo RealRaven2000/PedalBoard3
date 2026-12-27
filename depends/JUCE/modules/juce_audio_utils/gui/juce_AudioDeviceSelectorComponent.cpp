@@ -293,7 +293,6 @@ public:
         {
             auto r = getAudioSettingsControlArea (getWidth(), 0);
 
-            const int maxListBoxHeight = 100;
             const int h = parent->getItemHeight();
             const int space = h / 4;
 
@@ -324,7 +323,7 @@ public:
             if (outputChanList != nullptr)
             {
                 outputChanList->setRowHeight (jmin (28, h));
-                outputChanList->setBounds (r.removeFromTop (outputChanList->getBestHeight (maxListBoxHeight)));
+                outputChanList->setBounds (r.removeFromTop (outputChanList->getBestHeight (outputLimit)));
                 outputChanLabel->setBounds (0, outputChanList->getY(), r.getX(), h);
                 r.removeFromTop (space);
             }
@@ -332,7 +331,7 @@ public:
             if (inputChanList != nullptr)
             {
                 inputChanList->setRowHeight (jmin (28, h));
-                inputChanList->setBounds (r.removeFromTop (inputChanList->getBestHeight (maxListBoxHeight)));
+                inputChanList->setBounds (r.removeFromTop (inputChanList->getBestHeight (inputLimit)));
                 inputChanLabel->setBounds (0, inputChanList->getY(), r.getX(), h);
                 r.removeFromTop (space);
             }
@@ -780,6 +779,32 @@ private:
 
 public:
     //==============================================================================
+    void fitChannelLists (int availableHeight)
+    {
+      outputLimit = inputLimit = 100;
+      resized();
+      const int spare = jmax (0, availableHeight - getHeight());
+      auto capacity = [] (ChannelSelectorListBox* list)
+      {
+        return list == nullptr ? 0 : list->getBestHeight (3000) - list->getHeight();
+      };
+      const int outputRoom = capacity (outputChanList.get());
+      const int inputRoom = capacity (inputChanList.get());
+      const int outputExtra = jmin (outputRoom, jmax (spare / 2, spare - inputRoom));
+      const int inputExtra = jmin (inputRoom, spare - outputExtra);
+      if (outputExtra + inputExtra > 0)
+      {
+        if (outputChanList != nullptr)
+          outputLimit = outputChanList->getHeight() + outputExtra;
+        if (inputChanList != nullptr)
+          inputLimit = inputChanList->getHeight() + inputExtra;
+        resized();
+      }
+    }
+
+private:
+    int outputLimit = 100, inputLimit = 100;
+
     class ChannelSelectorListBox  : public DeviceSelectorListBox,
                                     private ListBoxModel
     {
@@ -1141,7 +1166,18 @@ void AudioDeviceSelectorComponent::resized()
 
     if (audioDeviceSettingsComp != nullptr)
     {
-        audioDeviceSettingsComp->resized();
+        int footer = space + 16;
+        if (midiInputsList != nullptr)
+        {
+          midiInputsList->setRowHeight (jmin (28, itemHeight));
+          footer += midiInputsList->getBestHeight (itemHeight * 8) + space;
+        }
+        if (bluetoothButton != nullptr)
+          footer += 24 + space;
+        if (midiOutputSelector != nullptr)
+          footer += itemHeight;
+        static_cast<AudioDeviceSettingsPanel*> (audioDeviceSettingsComp.get())
+            ->fitChannelLists (getHeight() - r.getY() - footer);
         audioDeviceSettingsComp->setBounds (r.removeFromTop (audioDeviceSettingsComp->getHeight())
                                                 .withX (0).withWidth (getWidth()));
         r.removeFromTop (space);
@@ -1166,7 +1202,8 @@ void AudioDeviceSelectorComponent::resized()
         midiOutputSelector->setBounds (r.removeFromTop (itemHeight));
 
     r.removeFromTop (16);
-    setSize (getWidth(), r.getY());
+    if (getHeight() < r.getY())
+      setSize (getWidth(), r.getY());
 }
 
 void AudioDeviceSelectorComponent::timerCallback()
