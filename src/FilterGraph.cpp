@@ -391,7 +391,7 @@ void FilterGraph::setLastDocumentOpened (const File& file)
 }
 
 //==============================================================================
-static XmlElement* createNodeXml(AudioProcessorGraph::Node* const node,
+XmlElement* FilterGraph::createNodeXml(AudioProcessorGraph::Node* const node,
 								 const OscMappingManager& oscManager) throw()
 {
     AudioPluginInstance *plugin = dynamic_cast<AudioPluginInstance *>(node->getProcessor());
@@ -477,6 +477,8 @@ void FilterGraph::createNodeFromXml(const XmlElement& xml,
   PropertiesSingleton::normalizeFavoritePluginVariants({ pd });
   node->properties.set("pluginFavoriteIdentifier", PropertiesSingleton::getFavoriteVariantIdentifier(pd));
 
+  // Selecting a program can reset parameters. Restore the exact saved state last.
+  node->getProcessor()->setCurrentProgram(xml.getIntAttribute("program"));
     const XmlElement* const state = xml.getChildByName ("STATE");
 
     if (state != 0)
@@ -511,7 +513,6 @@ void FilterGraph::createNodeFromXml(const XmlElement& xml,
 		bypassable->setMIDIChannel(xml.getIntAttribute("MIDIChannel"));
 	}
 
-	node->getProcessor()->setCurrentProgram(xml.getIntAttribute("program"));
   if (bypassable != nullptr)
   {
     const ScopedLock lock(graph.getCallbackLock());

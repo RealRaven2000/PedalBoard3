@@ -182,7 +182,10 @@ public:
 		TransportTapTempo,
 		EditUserPresetManagement,
 		HelpDocumentation,
-		HelpLog
+		HelpLog,
+    EditUndo,
+    EditRedo,
+    EditSoundSteps
 	};
 
     //[/UserMethods]

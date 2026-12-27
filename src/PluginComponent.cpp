@@ -577,9 +577,17 @@ void PluginComponent::buttonClicked(Button *button)
 
     if (bypassable != nullptr)
     {
-      bypassable->setBypass(bypassButton->getToggleState());
+      const bool bypass = bypassButton->getToggleState();
+      if (bypass == bypassable->getBypass()) return;
+      bypassable->setBypass(bypass);
       if (auto* field = findParentComponentOfClass<PluginField>())
-        field->sendChangeMessage();
+        field->recordPluginChange(node->nodeID.uid, bypass ? "Bypass Plugin" : "Enable Plugin", true,
+          [bypass](PluginComponent& plugin, bool redo)
+          {
+            if (auto* proc = dynamic_cast<BypassableInstance*>(plugin.node->getProcessor()))
+              proc->setBypass(redo ? bypass : !bypass);
+            plugin.repaint();
+          });
     }
 	}
 	else if(button == deleteButton)
@@ -590,7 +598,7 @@ void PluginComponent::buttonClicked(Button *button)
 			pluginWindow->closeButtonPressed();
 
 		if(parent)
-			parent->deleteFilter(node);
+			parent->removePlugin(*this);
 		//else
 			//????
 
@@ -819,12 +827,13 @@ bool PluginComponent::canForceStereoPair() const
 void PluginComponent::setForceStereoPair(bool enabled)
 {
   if (forceStereoPair == enabled) return;
+  if (auto* field = findParentComponentOfClass<PluginField>())
+    field->recordPluginChange(node->nodeID.uid, "Stereo Pair Display", false,
+      [enabled](PluginComponent& plugin, bool redo) { plugin.setForceStereoPair(redo ? enabled : !enabled); });
   forceStereoPair = enabled;
   node->properties.set("forceStereoPair", enabled);
   findStereoPorts();
   updatePortVisibility(true);
-  if (auto* field = findParentComponentOfClass<PluginField>())
-    field->sendChangeMessage();
 }
 
 void PluginComponent::addForceStereoItem(PopupMenu& menu)
@@ -861,14 +870,18 @@ void PluginComponent::setRevealedPorts(bool output, Array<int> channels)
 {
   auto& revealed = output ? revealedOutputs : revealedInputs;
   if (revealed == channels) return;
+  if (auto* field = findParentComponentOfClass<PluginField>())
+    field->recordPluginChange(node->nodeID.uid, "Port Visibility", false,
+      [output, before = revealed, after = channels](PluginComponent& plugin, bool redo)
+      {
+        plugin.setRevealedPorts(output, redo ? after : before);
+      });
   revealed = std::move(channels);
   StringArray values;
   for (const auto channel : revealed) values.add(String(channel));
   node->properties.set(output ? "revealedOutputChannels" : "revealedInputChannels",
                        values.joinIntoString(","));
   updatePortVisibility();
-  if (auto* field = findParentComponentOfClass<PluginField>())
-    field->sendChangeMessage();
 }
 
 void PluginComponent::showPortMenu(bool output)

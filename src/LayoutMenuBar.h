@@ -2,8 +2,11 @@
 
 #include "LayoutIcons.h"
 
-class LayoutMenuBar : public MenuBarComponent, private MultiTimer
+class LayoutMenuBar : public Component, private MultiTimer
 {
+  enum { undo = PluginField::actionCount, redo, sound, all };
+  static constexpr int historyWidth = 112;
+
   struct Tool : public Button
   {
     Tool(MainPanel& owner, int index)
@@ -12,12 +15,39 @@ class LayoutMenuBar : public MenuBarComponent, private MultiTimer
       setTooltip(getName());
       onClick = [this]
       {
-        if (auto* field = panel.layoutField()) field->applyLayout(action);
+        if (auto* field = panel.layoutField())
+        {
+          if (action < undo) field->applyLayout(action);
+          else if (action == undo || action == redo) field->stepHistory(action == redo);
+          else field->toggleSoundSteps();
+          if (action >= undo) refresh(*field);
+        }
       };
+    }
+
+    void refresh(PluginField& field)
+    {
+      if (action == undo || action == redo)
+      {
+        setEnabled(field.canStep(action == redo));
+        setTooltip(field.historyLabel(action == redo));
+        return;
+      }
+      const int mode = field.usesSoundSteps() ? sound : all;
+      if (mode != action)
+      {
+        action = mode;
+        setName(LayoutIcons::names[action]);
+        icon.reset();
+        repaint();
+      }
+      setTooltip(action == sound ? "Sound steps: include intervening layout changes"
+                                 : "All steps: undo or redo each edit separately");
     }
 
     void buttonStateChanged() override
     {
+      if (action >= undo) return;
       if (auto* field = panel.layoutField())
         field->previewLayout(isEnabled() && isOver() && !isDown() ? action : -1);
     }
@@ -57,8 +87,11 @@ class LayoutMenuBar : public MenuBarComponent, private MultiTimer
   };
 
 public:
-  explicit LayoutMenuBar(MainPanel& owner) : MenuBarComponent(&owner), panel(owner)
+  explicit LayoutMenuBar(MainPanel& owner) : panel(owner), menus(&owner)
   {
+    addAndMakeVisible(menus);
+    for (int i = undo; i <= sound; ++i)
+      addAndMakeVisible(historyTools.add(new Tool(panel, i)));
     for (int i = 0; i < PluginField::actionCount; ++i)
       addAndMakeVisible(tools.add(new Tool(panel, i)));
     addChildComponent(compact);
@@ -74,11 +107,13 @@ public:
 
   void resized() override
   {
-    MenuBarComponent::resized();
-    int x = 0;
+    for (int i = 0; i < historyTools.size(); ++i)
+      historyTools[i]->setBounds(4 + 34 * i, 1, 32, getHeight() - 2);
+    menus.setBounds(historyWidth, 0, jmax(0, getWidth() - historyWidth), getHeight());
+    int x = historyWidth;
     auto names = panel.getMenuBarNames();
     for (int i = 0; i < names.size(); ++i)
-      x += getLookAndFeel().getMenuBarItemWidth(*this, i, names[i]);
+      x += getLookAndFeel().getMenuBarItemWidth(menus, i, names[i]);
     const bool narrow = getWidth() - x < 308;
     compact.setBounds(x + 4, 1, 68, getHeight() - 2);
     compact.setVisible(narrow);
@@ -93,10 +128,16 @@ public:
       if (auto* field = panel.layoutField()) field->previewLayout(-1);
   }
 
+  void paint(Graphics& g) override
+  {
+    getLookAndFeel().drawMenuBarBackground(g, historyWidth, getHeight(), false, menus);
+  }
+
   void paintOverChildren(Graphics& g) override
   {
-    if (compact.isVisible()) return;
     g.setColour(ColourScheme::getInstance().colours[L"Text Colour"].withAlpha(0.5f));
+    g.fillRect(historyWidth - 4, 4, 1, getHeight() - 8);
+    if (compact.isVisible()) return;
     for (int i : { 0, 3, 6 })
       g.fillRect(tools[i]->getX() - 7, 4, 1, getHeight() - 8);
   }
@@ -105,12 +146,15 @@ private:
   void timerCallback(int) override
   {
     auto* field = panel.layoutField();
+    if (field)
+      for (auto* tool : historyTools) tool->refresh(*field);
     const int count = field ? field->selectedPluginCount() : 0;
     for (auto* tool : tools)
       tool->setEnabled(count >= (tool->action >= PluginField::horizontalGaps ? 3 : 2));
   }
 
   MainPanel& panel;
-  OwnedArray<Tool> tools;
+  MenuBarComponent menus;
+  OwnedArray<Tool> tools, historyTools;
   TextButton compact { "Layout" };
 };

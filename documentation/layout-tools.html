@@ -122,10 +122,39 @@
       data-animation="images/Layout-Gaps.png"
       alt="The middle Level processor moves until the gaps on both sides match.">
   </p>
+  <h3 id="history">Undo and redo</h3>
   <p>
-    Choose <em>Edit &rarr; Undo Layout</em> to reverse the last layout
-    operation. To restore a plug-in you just unpatched, use the
-    <a href="getting-started.html#unpatch">orange arrow on the plug-in</a>.
+    Use the two arrows before <em>File</em> or choose <em>Undo</em> or
+    <em>Redo</em> from the <em>Edit</em> menu. On Windows, press
+    <strong>Ctrl+Z</strong> to undo and <strong>Ctrl+Y</strong> or
+    <strong>Ctrl+Shift+Z</strong> to redo. Hover over an arrow to see
+    what will change.
+  </p>
+  <p>
+    Click the third button to switch modes. Its icon shows the current mode.
+    You can also toggle <em>Sound steps</em> in the <em>Edit</em> menu.
+  </p>
+  <ul>
+    <li><strong>All steps (plus and nine dots).</strong> Undo or redo one
+      action at a time. Dragging a selection counts as one action, as does
+      exchanging two plug-ins along with their cables.</li>
+    <li><strong>Sound steps (jack plug).</strong> Undo the most recent
+      sound change and all the layout edits that followed it. Redo restores
+      the same group. For example, connect a delay, move it and align the
+      row. One click undoes all three edits so you can hear the previous
+      signal chain. Another click on Redo brings the delay and layout back.</li>
+  </ul>
+  <p>
+    Sound changes include patching cables, adding or deleting plug-ins
+    and clicking a plug-in's bypass button. Changes inside a plug-in's
+    own editor are outside the board history. If only layout edits remain,
+    Sound steps groups them together.
+  </p>
+  <p>
+    Switching modes keeps your place. PedalBoard3 remembers your mode
+    between sessions. Saving keeps the history available until you switch
+    patches, load a board, start a new one or change which inputs are enabled.
+    Making a new board edit after Undo clears the remaining redo steps.
   </p>
 </div>
 

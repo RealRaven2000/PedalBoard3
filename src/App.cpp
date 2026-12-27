@@ -268,8 +268,18 @@ void StupidWindow::loadKeyMappings()
 			XmlElement *midiMappings = rootXml->getChildByName("MidiMappings");
 			XmlElement *oscMappings = rootXml->getChildByName("OscMappings");
 
-			if(keyMappings)
-				commandManager.getKeyMappings()->restoreFromXml(*keyMappings);
+			if (keyMappings)
+      {
+        auto* keys = commandManager.getKeyMappings();
+        keys->restoreFromXml(*keyMappings);
+        // Earlier versions wrote complete keymaps. Add the new defaults
+        // once, preserving custom bindings and subsequent unassignments.
+        if (!rootXml->getBoolAttribute("hasBoardHistory"))
+          for (auto id : { MainPanel::EditUndo, MainPanel::EditRedo })
+            if (auto* command = commandManager.getCommandForID(id))
+              for (const auto& key : command->defaultKeypresses)
+                if (keys->findCommandForKeyPress(key) == 0) keys->addKeyPress(id, key);
+      }
 			if(midiMappings)
 			{
 				for(i=0;i<midiMappings->getNumChildElements();++i)
@@ -313,7 +323,8 @@ void StupidWindow::saveKeyMappings()
 	OscMappingManager *oscManager = mainPanel->getOscMappingManager();
 
 	//Add the KeyPress mappings.
-	rootXml.addChildElement(mappingsXml.release());
+	rootXml.setAttribute("hasBoardHistory", true);
+  rootXml.addChildElement(mappingsXml.release());
 
 	//Add the MIDI CC mappings.
 	for(i=0;i<midiManager->getNumAppMappings();++i)

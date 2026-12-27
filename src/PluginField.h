@@ -25,6 +25,8 @@
 #include "OscMappingManager.h"
 
 #include <map>
+#include <functional>
+#include "BoardHistory.h"
 
 class Mapping;
 class FilterGraph;
@@ -83,8 +85,13 @@ class PluginField : public Component,
   int selectedPluginCount();
   void previewLayout(int action);
   void applyLayout(int action);
-  bool canUndoLayout() const;
-  void undoLayout();
+  bool canStep(bool redo) const;
+  void stepHistory(bool redo);
+  String historyLabel(bool redo) const;
+  bool usesSoundSteps() const { return soundSteps; }
+  void toggleSoundSteps();
+  using PluginChange = std::function<void(PluginComponent&, bool)>;
+  void recordPluginChange(uint32 id, String label, bool sound, PluginChange);
   void beginPluginDrag(PluginComponent&);
   void movePluginDrag(Point<int> position);
   void endPluginDrag();
@@ -137,7 +144,7 @@ class PluginField : public Component,
 	 */
 	void addFilter(int index, bool broadcastChangeMessage = true);
 	///	Deletes a filter from the field.
-	void deleteFilter(AudioProcessorGraph::Node *node);
+	void removePlugin(PluginComponent&);
 
 	///	Lets us know the user's edited a processor name.
 	void updateProcessorName(uint32 id, const String& val);
@@ -207,15 +214,13 @@ class PluginField : public Component,
   std::vector<DraggedPlugin> layoutTargets(int action);
   struct LayoutMove
   {
-    Component::SafePointer<PluginComponent> component;
+    uint32 id;
     Point<int> before, after;
   };
-  std::vector<LayoutMove> layoutUndo;
   std::vector<Component::SafePointer<PluginComponent>> bandOrder;
   Component::SafePointer<PluginComponent> focusedPlugin;
   int hoveredLayout = -1;
   Point<int> dragOrigin, groupTopLeft;
-  bool layoutMoved = false;
   bool deferCableRouting = false;
   Component::SafePointer<PluginComponent> highlightedExchangePlugin;
   double exchangeHighlightUntil = 0.0;
@@ -242,6 +247,31 @@ class PluginField : public Component,
 	using Connection = AudioProcessorGraph::Connection;
 	using Route = std::vector<Connection>;
 	struct RoutingEdit { Route removed, added; };
+  struct BoardEdit
+  {
+    String name;
+    bool sound = true;
+    std::vector<LayoutMove> moves;
+    RoutingEdit graph, cables;
+    uint32 pluginId = 0;
+    PluginChange change;
+    bool insertion = false;
+    std::unique_ptr<XmlElement> plugin, savedMappings;
+    String userName;
+  };
+  BoardHistory<BoardEdit> history;
+  bool soundSteps = false, replaying = false;
+  void record(BoardEdit);
+  bool replay(BoardEdit&, bool redo);
+  void addNewPlugin(int index);
+  void deleteFilter(AudioProcessorGraph::Node*);
+  bool capturePlugin(BoardEdit&, PluginComponent&);
+  bool restorePlugin(BoardEdit&);
+  void restoreMappings(XmlElement*);
+  void saveMapping(BoardEdit&, Mapping&);
+  void removeCableMappings(BoardEdit&, const Connection&);
+  void updateCables(const Route& removed, const Route& added);
+  void applyMoves(const std::vector<LayoutMove>&, bool forward);
   struct ExchangePlan
   {
     PluginComponent* neighbour = nullptr;
@@ -263,7 +293,8 @@ class PluginField : public Component,
 	const Route& routeToReplace(int port) const;
 	PluginComponent* findPlugin(AudioProcessorGraph::NodeID) const;
 	void cancelRoutingDrag();
-	bool applyRoutingEdit(const Route& removed, const Route& added);
+	bool applyRoutingEdit(const Route& removed, const Route& added,
+                        String name = {}, std::vector<LayoutMove> moves = {});
 	Route stereoRouteFor(const Connection&, bool fromOutput) const;
   Route stereoRouteFor(const Connection&) const;
 	Point<int> portCentre(AudioProcessorGraph::NodeAndChannel, bool output) const;

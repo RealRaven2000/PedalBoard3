@@ -57,6 +57,7 @@ displayDoubleClickMessage(true)
 {
 	int i;
 
+	soundSteps = PropertiesSingleton::getInstance().getUserSettings()->getBoolValue("SoundSteps", false);
 	audioInputEnabled = PropertiesSingleton::getInstance().getUserSettings()->getBoolValue("AudioInput", true);
 	midiInputEnabled = PropertiesSingleton::getInstance().getUserSettings()->getBoolValue("MidiInput", true);
 	oscInputEnabled = PropertiesSingleton::getInstance().getUserSettings()->getBoolValue("OscInput", true);
@@ -232,7 +233,7 @@ void PluginField::mouseDown(const MouseEvent& e)
       field->signalPath->addFilter(&plugin, position.x, position.y);
       if (field->signalPath->getNumFilters() > previousCount)
       {
-        field->addFilter(field->signalPath->getNumFilters() - 1);
+        field->addNewPlugin(field->signalPath->getNumFilters() - 1);
         field->clearDoubleClickMessage();
       }
     },
@@ -445,9 +446,7 @@ void PluginField::filesDropped(const StringArray& files, int x, int y)
 			{
 				pluginIndex = signalPath->getNumFilters()-1;
 
-				addFilter(pluginIndex);
-
-				sendChangeMessage();
+				addNewPlugin(pluginIndex);
 			}
 
 			x += 100;
@@ -470,9 +469,7 @@ void PluginField::filesDropped(const StringArray& files, int x, int y)
 			{
 				pluginIndex = signalPath->getNumFilters()-1;
 
-				addFilter(pluginIndex);
-
-				sendChangeMessage();
+				addNewPlugin(pluginIndex);
 
 				clearDoubleClickMessage();
 			}
@@ -500,6 +497,7 @@ bool PluginField::getCurrentPosition(CurrentPositionInfo &result)
 //------------------------------------------------------------------------------
 void PluginField::enableAudioInput(bool val)
 {
+  if (val != audioInputEnabled) history.clear();
 	int i;
 
 	audioInputEnabled = val;
@@ -541,6 +539,7 @@ void PluginField::enableAudioInput(bool val)
 //------------------------------------------------------------------------------
 void PluginField::enableMidiInput(bool val)
 {
+  if (val != midiInputEnabled) history.clear();
 	int i;
 	AudioProcessorGraph::Node *tempNode = 0;
 	multimap<uint32, Mapping *>::iterator it;
@@ -644,6 +643,7 @@ void PluginField::enableMidiInput(bool val)
 //------------------------------------------------------------------------------
 void PluginField::enableOscInput(bool val)
 {
+  if (val != oscInputEnabled) history.clear();
 	int i;
 	multimap<uint32, Mapping *>::iterator it;
 	AudioProcessorGraph::Node *tempNode = 0;
@@ -805,6 +805,7 @@ void PluginField::deleteFilter(AudioProcessorGraph::Node *node)
 		delete it->second;
 	}
 	mappings.erase(uid);
+  userNames.erase(uid);
 
 	//Unregister the filter from wanting MIDI over OSC.
 	{
@@ -1204,14 +1205,14 @@ bool PluginField::quickUnpatch(PluginComponent& plugin)
   {
     // applyRoutingEdit clears the stored undo. Copy the inverse before using it.
     const auto edit = unpatchUndo.edit;
-    if (!applyRoutingEdit(edit.removed, edit.added)) return false;
+    if (!applyRoutingEdit(edit.removed, edit.added, "Repatch Plugin")) return false;
     if (LogFile::getInstance().getIsLogging())
       LogFile::getInstance().logEvent("Pedalboard", "Repatched " + plugin.getUserName() + " into the audio route.");
     repaint();
     return true;
   }
   const auto edit = makeQuickUnpatchEdit(plugin);
-  if (edit.removed.empty() || !applyRoutingEdit(edit.removed, edit.added))
+  if (edit.removed.empty() || !applyRoutingEdit(edit.removed, edit.added, "Unpatch Plugin"))
     return false;
   // Only remove direct connections that Quick Unpatch actually added.
   // A pre-existing direct connection must survive the inverse edit.
@@ -1330,19 +1331,13 @@ bool PluginField::exchangePlugin(PluginComponent& plugin, bool upstream)
 {
   if (routingActive || draggingConnection != nullptr || !draggedPlugins.empty()) return false;
   const auto plan = makeExchangePlan(plugin, upstream);
-  if (plan.neighbour == nullptr || !applyRoutingEdit(plan.edit.removed, plan.edit.added)) return false;
-
+  if (plan.neighbour == nullptr) return false;
   auto& neighbour = *plan.neighbour;
-  const auto originalPosition = plugin.getPosition();
-  const auto move = [](PluginComponent& component, Point<int> position)
-  {
-    component.setTopLeftPosition(position);
-    component.getNode()->properties.set("x", position.x);
-    component.getNode()->properties.set("y", position.y);
-  };
+  if (!applyRoutingEdit(plan.edit.removed, plan.edit.added, "Exchange Plugins",
+        { { plugin.getNode()->nodeID.uid, plugin.getPosition(), neighbour.getPosition() },
+          { neighbour.getNode()->nodeID.uid, neighbour.getPosition(), plugin.getPosition() } }))
+    return false;
   showExchangeHighlight(plugin, 1200.0);
-  move(plugin, neighbour.getPosition());
-  move(neighbour, originalPosition);
   plugin.toFront(false);
   triggerAsyncUpdate();
   if (LogFile::getInstance().getIsLogging())
@@ -1453,29 +1448,18 @@ void PluginField::cancelRoutingDrag()
   repaint();
 }
 
-bool PluginField::applyRoutingEdit(const Route& removed, const Route& added)
+bool PluginField::applyRoutingEdit(const Route& removed, const Route& added,
+                                   String name, std::vector<LayoutMove> moves)
 {
-  if (!signalPath->getGraph().replaceConnections(removed, added))
+  if (moves.empty() && std::is_permutation(removed.begin(), removed.end(), added.begin(), added.end()))
     return false;
-  clearQuickUnpatchUndo();
-
-  for (int i = getNumChildComponents(); --i >= 0;)
-    if (auto* cable = dynamic_cast<PluginConnection*>(getChildComponent(i)))
-      if (cable->getDestination() != nullptr
-          && std::find(removed.begin(), removed.end(), cable->getGraphConnection()) != removed.end())
-        delete cable;
-
-  for (const auto& edge : added)
-  {
-    auto* source = findPlugin(edge.source.nodeID);
-    auto* destination = findPlugin(edge.destination.nodeID);
-    if (source != nullptr && destination != nullptr)
-      addAndMakeVisible(new PluginConnection(source->getOutputPin(edge.source.channelIndex),
-                                             destination->getInputPin(edge.destination.channelIndex)));
-  }
-  moveConnectionsBehind();
-  signalPath->changed();
-  sendChangeMessage();
+  BoardEdit edit;
+  edit.name = name.isNotEmpty() ? name : removed.empty() ? "Connect Cable"
+            : added.empty() ? "Disconnect Cable" : "Reroute Cable";
+  edit.graph = edit.cables = { removed, added };
+  edit.moves = std::move(moves);
+  if (!replay(edit, true)) return false;
+  record(std::move(edit));
   return true;
 }
 
@@ -1568,7 +1552,7 @@ void PluginField::releaseConnection(int x, int y)
 
     const auto& removed = routeToReplace(handle);
     const bool committed = (!added.empty() || (target == this && !originalRoute.empty()))
-                        && applyRoutingEdit(removed, added);
+                        && applyRoutingEdit(removed, added, handle == PluginComponent::insertHandle ? "Insert Plugin" : "");
     if (handle == PluginComponent::insertHandle && LogFile::getInstance().getIsLogging())
     {
       const auto& name = static_cast<PluginComponent*>(target)->getUserName();
@@ -1593,7 +1577,7 @@ void PluginField::releaseConnection(int x, int y)
         insertShift = ModifierKeys::getCurrentModifiersRealtime().isShiftDown();
         const auto added = makeRoutingDrop(*plugin, handle);
         if (!added.empty())
-          applyRoutingEdit(handleInsertRoute, added);
+          applyRoutingEdit(handleInsertRoute, added, "Insert Plugin");
         cancelRoutingDrag();
         return;
       }
@@ -1607,10 +1591,16 @@ void PluginField::releaseConnection(int x, int y)
     return;
   }
 
+  const auto before = signalPath->getConnections();
   const bool audioGraphConnected = signalPath->addConnection(source->getUid(), source->getChannel(),
                                                              pin->getUid(), pin->getChannel());
   // Parameter mappings can exist independently of a processor's MIDI audio-graph ports.
-  if (audioGraphConnected || pin->getParameterPin())
+  bool duplicate = false;
+  if (!audioGraphConnected && pin->getParameterPin())
+    for (auto* child : getChildren())
+      if (auto* cable = dynamic_cast<PluginConnection*>(child))
+        if (cable->getSource() == source && cable->getDestination() == pin) duplicate = true;
+  if (audioGraphConnected || (pin->getParameterPin() && !duplicate))
   {
     if (audioGraphConnected) clearQuickUnpatchUndo();
     auto* connection = draggingConnection;
@@ -1621,10 +1611,17 @@ void PluginField::releaseConnection(int x, int y)
       connectAll(connection);
       connection->setRepresentsAllOutputs(false);
     }
+    BoardEdit edit;
+    edit.name = "Connect Cable";
+    for (const auto& edge : signalPath->getConnections())
+      if (std::find(before.begin(), before.end(), edge) == before.end())
+        edit.graph.added.push_back(edge);
+    edit.cables.added = edit.graph.added;
+    if (!audioGraphConnected) edit.cables.added.push_back(connection->getGraphConnection());
+    record(std::move(edit));
     if (pin->getParameterPin() && autoMappingsWindow)
       static_cast<PluginComponent*>(pin->getParentComponent())->openMappingsWindow();
     moveConnectionsBehind();
-    sendChangeMessage();
   }
   cancelRoutingDrag();
 }
@@ -1632,84 +1629,23 @@ void PluginField::releaseConnection(int x, int y)
 //------------------------------------------------------------------------------
 void PluginField::deleteConnection()
 {
-	cancelRoutingDrag();
-	int i;
-
-	for(i=(getNumChildComponents()-1);i>=0;--i)
-	{
-		PluginConnection *c = dynamic_cast<PluginConnection *>(getChildComponent(i));
-
-		if(c)
-		{
-			if(c->getSelected())
-			{
-        clearQuickUnpatchUndo();
-				const PluginPinComponent *s = c->getSource();
-				const PluginPinComponent *d = c->getDestination();
-				const bool isParamConnection = c->getParameterConnection();
-
-				signalPath->removeConnection(s->getUid(),
-												s->getChannel(),
-												d->getUid(),
-												d->getChannel());
-				removeChildComponent(c);
-				delete c;
-
-				//If it's a param connection, delete any MIDI or OSC mappings.
-				if(isParamConnection)
-				{
-					uint32 sourceId = s->getUid();
-					uint32 destId = d->getUid();
-					String tempstr = signalPath->getNodeForId(sourceId)->getProcessor()->getName();
-
-					//It's a Midi connection, so delete any associated Midi
-					//mappings for the destination plugin.
-					if(tempstr.equalsIgnoreCase("MIDI Input"))
-					{
-						multimap<uint32, Mapping *>::iterator it;
-
-						for(it=mappings.lower_bound(destId);
-							it!=mappings.upper_bound(destId);)
-						{
-							MidiMapping *mapping = dynamic_cast<MidiMapping *>(it->second);
-
-							if(mapping)
-							{
-								delete mapping;
-								mappings.erase(it++);
-							}
-							else
-								++it;
-						}
-					}
-					else if(tempstr == "OSC Input")
-					{
-						multimap<uint32, Mapping *>::iterator it;
-
-						for(it=mappings.lower_bound(destId);
-							it!=mappings.upper_bound(destId);)
-						{
-							OscMapping *mapping = dynamic_cast<OscMapping *>(it->second);
-
-							if(mapping)
-							{
-								delete it->second;
-								mappings.erase(it++);
-							}
-							else
-								++it;
-						}
-					}
-				}
-				sendChangeMessage();
-
-				repaint();
-			}
-		}
-	}
+  cancelRoutingDrag();
+  BoardEdit edit;
+  edit.name = "Disconnect Cables";
+  const auto graph = signalPath->getConnections();
+  for (auto* child : getChildren())
+    if (auto* cable = dynamic_cast<PluginConnection*>(child))
+      if (cable->getSelected() && cable->getDestination())
+      {
+        const auto edge = cable->getGraphConnection();
+        edit.cables.removed.push_back(edge);
+        if (std::find(graph.begin(), graph.end(), edge) != graph.end())
+          edit.graph.removed.push_back(edge);
+      }
+  if (!edit.cables.removed.empty() && replay(edit, true))
+    record(std::move(edit));
 }
 
-//------------------------------------------------------------------------------
 void PluginField::enableMidiForNode(AudioProcessorGraph::Node *node, bool val)
 {
 	int i;
@@ -1732,22 +1668,12 @@ void PluginField::enableMidiForNode(AudioProcessorGraph::Node *node, bool val)
 	else
 		return;
 
-	if(val)
-	{
-		//If there's a connection, remove it.
-		signalPath->removeConnection(midiInput->nodeID.uid,
-									 AudioProcessorGraph::midiChannelIndex,
-									 node->nodeID.uid,
-									 AudioProcessorGraph::midiChannelIndex);
-	}
-	else
-	{
-		//If there's not a connection, add it.
-		signalPath->addConnection(midiInput->nodeID.uid,
-								  AudioProcessorGraph::midiChannelIndex,
-								  node->nodeID.uid,
-								  AudioProcessorGraph::midiChannelIndex);
-	}
+  const Connection edge { { midiInput->nodeID, Graph::midiChannelIndex },
+                          { node->nodeID, Graph::midiChannelIndex } };
+  BoardEdit edit;
+  edit.name = val ? "Disable MIDI Input" : "Enable MIDI Input";
+  (val ? edit.graph.removed : edit.graph.added).push_back(edge);
+  if (replay(edit, true)) record(std::move(edit));
 }
 
 //------------------------------------------------------------------------------
@@ -1887,11 +1813,31 @@ struct NodeAndId
 #endif
 
 //------------------------------------------------------------------------------
+void PluginField::restoreMappings(XmlElement* mappingsXml)
+{
+  if (!mappingsXml) return;
+  forEachXmlChildElement(*mappingsXml, e)
+  {
+    if (e->hasTagName("MidiMapping"))
+    {
+      auto* mapping = new MidiMapping(&midiManager, signalPath, e);
+      midiManager.registerMapping(mapping->getCc(), mapping);
+      mappings.emplace(mapping->getPluginId(), mapping);
+    }
+    else if (e->hasTagName("OscMapping"))
+    {
+      auto* mapping = new OscMapping(&oscManager, signalPath, e);
+      oscManager.registerMapping(mapping->getAddress(), mapping);
+      mappings.emplace(mapping->getPluginId(), mapping);
+    }
+  }
+}
+
 void PluginField::loadFromXml(XmlElement *patch)
 {
   clearExchangeHighlight();
   clearQuickUnpatchUndo();
-  layoutUndo.clear();
+  history.clear();
   clearPluginSelection();
   draggedPlugins.clear();
   deferCableRouting = false;
@@ -2063,35 +2009,7 @@ void PluginField::loadFromXml(XmlElement *patch)
 		}
 	}
 
-	//Add the mappings.
-	{
-		XmlElement *mappingsXml = patch->getChildByName("Mappings");
-
-		if(mappingsXml)
-		{
-			forEachXmlChildElement(*mappingsXml, e)
-			{
-				if(e->hasTagName("MidiMapping"))
-				{
-					MidiMapping *mapping = new MidiMapping(&midiManager,
-														   signalPath,
-														   e);
-					midiManager.registerMapping(mapping->getCc(), mapping);
-
-					mappings.insert(make_pair(mapping->getPluginId(), mapping));
-				}
-				else if(e->hasTagName("OscMapping"))
-				{
-					OscMapping *mapping = new OscMapping(&oscManager,
-														 signalPath,
-														 e);
-					oscManager.registerMapping(mapping->getAddress(), mapping);
-
-					mappings.insert(make_pair(mapping->getPluginId(), mapping));
-				}
-			}
-		}
-	}
+  restoreMappings(patch->getChildByName("Mappings"));
 
 	//Connect the Midi Interceptor to the MidiMappingManager.
 	if(midiInputEnabled)
@@ -2251,7 +2169,7 @@ void PluginField::clear()
 {
   clearExchangeHighlight();
   clearQuickUnpatchUndo();
-  layoutUndo.clear();
+  history.clear();
   clearPluginSelection();
   draggedPlugins.clear();
   deferCableRouting = false;
@@ -2543,47 +2461,15 @@ void PluginField::applyLayout(int action)
 {
   previewLayout(-1);
   auto targets = layoutTargets(action);
-  std::vector<LayoutMove> moves;
+  BoardEdit edit;
+  edit.name = action >= horizontalGaps ? "Distribute Plugins" : "Align Plugins";
+  edit.sound = false;
   for (auto& target : targets)
     if (target.position != target.component->getPosition())
-      moves.push_back({ target.component, target.component->getPosition(), target.position });
-  if (moves.empty()) return;
-  layoutUndo = std::move(moves);
-  deferCableRouting = true;
-  for (auto& move : layoutUndo)
-  {
-    move.component->setTopLeftPosition(move.after);
-    move.component->getNode()->properties.set("x", move.after.x);
-    move.component->getNode()->properties.set("y", move.after.y);
-  }
-  deferCableRouting = false;
-  triggerAsyncUpdate();
-  sendChangeMessage();
-}
-
-bool PluginField::canUndoLayout() const
-{
-  if (layoutUndo.empty() || !draggedPlugins.empty() || routingActive) return false;
-  for (const auto& move : layoutUndo)
-    if (!move.component.getComponent() || move.component->getPosition() != move.after)
-      return false;
-  return true;
-}
-
-void PluginField::undoLayout()
-{
-  if (!canUndoLayout()) return;
-  deferCableRouting = true;
-  for (auto& move : layoutUndo)
-  {
-    move.component->setTopLeftPosition(move.before);
-    move.component->getNode()->properties.set("x", move.before.x);
-    move.component->getNode()->properties.set("y", move.before.y);
-  }
-  layoutUndo.clear();
-  deferCableRouting = false;
-  triggerAsyncUpdate();
-  sendChangeMessage();
+      edit.moves.push_back({ target.component->getNode()->nodeID.uid, target.component->getPosition(), target.position });
+  if (edit.moves.empty()) return;
+  applyMoves(edit.moves, true);
+  record(std::move(edit));
 }
 
 void PluginField::beginPluginDrag(PluginComponent& plugin)
@@ -2595,7 +2481,6 @@ void PluginField::beginPluginDrag(PluginComponent& plugin)
   }
   draggedPlugins.clear();
   dragOrigin = groupTopLeft = plugin.getPosition();
-  layoutMoved = false;
   std::set<uint32> ids;
   for (auto* child : getChildren())
     if (auto* member = dynamic_cast<PluginComponent*>(child))
@@ -2632,17 +2517,22 @@ void PluginField::movePluginDrag(Point<int> position)
       plugin->setTopLeftPosition(destination);
       plugin->getNode()->properties.set("x", destination.x);
       plugin->getNode()->properties.set("y", destination.y);
-      layoutMoved = true;
     }
 }
 
 void PluginField::endPluginDrag()
 {
+  BoardEdit edit;
+  edit.name = draggedPlugins.size() == 1 ? "Move Plugin" : "Move Plugins";
+  edit.sound = false;
+  for (auto& member : draggedPlugins)
+    if (auto* plugin = member.component.getComponent())
+      if (plugin->getPosition() != member.position)
+        edit.moves.push_back({ plugin->getNode()->nodeID.uid, member.position, plugin->getPosition() });
+  if (!edit.moves.empty()) record(std::move(edit));
   draggedPlugins.clear();
   deferCableRouting = false;
   triggerAsyncUpdate();
-  if (layoutMoved) sendChangeMessage();
-  layoutMoved = false;
 }
 
 // The canvas owns keyboard input. Keep its command target across toolbar clicks.
@@ -3055,4 +2945,236 @@ void PluginField::connectAll(PluginConnection *connection)
 				addAndMakeVisible(new PluginConnection(sourcePin, destPin));
 		}
 	}
+}
+
+void PluginField::record(BoardEdit edit)
+{
+  if (replaying) return;
+  history.push(std::move(edit));
+  sendChangeMessage();
+}
+
+void PluginField::recordPluginChange(uint32 id, String label, bool sound, PluginChange change)
+{
+  BoardEdit edit;
+  edit.name = label;
+  edit.sound = sound;
+  edit.pluginId = id;
+  edit.change = std::move(change);
+  record(std::move(edit));
+}
+
+bool PluginField::canStep(bool redo) const
+{
+  return !replaying && draggedPlugins.empty() && !routingActive && !draggingConnection
+      && !rubberBandActive && history.available(redo);
+}
+
+String PluginField::historyLabel(bool redo) const
+{
+  String label = redo ? "Redo" : "Undo";
+  const auto range = history.next(redo, soundSteps);
+  if (range.first == range.end) return label;
+  label << " " << history[range.first].name;
+  const auto extras = range.end - range.first - 1;
+  if (extras != 0)
+    label << " (includes " << int(extras) << (extras == 1 ? " layout change)" : " layout changes)");
+  return label;
+}
+
+void PluginField::toggleSoundSteps()
+{
+  soundSteps = !soundSteps;
+  PropertiesSingleton::getInstance().getUserSettings()->setValue("SoundSteps", soundSteps);
+}
+
+void PluginField::stepHistory(bool redo)
+{
+  if (!canStep(redo)) return;
+  const ScopedValueSetter<bool> guard(replaying, true);
+  clearExchangeHighlight();
+  previewLayout(-1);
+  if (history.step(redo, soundSteps, [this](BoardEdit& edit, bool forward) { return replay(edit, forward); }))
+    sendChangeMessage();
+  else
+    AlertWindow::showMessageBoxAsync(AlertWindow::WarningIcon, "Cannot " + historyLabel(redo),
+                                    "A plug-in or connection could not be restored.");
+}
+
+void PluginField::applyMoves(const std::vector<LayoutMove>& moves, bool forward)
+{
+  const ScopedValueSetter<bool> guard(deferCableRouting, true);
+  for (const auto& move : moves)
+    if (auto* plugin = findPlugin(Graph::NodeID(move.id)))
+    {
+      const auto position = forward ? move.after : move.before;
+      plugin->setTopLeftPosition(position);
+      plugin->getNode()->properties.set("x", position.x);
+      plugin->getNode()->properties.set("y", position.y);
+    }
+  triggerAsyncUpdate();
+}
+
+void PluginField::addNewPlugin(int index)
+{
+  addFilter(index, false);
+  BoardEdit edit;
+  edit.name = "Add Plugin";
+  edit.pluginId = signalPath->getNode(index)->nodeID.uid;
+  edit.insertion = true;
+  record(std::move(edit));
+}
+
+void PluginField::saveMapping(BoardEdit& edit, Mapping& mapping)
+{
+  if (!edit.savedMappings) edit.savedMappings.reset(new XmlElement("Mappings"));
+  edit.savedMappings->addChildElement(mapping.getXml());
+}
+
+// Capture only the departing node. In particular undoing an addition must
+// preserve the plugin settings the musician changed after adding it.
+bool PluginField::capturePlugin(BoardEdit& edit, PluginComponent& plugin)
+{
+  auto* node = plugin.getNode();
+  edit.plugin.reset(FilterGraph::createNodeXml(node, oscManager));
+  if (!edit.plugin) return false;
+  edit.pluginId = node->nodeID.uid;
+  const auto name = userNames.find(edit.pluginId);
+  edit.userName = name == userNames.end() ? String() : name->second;
+  edit.savedMappings.reset();
+  for (auto* mapping : getMappingsForPlugin(edit.pluginId)) saveMapping(edit, *mapping);
+  edit.graph.added.clear();
+  edit.cables.added.clear();
+  for (const auto& edge : signalPath->getConnections())
+    if (edge.source.nodeID == node->nodeID || edge.destination.nodeID == node->nodeID)
+      edit.graph.added.push_back(edge);
+  for (auto* child : getChildren())
+    if (auto* cable = dynamic_cast<PluginConnection*>(child))
+      if (cable->getDestination() && (cable->getSource()->getUid() == edit.pluginId
+                                   || cable->getDestination()->getUid() == edit.pluginId))
+        edit.cables.added.push_back(cable->getGraphConnection());
+  return true;
+}
+
+void PluginField::removePlugin(PluginComponent& plugin)
+{
+  BoardEdit edit;
+  edit.name = "Delete Plugin";
+  if (capturePlugin(edit, plugin)) record(std::move(edit));
+  else history.clear();
+  deleteFilter(plugin.getNode());
+}
+
+bool PluginField::restorePlugin(BoardEdit& edit)
+{
+  if (!edit.plugin || signalPath->getNodeForId(edit.pluginId)) return false;
+  signalPath->createNodeFromXml(*edit.plugin, oscManager);
+  auto node = signalPath->getNodeForId(edit.pluginId);
+  if (!node) return false;
+  if (!edit.graph.added.empty() && !signalPath->getGraph().replaceConnections({}, edit.graph.added))
+  {
+    if (auto* proc = dynamic_cast<BypassableInstance*>(node->getProcessor()))
+      oscManager.unregisterMIDIProcessor(proc);
+    signalPath->removeFilter(edit.pluginId);
+    return false;
+  }
+  addFilter(signalPath->getNumFilters() - 1, false);
+  if (edit.userName.isNotEmpty())
+  {
+    userNames[edit.pluginId] = edit.userName;
+    if (auto* plugin = findPlugin(node->nodeID)) plugin->setUserName(edit.userName);
+  }
+  restoreMappings(edit.savedMappings.get());
+  updateCables({}, edit.cables.added);
+  clearDoubleClickMessage();
+  edit.plugin.reset();
+  edit.savedMappings.reset();
+  signalPath->changed();
+  return true;
+}
+
+void PluginField::removeCableMappings(BoardEdit& edit, const Connection& edge)
+{
+  auto source = signalPath->getNodeForId(edge.source.nodeID.uid);
+  if (!source) return;
+  const auto name = source->getProcessor()->getName();
+  auto range = mappings.equal_range(edge.destination.nodeID.uid);
+  for (auto it = range.first; it != range.second;)
+  {
+    auto* mapping = it->second;
+    if ((name.equalsIgnoreCase("MIDI Input") && dynamic_cast<MidiMapping*>(mapping))
+        || (name == "OSC Input" && dynamic_cast<OscMapping*>(mapping)))
+    {
+      saveMapping(edit, *mapping);
+      delete mapping;
+      it = mappings.erase(it);
+    }
+    else ++it;
+  }
+}
+
+// Parameter cables may exist without a corresponding audio graph edge.
+void PluginField::updateCables(const Route& removed, const Route& added)
+{
+  for (int i = getNumChildComponents(); --i >= 0;)
+    if (auto* cable = dynamic_cast<PluginConnection*>(getChildComponent(i)))
+      if (cable->getDestination() != nullptr
+          && std::find(removed.begin(), removed.end(), cable->getGraphConnection()) != removed.end())
+        delete cable;
+
+  for (const auto& edge : added)
+  {
+    auto* source = findPlugin(edge.source.nodeID);
+    auto* destination = findPlugin(edge.destination.nodeID);
+    if (!source || !destination) continue;
+    const bool param = edge.source.channelIndex == Graph::midiChannelIndex;
+    auto* out = param ? source->getParamPin(source->getNumParamPins() - 1) : source->getOutputPin(edge.source.channelIndex);
+    auto* in = param ? destination->getParamPin(0) : destination->getInputPin(edge.destination.channelIndex);
+    if (out && in) addAndMakeVisible(new PluginConnection(out, in));
+  }
+  moveConnectionsBehind();
+}
+
+bool PluginField::replay(BoardEdit& edit, bool redo)
+{
+  for (const auto& move : edit.moves)
+    if (!findPlugin(Graph::NodeID(move.id))) return false;
+
+  if (edit.change)
+  {
+    auto* plugin = findPlugin(Graph::NodeID(edit.pluginId));
+    if (!plugin) return false;
+    edit.change(*plugin, redo);
+    return true;
+  }
+  if (edit.pluginId != 0)
+  {
+    clearQuickUnpatchUndo();
+    if (redo == edit.insertion) return restorePlugin(edit);
+    auto node = signalPath->getNodeForId(edit.pluginId);
+    auto* plugin = findPlugin(Graph::NodeID(edit.pluginId));
+    if (!node || !plugin || !capturePlugin(edit, *plugin)) return false;
+    deleteFilter(node);
+    delete plugin;
+    return true;
+  }
+
+  if (edit.sound)
+  {
+    const auto& removed = redo ? edit.graph.removed : edit.graph.added;
+    const auto& added = redo ? edit.graph.added : edit.graph.removed;
+    if ((!removed.empty() || !added.empty()) && !signalPath->getGraph().replaceConnections(removed, added))
+      return false;
+    clearQuickUnpatchUndo();
+    const auto& disconnect = redo ? edit.cables.removed : edit.cables.added;
+    const auto& connect = redo ? edit.cables.added : edit.cables.removed;
+    restoreMappings(edit.savedMappings.get());
+    edit.savedMappings.reset();
+    for (const auto& edge : disconnect)
+      if (edge.source.channelIndex == Graph::midiChannelIndex) removeCableMappings(edit, edge);
+    updateCables(disconnect, connect);
+    signalPath->changed();
+  }
+  if (!edit.moves.empty()) applyMoves(edit.moves, redo);
+  return true;
 }

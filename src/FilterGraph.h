@@ -154,6 +154,9 @@ public:
 	///	Alternate addFilter method.
 	void addFilter(AudioPluginInstance *plugin, double x, double y);
 
+    static XmlElement* createNodeXml(AudioProcessorGraph::Node*, const OscMappingManager&) throw();
+    void createNodeFromXml(const XmlElement&, OscMappingManager&);
+
     void removeFilter (const uint32 filterUID);
     void disconnectFilter (const uint32 filterUID);
 
@@ -217,9 +220,6 @@ private:
 
     uint32 lastUID;
     uint32 getNextUID() throw();
-
-    void createNodeFromXml(const XmlElement& xml,
-						   OscMappingManager& oscManager);
 
     FilterGraph (const FilterGraph&);
     const FilterGraph& operator= (const FilterGraph&);

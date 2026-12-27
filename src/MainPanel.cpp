@@ -1013,7 +1013,10 @@ PopupMenu MainPanel::getMenuForIndex(int topLevelMenuIndex,
 	}
 	else if(menuName == L"Edit")
 	{
-		retval.addItem(LayoutIcons::undoId, "Undo Layout", layoutField() && layoutField()->canUndoLayout());
+		retval.addCommandItem(commandManager, EditUndo);
+    retval.addCommandItem(commandManager, EditRedo);
+    retval.addCommandItem(commandManager, EditSoundSteps);
+    retval.addSeparator();
     retval.addSubMenu("Layout", layoutMenu());
     retval.addSeparator();
     retval.addCommandItem(commandManager, EditDeleteConnection);
@@ -1046,8 +1049,7 @@ void MainPanel::menuItemSelected(int menuItemID, int topLevelMenuIndex)
 {
   if (auto* field = layoutField())
   {
-    if (menuItemID == LayoutIcons::undoId) field->undoLayout();
-    else if (menuItemID >= LayoutIcons::firstId && menuItemID < LayoutIcons::firstId + PluginField::actionCount)
+    if (menuItemID >= LayoutIcons::firstId && menuItemID < LayoutIcons::firstId + PluginField::actionCount)
       field->applyLayout(menuItemID - LayoutIcons::firstId);
   }
 
@@ -1069,7 +1071,8 @@ void MainPanel::getAllCommands(Array<CommandID> &commands)
 							  FileSaveAsDefault,
 							  FileResetDefault,
 							  FileExit,
-							  EditDeleteConnection,
+							  EditUndo, EditRedo, EditSoundSteps,
+                EditDeleteConnection,
 							  EditOrganisePatches,
 							  EditUserPresetManagement,
 							  OptionsPreferences,
@@ -1148,8 +1151,23 @@ void MainPanel::getCommandInfo(const CommandID commandID,
 						   fileCategory,
 						   0);
 			break;
-		case EditDeleteConnection:
-			result.setInfo(L"Delete selected connection(s)",
+		case EditUndo:
+    case EditRedo:
+    {
+      auto* field = layoutField();
+      const bool redo = commandID == EditRedo;
+      result.setInfo(field->historyLabel(redo), redo ? "Redo board edits" : "Undo board edits", editCategory, 0);
+      result.setActive(field->canStep(redo));
+      result.addDefaultKeypress(redo ? 'y' : 'z', ModifierKeys::commandModifier);
+      if (redo) result.addDefaultKeypress('z', ModifierKeys::commandModifier | ModifierKeys::shiftModifier);
+      break;
+    }
+    case EditSoundSteps:
+      result.setInfo("Sound steps", "Group layout edits with sound changes", editCategory, 0);
+      result.setTicked(layoutField()->usesSoundSteps());
+      break;
+    case EditDeleteConnection:
+      result.setInfo(L"Delete selected connection(s)",
 						   L"Deletes the selected connection(s).",
 						   editCategory,
 						   0);
@@ -1337,8 +1355,15 @@ bool MainPanel::perform(const InvocationInfo &info)
 		case FileExit:
 			((App *)JUCEApplication::getInstance())->getWindow()->closeButtonPressed();
 			break;
-		case EditDeleteConnection:
-			field->deleteConnection();
+		case EditUndo:
+    case EditRedo:
+      field->stepHistory(info.commandID == EditRedo);
+      break;
+    case EditSoundSteps:
+      field->toggleSoundSteps();
+      break;
+    case EditDeleteConnection:
+      field->deleteConnection();
 			changed();
 			break;
 		case EditOrganisePatches:
