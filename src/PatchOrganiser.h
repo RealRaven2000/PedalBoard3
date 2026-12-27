@@ -10,6 +10,7 @@ public:
   PatchOrganiser(MainPanel&);
   void captureEmptyBoard();
   void refresh();
+  void updateAppearance();
   void toggleManager();
   void resized() override;
   void paint(Graphics&) override;
@@ -42,6 +43,7 @@ private:
   {
     void paintButton(Graphics&, bool, bool) override;
     std::unique_ptr<Drawable> image;
+    Colour imageInk = Colours::white;
   };
 
   void showHelp(Component*);

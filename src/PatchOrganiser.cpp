@@ -1,5 +1,6 @@
 #include "MainPanel.h"
 #include "PatchOrganiser.h"
+#include "ColourScheme.h"
 #include "JuceHelperStuff.h"
 
 void PatchOrganiser::Editor::mouseDown(const MouseEvent& e)
@@ -39,7 +40,6 @@ PatchOrganiser::PatchOrganiser(MainPanel& owner) : board(owner)
   list.setModel(this);
   list.setName("Patches");
   list.setRowHeight(24);
-  list.setColour(ListBox::backgroundColourId, Colour(0xff20252b));
 
   const String copyPath = "M8 8H21V21H8Z M5 16H3V3H16V5";
   auto setup = [this](Component& parent, FlatButton& button, String path, String name)
@@ -69,26 +69,52 @@ PatchOrganiser::PatchOrganiser(MainPanel& owner) : board(owner)
   ok.setButtonText("OK");
   setup(panel, done, "M5 5L19 19M19 5L5 19", "Close patch manager");
   addMouseListener(this, true);
-  list.setColour(ListBox::backgroundColourId, Colour(0xff1c2329));
+  updateAppearance();
+}
+
+void PatchOrganiser::updateAppearance()
+{
+  const auto palette = ColourScheme::getInstance().getDialogPalette();
+  list.setColour(ListBox::backgroundColourId, palette.field);
+  for (auto* editor : { &search, &rename })
+  {
+    editor->setColour(TextEditor::backgroundColourId, palette.field);
+    editor->setColour(TextEditor::textColourId, palette.ink);
+    editor->setColour(TextEditor::outlineColourId, palette.border);
+    editor->setColour(TextEditor::focusedOutlineColourId, palette.focus);
+    editor->setColour(TextEditor::highlightColourId, palette.selection);
+    editor->setColour(TextEditor::highlightedTextColourId, palette.ink);
+    editor->applyColourToAllText(palette.ink, false);
+  }
+  for (auto* button : { &copy, &gear, &fresh, &duplicate, &remove, &startup, &done })
+  {
+    if (button->image)
+    {
+      button->image->replaceColour(button->imageInk, palette.ink);
+      button->imageInk = palette.ink;
+    }
+  }
+  repaint();
 }
 
 void PatchOrganiser::FlatButton::paintButton(Graphics& g, bool hover, bool down)
 {
   const auto bounds = getLocalBounds().toFloat().reduced(0.5f);
-  if (!isEnabled()) g.setOpacity(0.4f);
+  const auto palette = ColourScheme::getInstance().getDialogPalette();
+  const float opacity = isEnabled() ? 1.0f : 0.4f;
   if (getName() != "Close patch manager" || hover)
   {
-    g.setColour(Colour(down ? 0xff16435a : hover ? 0xff295f7b : 0xff394853));
+    g.setColour((down ? palette.selection : hover ? palette.hover : palette.field).withAlpha(opacity));
     g.fillRoundedRectangle(bounds, 3);
-    g.setColour(Colour(hover || hasKeyboardFocus(false) ? 0xff83c9ee : 0xff536470));
+    g.setColour((hover || hasKeyboardFocus(false) ? palette.focus : palette.border).withAlpha(opacity));
     g.drawRoundedRectangle(bounds, 3, 1);
   }
   if (image)
     image->drawWithin(g, bounds.withSizeKeepingCentre(17, 17), RectanglePlacement::centred,
-                      isEnabled() ? 1.0f : 0.4f);
+                      opacity);
   else
   {
-    g.setColour(Colours::white.withAlpha(isEnabled() ? 1.0f : 0.4f));
+    g.setColour(palette.ink.withAlpha(opacity));
     g.drawText(getButtonText(), getLocalBounds(), Justification::centred);
   }
 }
@@ -143,13 +169,15 @@ void PatchOrganiser::paint(Graphics& g)
 {
   if (!panel.isVisible()) return;
   auto bounds = panel.getBounds();
-  g.setColour(Colour(0xff313840));
+  const auto palette = ColourScheme::getInstance().getDialogPalette();
+  g.setColour(palette.face);
   g.fillRoundedRectangle(bounds.toFloat(), 5);
-  g.setColour(Colours::white);
+  g.setColour(palette.ink);
+  g.drawRoundedRectangle(bounds.toFloat().reduced(1.0f), 4.0f, 2.0f);
   if (managing)
   {
     g.drawText("Patch manager", bounds.getX()+10, bounds.getY(), 180, 34, Justification::centredLeft);
-    g.setColour(Colour(0xff9bdcff));
+    g.setColour(palette.hint);
     g.setFont(14.0f);
     g.drawFittedText(help, bounds.getX()+10, bounds.getBottom()-76, bounds.getWidth()-20, 34,
                      Justification::centredLeft, 2);
@@ -216,14 +244,15 @@ int PatchOrganiser::getNumRows() { return matches.size(); }
 void PatchOrganiser::paintListBoxItem(int row, Graphics& g, int width, int height, bool selected)
 {
   if (!isPositiveAndBelow(row, matches.size())) return;
-  if (selected) g.fillAll(Colour(0xff266c93));
-  g.setColour(Colours::white);
+  const auto palette = ColourScheme::getInstance().getDialogPalette();
+  if (selected) g.fillAll(palette.selection);
+  g.setColour(palette.ink);
   if (managing && matches[row] == board.currentPatch)
   {
-    g.setColour(Colour(0xffc3edff));
+    g.setColour(palette.focus);
     g.drawText("Active", width-65, 0, 55, height, Justification::centredRight);
     width -= 64;
-    g.setColour(Colours::white);
+    g.setColour(palette.ink);
   }
   g.drawText(String(matches[row]+1).paddedLeft('0', 2) + "   " + board.patchName(matches[row]),
              8, 0, width-12, height, Justification::centredLeft);
