@@ -50,8 +50,13 @@ if not defined pedalboardMSBuild (
   exit /b 1
 )
 
-set "CL=%CL% /DJUCE_ASIO=0 /DJUCE_PLUGINHOST_VST=0"
-"%pedalboardMSBuild%" "%~dp0Pedalboard2-amd64.vcxproj" /t:Build /p:Configuration=Release /p:Platform=x64 /p:PlatformToolset=v143 /p:TargetName=%pedalboardTarget% /p:OutDir=.\%pedalboardOutputDir%\ /p:IntDir=.\Release-amd64\diagnostic\obj\ /m /v:minimal
+if not defined ASIO_SDK_ROOT set "ASIO_SDK_ROOT=%~dp0Release-amd64\asio-sdk"
+if not exist "%ASIO_SDK_ROOT%\common\iasiodrv.h" (
+  echo Set ASIO_SDK_ROOT to the ASIO SDK folder containing common\iasiodrv.h.
+  exit /b 1
+)
+set "CL=%CL% /I"%ASIO_SDK_ROOT%\common" /DJUCE_ASIO=1 /DJUCE_PLUGINHOST_VST=0"
+"%pedalboardMSBuild%" "%~dp0Pedalboard2-amd64.vcxproj" /t:Build /p:Configuration=Release /p:Platform=x64 /p:PlatformToolset=v143 /p:TargetName=%pedalboardTarget% /p:OutDir=.\%pedalboardOutputDir%\ /p:IntDir=.\Release-amd64\diagnostic\asio-obj\ /m /v:minimal
 if errorlevel 1 exit /b 1
 
 powershell.exe -NoProfile -Command "$metadata = (Get-Item -LiteralPath $env:pedalboardExe -ErrorAction Stop).VersionInfo; if ($metadata.FileVersion -ne $env:pedalboardFileVersion -or $metadata.ProductVersion -ne $env:pedalboardProductVersion -or $metadata.IsPreRelease -ne ($env:pedalboardIsPreview -eq '1')) { throw 'The executable version does not match BuildVersion.h.' }; Compress-Archive -LiteralPath $env:pedalboardExe -DestinationPath $env:pedalboardZip -ErrorAction Stop"
