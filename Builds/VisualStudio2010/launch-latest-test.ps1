@@ -7,21 +7,19 @@ $ErrorActionPreference = 'Stop'
 
 try {
   $release = Join-Path $PSScriptRoot 'Release-amd64'
-  $diagnostic = Join-Path $release 'diagnostic'
   $packages = Join-Path $release 'releases'
 
-  $buildFolders = @($diagnostic, $release)
-  if (Test-Path -LiteralPath $packages -PathType Container) {
-    $buildFolders += Get-ChildItem -LiteralPath $packages -Directory |
-      Select-Object -ExpandProperty FullName
-  }
-
-  $latest = foreach ($folder in $buildFolders) {
-    if (Test-Path -LiteralPath $folder -PathType Container) {
-      Get-ChildItem -LiteralPath $folder -File -Filter 'PedalBoard*.exe'
-    }
-  }
-  $latest = $latest | Sort-Object -Property LastWriteTimeUtc -Descending | Select-Object -First 1
+  # Only launch a completed preview, even while the next build is linking.
+  $latest = Get-ChildItem -LiteralPath $packages -Directory |
+    Where-Object Name -Match '^\d+\.\d+(\.\d+)?pre\d+$' |
+    Sort-Object { [int]($_.Name -replace '^.*pre', '') } -Descending |
+    ForEach-Object {
+      $base = Join-Path $_.FullName "PedalBoard3-$($_.Name)-windows-x64"
+      if ((Test-Path -LiteralPath "$base.exe" -PathType Leaf) -and
+          (Test-Path -LiteralPath "$base.zip" -PathType Leaf)) {
+        Get-Item -LiteralPath "$base.exe"
+      }
+    } | Select-Object -First 1
   if ($null -eq $latest) {
     throw "No PedalBoard Windows x64 build was found under $release."
   }
