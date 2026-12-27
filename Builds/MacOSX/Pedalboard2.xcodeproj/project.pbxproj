@@ -93,20 +93,9 @@
 		D2B51A6E15777DB00007B174 /* AudioRecorderRecord.png in Copy Files (documentation images) */ = {isa = PBXBuildFile; fileRef = D2B519B215777D540007B174 /* AudioRecorderRecord.png */; };
 		D2B51A6F15777DB00007B174 /* AudioRecorderSync.png in Copy Files (documentation images) */ = {isa = PBXBuildFile; fileRef = D2B519B315777D540007B174 /* AudioRecorderSync.png */; };
 		D2B51A7015777DB00007B174 /* AudioSettings.png in Copy Files (documentation images) */ = {isa = PBXBuildFile; fileRef = D2B519B415777D540007B174 /* AudioSettings.png */; };
-		D2B51A7115777DB00007B174 /* ColourSchemes-Editing.png in Copy Files (documentation images) */ = {isa = PBXBuildFile; fileRef = D2B519B515777D540007B174 /* ColourSchemes-Editing.png */; };
 		D2B51A7215777DB00007B174 /* ColourSchemes-Selection.png in Copy Files (documentation images) */ = {isa = PBXBuildFile; fileRef = D2B519B615777D540007B174 /* ColourSchemes-Selection.png */; };
 		D2B51A7315777DB00007B174 /* ColourSchemes.png in Copy Files (documentation images) */ = {isa = PBXBuildFile; fileRef = D2B519B715777D540007B174 /* ColourSchemes.png */; };
 		D2B51A7415777DB00007B174 /* DecimateEditor.png in Copy Files (documentation images) */ = {isa = PBXBuildFile; fileRef = D2B519B815777D540007B174 /* DecimateEditor.png */; };
-		D2B51A7515777DB00007B174 /* DecimateMappings1-sm.png in Copy Files (documentation images) */ = {isa = PBXBuildFile; fileRef = D2B519B915777D540007B174 /* DecimateMappings1-sm.png */; };
-		D2B51A7615777DB00007B174 /* DecimateMappings1.png in Copy Files (documentation images) */ = {isa = PBXBuildFile; fileRef = D2B519BA15777D540007B174 /* DecimateMappings1.png */; };
-		D2B51A7715777DB00007B174 /* DecimateMappings2-sm.png in Copy Files (documentation images) */ = {isa = PBXBuildFile; fileRef = D2B519BB15777D540007B174 /* DecimateMappings2-sm.png */; };
-		D2B51A7815777DB00007B174 /* DecimateMappings2.png in Copy Files (documentation images) */ = {isa = PBXBuildFile; fileRef = D2B519BC15777D540007B174 /* DecimateMappings2.png */; };
-		D2B51A7915777DB00007B174 /* DecimateNameEdit.png in Copy Files (documentation images) */ = {isa = PBXBuildFile; fileRef = D2B519BD15777D540007B174 /* DecimateNameEdit.png */; };
-		D2B51A7A15777DB00007B174 /* DecimatePatch-sm.png in Copy Files (documentation images) */ = {isa = PBXBuildFile; fileRef = D2B519BE15777D540007B174 /* DecimatePatch-sm.png */; };
-		D2B51A7B15777DB00007B174 /* DecimatePatch.png in Copy Files (documentation images) */ = {isa = PBXBuildFile; fileRef = D2B519BF15777D540007B174 /* DecimatePatch.png */; };
-		D2B51A7C15777DB00007B174 /* DecimatePatch2-sm.png in Copy Files (documentation images) */ = {isa = PBXBuildFile; fileRef = D2B519C015777D540007B174 /* DecimatePatch2-sm.png */; };
-		D2B51A7D15777DB00007B174 /* DecimatePatch2.png in Copy Files (documentation images) */ = {isa = PBXBuildFile; fileRef = D2B519C115777D540007B174 /* DecimatePatch2.png */; };
-		D2B51A7E15777DB00007B174 /* DecimateProcessor.png in Copy Files (documentation images) */ = {isa = PBXBuildFile; fileRef = D2B519C215777D540007B174 /* DecimateProcessor.png */; };
 		D2B51A7F15777DB00007B174 /* EditUserPresetManagement.png in Copy Files (documentation images) */ = {isa = PBXBuildFile; fileRef = D2B519C315777D540007B174 /* EditUserPresetManagement.png */; };
 		D2B51A8015777DB00007B174 /* FilePlayer.png in Copy Files (documentation images) */ = {isa = PBXBuildFile; fileRef = D2B519C415777D540007B174 /* FilePlayer.png */; };
 		D2B51A8115777DB00007B174 /* FilePlayerFile.png in Copy Files (documentation images) */ = {isa = PBXBuildFile; fileRef = D2B519C515777D540007B174 /* FilePlayerFile.png */; };
@@ -115,7 +104,6 @@
 		D2B51A8415777DB00007B174 /* FilePlayerRTZ.png in Copy Files (documentation images) */ = {isa = PBXBuildFile; fileRef = D2B519C815777D540007B174 /* FilePlayerRTZ.png */; };
 		D2B51A8515777DB00007B174 /* FilePlayerSync.png in Copy Files (documentation images) */ = {isa = PBXBuildFile; fileRef = D2B519C915777D540007B174 /* FilePlayerSync.png */; };
 		D2B51A8615777DB00007B174 /* IgnorePluginPinNames.png in Copy Files (documentation images) */ = {isa = PBXBuildFile; fileRef = D2B519CA15777D540007B174 /* IgnorePluginPinNames.png */; };
-		D2B51A8715777DB00007B174 /* ImportPresetButton.png in Copy Files (documentation images) */ = {isa = PBXBuildFile; fileRef = D2B519CB15777D540007B174 /* ImportPresetButton.png */; };
 		D2B51A8815777DB00007B174 /* KeypressMapping.png in Copy Files (documentation images) */ = {isa = PBXBuildFile; fileRef = D2B519CC15777D540007B174 /* KeypressMapping.png */; };
 		D2B51A8915777DB00007B174 /* Level.png in Copy Files (documentation images) */ = {isa = PBXBuildFile; fileRef = D2B519CD15777D540007B174 /* Level.png */; };
 		D2B51A8A15777DB00007B174 /* Metronome.png in Copy Files (documentation images) */ = {isa = PBXBuildFile; fileRef = D2B519CE15777D540007B174 /* Metronome.png */; };
@@ -129,7 +117,6 @@
 		D2B51A9215777DB00007B174 /* MiscSettings-OSC.png in Copy Files (documentation images) */ = {isa = PBXBuildFile; fileRef = D2B519D615777D540007B174 /* MiscSettings-OSC.png */; };
 		D2B51A9315777DB00007B174 /* MiscSettings-OtherOptions.png in Copy Files (documentation images) */ = {isa = PBXBuildFile; fileRef = D2B519D715777D540007B174 /* MiscSettings-OtherOptions.png */; };
 		D2B51A9415777DB00007B174 /* MiscSettings.png in Copy Files (documentation images) */ = {isa = PBXBuildFile; fileRef = D2B519D815777D540007B174 /* MiscSettings.png */; };
-		D2B51A9515777DB00007B174 /* NewPatch-sm.png in Copy Files (documentation images) */ = {isa = PBXBuildFile; fileRef = D2B519D915777D540007B174 /* NewPatch-sm.png */; };
 		D2B51A9615777DB00007B174 /* NewPatch.png in Copy Files (documentation images) */ = {isa = PBXBuildFile; fileRef = D2B519DA15777D540007B174 /* NewPatch.png */; };
 		D2B51A9715777DB00007B174 /* NewPatchComboBox.png in Copy Files (documentation images) */ = {isa = PBXBuildFile; fileRef = D2B519DB15777D540007B174 /* NewPatchComboBox.png */; };
 		D2B51A9815777DB00007B174 /* Options-AudioSettings.png in Copy Files (documentation images) */ = {isa = PBXBuildFile; fileRef = D2B519DC15777D540007B174 /* Options-AudioSettings.png */; };
@@ -139,16 +126,11 @@
 		D2B51A9D15777DB00007B174 /* OutputToggle.png in Copy Files (documentation images) */ = {isa = PBXBuildFile; fileRef = D2B519E115777D540007B174 /* OutputToggle.png */; };
 		D2B51A9E15777DB00007B174 /* OverridePluginMidi.png in Copy Files (documentation images) */ = {isa = PBXBuildFile; fileRef = D2B519E215777D540007B174 /* OverridePluginMidi.png */; };
 		D2B51A9F15777DB00007B174 /* PatchControls.png in Copy Files (documentation images) */ = {isa = PBXBuildFile; fileRef = D2B519E315777D540007B174 /* PatchControls.png */; };
-		D2B51AA015777DB00007B174 /* PatchOrganiser.png in Copy Files (documentation images) */ = {isa = PBXBuildFile; fileRef = D2B519E415777D540007B174 /* PatchOrganiser.png */; };
-		D2B51AA115777DB00007B174 /* PatchOrganiserMenu.png in Copy Files (documentation images) */ = {isa = PBXBuildFile; fileRef = D2B519E515777D540007B174 /* PatchOrganiserMenu.png */; };
 		D2B51AA215777DB00007B174 /* PluginList-Scan1.png in Copy Files (documentation images) */ = {isa = PBXBuildFile; fileRef = D2B519E615777D540007B174 /* PluginList-Scan1.png */; };
 		D2B51AA315777DB00007B174 /* PluginList-Scan2.png in Copy Files (documentation images) */ = {isa = PBXBuildFile; fileRef = D2B519E715777D540007B174 /* PluginList-Scan2.png */; };
 		D2B51AA415777DB00007B174 /* PluginList.png in Copy Files (documentation images) */ = {isa = PBXBuildFile; fileRef = D2B519E815777D540007B174 /* PluginList.png */; };
 		D2B51AA515777DB00007B174 /* PluginSelection.png in Copy Files (documentation images) */ = {isa = PBXBuildFile; fileRef = D2B519E915777D540007B174 /* PluginSelection.png */; };
-		D2B51AA615777DB00007B174 /* PresetsComboBox.png in Copy Files (documentation images) */ = {isa = PBXBuildFile; fileRef = D2B519EA15777D540007B174 /* PresetsComboBox.png */; };
 		D2B51AA715777DB00007B174 /* RemoveMapping.png in Copy Files (documentation images) */ = {isa = PBXBuildFile; fileRef = D2B519EB15777D540007B174 /* RemoveMapping.png */; };
-		D2B51AA815777DB00007B174 /* SaveAsDefault.png in Copy Files (documentation images) */ = {isa = PBXBuildFile; fileRef = D2B519EC15777D540007B174 /* SaveAsDefault.png */; };
-		D2B51AA915777DB00007B174 /* SavePresetButton.png in Copy Files (documentation images) */ = {isa = PBXBuildFile; fileRef = D2B519ED15777D540007B174 /* SavePresetButton.png */; };
 		D2B51AAA15777DB00007B174 /* UserPresetManagement.png in Copy Files (documentation images) */ = {isa = PBXBuildFile; fileRef = D2B519EE15777D540007B174 /* UserPresetManagement.png */; };
 		D2B51AAB15777DB00007B174 /* VUMeter.png in Copy Files (documentation images) */ = {isa = PBXBuildFile; fileRef = D2B519EF15777D540007B174 /* VUMeter.png */; };
 		D2B60A47147E4D9800E02F79 /* TapTempoBox.cpp in Sources */ = {isa = PBXBuildFile; fileRef = D2B60A45147E4D9800E02F79 /* TapTempoBox.cpp */; };
@@ -245,20 +227,9 @@
 				D2B51A6E15777DB00007B174 /* AudioRecorderRecord.png in Copy Files (documentation images) */,
 				D2B51A6F15777DB00007B174 /* AudioRecorderSync.png in Copy Files (documentation images) */,
 				D2B51A7015777DB00007B174 /* AudioSettings.png in Copy Files (documentation images) */,
-				D2B51A7115777DB00007B174 /* ColourSchemes-Editing.png in Copy Files (documentation images) */,
 				D2B51A7215777DB00007B174 /* ColourSchemes-Selection.png in Copy Files (documentation images) */,
 				D2B51A7315777DB00007B174 /* ColourSchemes.png in Copy Files (documentation images) */,
 				D2B51A7415777DB00007B174 /* DecimateEditor.png in Copy Files (documentation images) */,
-				D2B51A7515777DB00007B174 /* DecimateMappings1-sm.png in Copy Files (documentation images) */,
-				D2B51A7615777DB00007B174 /* DecimateMappings1.png in Copy Files (documentation images) */,
-				D2B51A7715777DB00007B174 /* DecimateMappings2-sm.png in Copy Files (documentation images) */,
-				D2B51A7815777DB00007B174 /* DecimateMappings2.png in Copy Files (documentation images) */,
-				D2B51A7915777DB00007B174 /* DecimateNameEdit.png in Copy Files (documentation images) */,
-				D2B51A7A15777DB00007B174 /* DecimatePatch-sm.png in Copy Files (documentation images) */,
-				D2B51A7B15777DB00007B174 /* DecimatePatch.png in Copy Files (documentation images) */,
-				D2B51A7C15777DB00007B174 /* DecimatePatch2-sm.png in Copy Files (documentation images) */,
-				D2B51A7D15777DB00007B174 /* DecimatePatch2.png in Copy Files (documentation images) */,
-				D2B51A7E15777DB00007B174 /* DecimateProcessor.png in Copy Files (documentation images) */,
 				D2B51A7F15777DB00007B174 /* EditUserPresetManagement.png in Copy Files (documentation images) */,
 				D2B51A8015777DB00007B174 /* FilePlayer.png in Copy Files (documentation images) */,
 				D2B51A8115777DB00007B174 /* FilePlayerFile.png in Copy Files (documentation images) */,
@@ -267,7 +238,6 @@
 				D2B51A8415777DB00007B174 /* FilePlayerRTZ.png in Copy Files (documentation images) */,
 				D2B51A8515777DB00007B174 /* FilePlayerSync.png in Copy Files (documentation images) */,
 				D2B51A8615777DB00007B174 /* IgnorePluginPinNames.png in Copy Files (documentation images) */,
-				D2B51A8715777DB00007B174 /* ImportPresetButton.png in Copy Files (documentation images) */,
 				D2B51A8815777DB00007B174 /* KeypressMapping.png in Copy Files (documentation images) */,
 				D2B51A8915777DB00007B174 /* Level.png in Copy Files (documentation images) */,
 				D2B51A8A15777DB00007B174 /* Metronome.png in Copy Files (documentation images) */,
@@ -281,7 +251,6 @@
 				D2B51A9215777DB00007B174 /* MiscSettings-OSC.png in Copy Files (documentation images) */,
 				D2B51A9315777DB00007B174 /* MiscSettings-OtherOptions.png in Copy Files (documentation images) */,
 				D2B51A9415777DB00007B174 /* MiscSettings.png in Copy Files (documentation images) */,
-				D2B51A9515777DB00007B174 /* NewPatch-sm.png in Copy Files (documentation images) */,
 				D2B51A9615777DB00007B174 /* NewPatch.png in Copy Files (documentation images) */,
 				D2B51A9715777DB00007B174 /* NewPatchComboBox.png in Copy Files (documentation images) */,
 				D2B51A9815777DB00007B174 /* Options-AudioSettings.png in Copy Files (documentation images) */,
@@ -291,16 +260,11 @@
 				D2B51A9D15777DB00007B174 /* OutputToggle.png in Copy Files (documentation images) */,
 				D2B51A9E15777DB00007B174 /* OverridePluginMidi.png in Copy Files (documentation images) */,
 				D2B51A9F15777DB00007B174 /* PatchControls.png in Copy Files (documentation images) */,
-				D2B51AA015777DB00007B174 /* PatchOrganiser.png in Copy Files (documentation images) */,
-				D2B51AA115777DB00007B174 /* PatchOrganiserMenu.png in Copy Files (documentation images) */,
 				D2B51AA215777DB00007B174 /* PluginList-Scan1.png in Copy Files (documentation images) */,
 				D2B51AA315777DB00007B174 /* PluginList-Scan2.png in Copy Files (documentation images) */,
 				D2B51AA415777DB00007B174 /* PluginList.png in Copy Files (documentation images) */,
 				D2B51AA515777DB00007B174 /* PluginSelection.png in Copy Files (documentation images) */,
-				D2B51AA615777DB00007B174 /* PresetsComboBox.png in Copy Files (documentation images) */,
 				D2B51AA715777DB00007B174 /* RemoveMapping.png in Copy Files (documentation images) */,
-				D2B51AA815777DB00007B174 /* SaveAsDefault.png in Copy Files (documentation images) */,
-				D2B51AA915777DB00007B174 /* SavePresetButton.png in Copy Files (documentation images) */,
 				D2B51AAA15777DB00007B174 /* UserPresetManagement.png in Copy Files (documentation images) */,
 				D2B51AAB15777DB00007B174 /* VUMeter.png in Copy Files (documentation images) */,
 			);
@@ -439,20 +403,9 @@
 		D2B519B215777D540007B174 /* AudioRecorderRecord.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = AudioRecorderRecord.png; sourceTree = "<group>"; };
 		D2B519B315777D540007B174 /* AudioRecorderSync.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = AudioRecorderSync.png; sourceTree = "<group>"; };
 		D2B519B415777D540007B174 /* AudioSettings.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = AudioSettings.png; sourceTree = "<group>"; };
-		D2B519B515777D540007B174 /* ColourSchemes-Editing.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = "ColourSchemes-Editing.png"; sourceTree = "<group>"; };
 		D2B519B615777D540007B174 /* ColourSchemes-Selection.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = "ColourSchemes-Selection.png"; sourceTree = "<group>"; };
 		D2B519B715777D540007B174 /* ColourSchemes.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = ColourSchemes.png; sourceTree = "<group>"; };
 		D2B519B815777D540007B174 /* DecimateEditor.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = DecimateEditor.png; sourceTree = "<group>"; };
-		D2B519B915777D540007B174 /* DecimateMappings1-sm.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = "DecimateMappings1-sm.png"; sourceTree = "<group>"; };
-		D2B519BA15777D540007B174 /* DecimateMappings1.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = DecimateMappings1.png; sourceTree = "<group>"; };
-		D2B519BB15777D540007B174 /* DecimateMappings2-sm.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = "DecimateMappings2-sm.png"; sourceTree = "<group>"; };
-		D2B519BC15777D540007B174 /* DecimateMappings2.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = DecimateMappings2.png; sourceTree = "<group>"; };
-		D2B519BD15777D540007B174 /* DecimateNameEdit.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = DecimateNameEdit.png; sourceTree = "<group>"; };
-		D2B519BE15777D540007B174 /* DecimatePatch-sm.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = "DecimatePatch-sm.png"; sourceTree = "<group>"; };
-		D2B519BF15777D540007B174 /* DecimatePatch.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = DecimatePatch.png; sourceTree = "<group>"; };
-		D2B519C015777D540007B174 /* DecimatePatch2-sm.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = "DecimatePatch2-sm.png"; sourceTree = "<group>"; };
-		D2B519C115777D540007B174 /* DecimatePatch2.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = DecimatePatch2.png; sourceTree = "<group>"; };
-		D2B519C215777D540007B174 /* DecimateProcessor.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = DecimateProcessor.png; sourceTree = "<group>"; };
 		D2B519C315777D540007B174 /* EditUserPresetManagement.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = EditUserPresetManagement.png; sourceTree = "<group>"; };
 		D2B519C415777D540007B174 /* FilePlayer.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = FilePlayer.png; sourceTree = "<group>"; };
 		D2B519C515777D540007B174 /* FilePlayerFile.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = FilePlayerFile.png; sourceTree = "<group>"; };
@@ -461,7 +414,6 @@
 		D2B519C815777D540007B174 /* FilePlayerRTZ.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = FilePlayerRTZ.png; sourceTree = "<group>"; };
 		D2B519C915777D540007B174 /* FilePlayerSync.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = FilePlayerSync.png; sourceTree = "<group>"; };
 		D2B519CA15777D540007B174 /* IgnorePluginPinNames.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = IgnorePluginPinNames.png; sourceTree = "<group>"; };
-		D2B519CB15777D540007B174 /* ImportPresetButton.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = ImportPresetButton.png; sourceTree = "<group>"; };
 		D2B519CC15777D540007B174 /* KeypressMapping.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = KeypressMapping.png; sourceTree = "<group>"; };
 		D2B519CD15777D540007B174 /* Level.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = Level.png; sourceTree = "<group>"; };
 		D2B519CE15777D540007B174 /* Metronome.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = Metronome.png; sourceTree = "<group>"; };
@@ -475,7 +427,6 @@
 		D2B519D615777D540007B174 /* MiscSettings-OSC.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = "MiscSettings-OSC.png"; sourceTree = "<group>"; };
 		D2B519D715777D540007B174 /* MiscSettings-OtherOptions.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = "MiscSettings-OtherOptions.png"; sourceTree = "<group>"; };
 		D2B519D815777D540007B174 /* MiscSettings.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = MiscSettings.png; sourceTree = "<group>"; };
-		D2B519D915777D540007B174 /* NewPatch-sm.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = "NewPatch-sm.png"; sourceTree = "<group>"; };
 		D2B519DA15777D540007B174 /* NewPatch.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = NewPatch.png; sourceTree = "<group>"; };
 		D2B519DB15777D540007B174 /* NewPatchComboBox.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = NewPatchComboBox.png; sourceTree = "<group>"; };
 		D2B519DC15777D540007B174 /* Options-AudioSettings.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = "Options-AudioSettings.png"; sourceTree = "<group>"; };
@@ -486,16 +437,11 @@
 		D2B519E115777D540007B174 /* OutputToggle.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = OutputToggle.png; sourceTree = "<group>"; };
 		D2B519E215777D540007B174 /* OverridePluginMidi.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = OverridePluginMidi.png; sourceTree = "<group>"; };
 		D2B519E315777D540007B174 /* PatchControls.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = PatchControls.png; sourceTree = "<group>"; };
-		D2B519E415777D540007B174 /* PatchOrganiser.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = PatchOrganiser.png; sourceTree = "<group>"; };
-		D2B519E515777D540007B174 /* PatchOrganiserMenu.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = PatchOrganiserMenu.png; sourceTree = "<group>"; };
 		D2B519E615777D540007B174 /* PluginList-Scan1.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = "PluginList-Scan1.png"; sourceTree = "<group>"; };
 		D2B519E715777D540007B174 /* PluginList-Scan2.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = "PluginList-Scan2.png"; sourceTree = "<group>"; };
 		D2B519E815777D540007B174 /* PluginList.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = PluginList.png; sourceTree = "<group>"; };
 		D2B519E915777D540007B174 /* PluginSelection.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = PluginSelection.png; sourceTree = "<group>"; };
-		D2B519EA15777D540007B174 /* PresetsComboBox.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = PresetsComboBox.png; sourceTree = "<group>"; };
 		D2B519EB15777D540007B174 /* RemoveMapping.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = RemoveMapping.png; sourceTree = "<group>"; };
-		D2B519EC15777D540007B174 /* SaveAsDefault.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = SaveAsDefault.png; sourceTree = "<group>"; };
-		D2B519ED15777D540007B174 /* SavePresetButton.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = SavePresetButton.png; sourceTree = "<group>"; };
 		D2B519EE15777D540007B174 /* UserPresetManagement.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = UserPresetManagement.png; sourceTree = "<group>"; };
 		D2B519EF15777D540007B174 /* VUMeter.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = VUMeter.png; sourceTree = "<group>"; };
 		D2B519F015777D540007B174 /* index.html */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text.html.documentation; name = index.html; path = ../../documentation/index.html; sourceTree = SOURCE_ROOT; };
@@ -815,20 +761,9 @@
 				D2B519B215777D540007B174 /* AudioRecorderRecord.png */,
 				D2B519B315777D540007B174 /* AudioRecorderSync.png */,
 				D2B519B415777D540007B174 /* AudioSettings.png */,
-				D2B519B515777D540007B174 /* ColourSchemes-Editing.png */,
 				D2B519B615777D540007B174 /* ColourSchemes-Selection.png */,
 				D2B519B715777D540007B174 /* ColourSchemes.png */,
 				D2B519B815777D540007B174 /* DecimateEditor.png */,
-				D2B519B915777D540007B174 /* DecimateMappings1-sm.png */,
-				D2B519BA15777D540007B174 /* DecimateMappings1.png */,
-				D2B519BB15777D540007B174 /* DecimateMappings2-sm.png */,
-				D2B519BC15777D540007B174 /* DecimateMappings2.png */,
-				D2B519BD15777D540007B174 /* DecimateNameEdit.png */,
-				D2B519BE15777D540007B174 /* DecimatePatch-sm.png */,
-				D2B519BF15777D540007B174 /* DecimatePatch.png */,
-				D2B519C015777D540007B174 /* DecimatePatch2-sm.png */,
-				D2B519C115777D540007B174 /* DecimatePatch2.png */,
-				D2B519C215777D540007B174 /* DecimateProcessor.png */,
 				D2B519C315777D540007B174 /* EditUserPresetManagement.png */,
 				D2B519C415777D540007B174 /* FilePlayer.png */,
 				D2B519C515777D540007B174 /* FilePlayerFile.png */,
@@ -837,7 +772,6 @@
 				D2B519C815777D540007B174 /* FilePlayerRTZ.png */,
 				D2B519C915777D540007B174 /* FilePlayerSync.png */,
 				D2B519CA15777D540007B174 /* IgnorePluginPinNames.png */,
-				D2B519CB15777D540007B174 /* ImportPresetButton.png */,
 				D2B519CC15777D540007B174 /* KeypressMapping.png */,
 				D2B519CD15777D540007B174 /* Level.png */,
 				D2B519CE15777D540007B174 /* Metronome.png */,
@@ -851,7 +785,6 @@
 				D2B519D615777D540007B174 /* MiscSettings-OSC.png */,
 				D2B519D715777D540007B174 /* MiscSettings-OtherOptions.png */,
 				D2B519D815777D540007B174 /* MiscSettings.png */,
-				D2B519D915777D540007B174 /* NewPatch-sm.png */,
 				D2B519DA15777D540007B174 /* NewPatch.png */,
 				D2B519DB15777D540007B174 /* NewPatchComboBox.png */,
 				D2B519DC15777D540007B174 /* Options-AudioSettings.png */,
@@ -862,16 +795,11 @@
 				D2B519E115777D540007B174 /* OutputToggle.png */,
 				D2B519E215777D540007B174 /* OverridePluginMidi.png */,
 				D2B519E315777D540007B174 /* PatchControls.png */,
-				D2B519E415777D540007B174 /* PatchOrganiser.png */,
-				D2B519E515777D540007B174 /* PatchOrganiserMenu.png */,
 				D2B519E615777D540007B174 /* PluginList-Scan1.png */,
 				D2B519E715777D540007B174 /* PluginList-Scan2.png */,
 				D2B519E815777D540007B174 /* PluginList.png */,
 				D2B519E915777D540007B174 /* PluginSelection.png */,
-				D2B519EA15777D540007B174 /* PresetsComboBox.png */,
 				D2B519EB15777D540007B174 /* RemoveMapping.png */,
-				D2B519EC15777D540007B174 /* SaveAsDefault.png */,
-				D2B519ED15777D540007B174 /* SavePresetButton.png */,
 				D2B519EE15777D540007B174 /* UserPresetManagement.png */,
 				D2B519EF15777D540007B174 /* VUMeter.png */,
 			);
