@@ -52,7 +52,8 @@ class App : public JUCEApplication
 	///	Not used right now?
 	void anotherInstanceStarted(const String& commandLine);
 
-	///	Returns the main window.
+	File docsHome;
+  /// Returns the main window.
 	DocumentWindow *getWindow() {return win;};
 	///	Used to show/hide the tray icon.
 	void showTrayIcon(bool val);

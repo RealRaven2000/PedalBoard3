@@ -1502,20 +1502,17 @@ bool MainPanel::perform(const InvocationInfo &info)
 #elif defined(__APPLE__)
 				File docDir(File::getSpecialLocation(File::currentApplicationFile).getChildFile("Contents").getChildFile("Resources").getChildFile("documentation"));
 #endif
-				File docIndex(docDir.getChildFile("index.html"));
+				const auto staging = static_cast<App*>(JUCEApplication::getInstance())->docsHome;
+        if (staging != File())
+          docDir = staging;
+        const auto docIndex = docDir.getChildFile("index.html");
 
-				if(docIndex.existsAsFile())
-				{
-					URL docUrl(docDir.getChildFile("index.html").getFullPathName());
-
-					docUrl.launchInDefaultBrowser();
-				}
-				else
-				{
-					AlertWindow::showMessageBox(AlertWindow::WarningIcon,
-													 "Documentation Missing",
-													 "Could not find documentation/index.html");
-				}
+        if (!docIndex.existsAsFile())
+          AlertWindow::showMessageBox(AlertWindow::WarningIcon, "Documentation Missing",
+                                      "Could not find " + docIndex.getFullPathName());
+        else if (!docIndex.startAsProcess())
+          AlertWindow::showMessageBox(AlertWindow::WarningIcon, "Cannot Open Documentation",
+                                      "Open this file in your browser:\n" + docIndex.getFullPathName());
 			}
 			break;
 		case HelpLog:
@@ -1712,6 +1709,13 @@ void MainPanel::changeListenerCallback(ChangeBroadcaster *changedObject)
   {
     if (auto* laf = dynamic_cast<BranchesLAF*>(&getLookAndFeel()))
       laf->refreshThemeColours();
+    patchControls->updateAppearance();
+
+    // The window owns the menu bar outside this panel's repaint area.
+    if (auto* window = findParentComponentOfClass<DocumentWindow>())
+      if (auto* menu = window->getMenuBarComponent())
+        menu->repaint();
+
     // TextEditor stores its existing text in colour runs. Recolour the BPM
     // value immediately so it follows a live change of theme.
     tempoEditor->applyColourToAllText(tempoEditor->findColour(TextEditor::textColourId), false);

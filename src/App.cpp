@@ -75,7 +75,25 @@ void App::initialise(const String& commandLine)
 #endif
 	startInTray = PropertiesSingleton::getInstance().getUserSettings()->getBoolValue("startInTray");
 
-	win = new StupidWindow(commandLine, (useTrayIcon && startInTray));
+	String patchPath = commandLine;
+  auto args = getCommandLineParameterArray();
+  const int option = args.indexOf("--docsHome");
+  if (option >= 0)
+  {
+    args.remove(option);
+    if (args[option].trim().isEmpty())
+    {
+      AlertWindow::showMessageBox(AlertWindow::WarningIcon, "Documentation",
+        "--docsHome requires a folder containing index.html.");
+    }
+    else
+    {
+      docsHome = File::getCurrentWorkingDirectory().getChildFile(args[option]);
+      args.remove(option);
+    }
+    patchPath = args.joinIntoString(" ");
+  }
+  win = new StupidWindow(patchPath, (useTrayIcon && startInTray));
 
 #ifndef __APPLE__
 	if(useTrayIcon)
