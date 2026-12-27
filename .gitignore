@@ -16,6 +16,10 @@
 # Local DAW deployment
 /Deploy-Pedalboard-to-DAW.bat
 
+# Local WD NAS deployment and credentials
+/update-help-wd.cmd
+/.local/wd-nas/
+
 # Temporary files
 *.tmp
 *.temp
