@@ -76,8 +76,13 @@ class LayoutMenuBar : public Component, private MultiTimer
         g.drawRoundedRectangle(getLocalBounds().toFloat().reduced(0.5f), 4.0f, 1.0f);
       }
       if (icon)
-        icon->drawWithin(g, getLocalBounds().toFloat().reduced(2.0f),
-                         RectanglePlacement::centred, isEnabled() ? 1.0f : 0.65f);
+      {
+        auto bounds = getLocalBounds().toFloat().reduced(2.0f);
+        if (action == undo || action == redo)
+          bounds = bounds.withSizeKeepingCentre(bounds.getWidth() * 0.75f,
+                                                bounds.getHeight() * 0.75f);
+        icon->drawWithin(g, bounds, RectanglePlacement::centred, isEnabled() ? 1.0f : 0.65f);
+      }
     }
 
     MainPanel& panel;
