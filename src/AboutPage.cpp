@@ -17,7 +17,8 @@ AboutPage::AboutPage()
                         + String::charToString(0x00a9) + " 2011)", dontSendNotification);
 
   for (auto* label : { &title, &version, &framework, &description, &controls,
-                       &originalAuthor, &juceCredit, &maintainer, &frameworkCredit, &license })
+                       &originalAuthor, &juceCredit, &maintainer, &frameworkCredit, &license,
+                       &ipCaption, &ipAddress })
   {
     label->setFont(Font(14.0f));
     label->setJustificationType(Justification::centredLeft);
@@ -36,8 +37,17 @@ AboutPage::AboutPage()
     addAndMakeVisible(*link);
   }
 
+  const auto address = IPAddress::getLocalAddress();
+  const bool available = address != IPAddress::local() && !address.isNull();
+  ipAddress.setText(available ? address.toString() : String("Unavailable"), dontSendNotification);
+  ipAddress.setFont(Font(15.0f, Font::bold));
+  ipAddress.setJustificationType(Justification::centredRight);
+  copyAddress.setEnabled(available);
+  copyAddress.onClick = [this] { SystemClipboard::copyTextToClipboard(ipAddress.getText()); };
+  addAndMakeVisible(copyAddress);
+
   setOpaque(true);
-  setSize(508, 332);
+  setSize(508, 370);
   lookAndFeelChanged();
 }
 
@@ -58,9 +68,9 @@ void AboutPage::lookAndFeelChanged()
   divider = background.interpolatedWith(text, 0.19f);
 
   for (auto* label : { &title, &version, &description, &originalAuthor,
-                       &juceCredit, &maintainer, &license })
+                       &juceCredit, &maintainer, &license, &ipAddress })
     label->setColour(Label::textColourId, text);
-  for (auto* label : { &framework, &controls, &frameworkCredit })
+  for (auto* label : { &framework, &controls, &frameworkCredit, &ipCaption })
     label->setColour(Label::textColourId, muted);
   for (auto* link : { &licenseGuide, &fullLicense, &githubSource, &githubIssues, &originalProject })
     link->setColour(HyperlinkButton::textColourId, text);
@@ -84,6 +94,7 @@ void AboutPage::paint(Graphics& graphics)
                                 48.0f, 4.0f, 2.0f);
   graphics.setColour(divider);
   graphics.drawHorizontalLine(license.getY() - 9, 20.0f, static_cast<float>(getWidth() - 20));
+  graphics.drawHorizontalLine(ipCaption.getY() - 9, 20.0f, static_cast<float>(getWidth() - 20));
 }
 
 void AboutPage::resized()
@@ -113,4 +124,11 @@ void AboutPage::resized()
   githubSource.setBounds(projectLinks.removeFromLeft(128));
   githubIssues.setBounds(projectLinks.removeFromLeft(116));
   originalProject.setBounds(projectLinks.removeFromLeft(114));
+
+  body.removeFromTop(16);
+  constexpr int copySize = 26;
+  copyAddress.setBounds(body.removeFromRight(copySize).withSizeKeepingCentre(copySize, copySize));
+  body.removeFromRight(8);
+  ipAddress.setBounds(body.removeFromRight(170));
+  ipCaption.setBounds(body);
 }

@@ -8,6 +8,7 @@
 #pragma once
 
 #include "../JuceLibraryCode/JuceHeader.h"
+#include "FlatControls.h"
 
 class AboutPage final : public Component
 {
@@ -37,6 +38,9 @@ private:
   Label maintainer { {}, "Maintained by Axel Grude" };
   Label frameworkCredit { {}, "Includes code from the JUCE AudioPluginHost example." };
   Label license { {}, "GNU GPL v3 or later. Redistribution under its terms. No warranty." };
+  Label ipCaption { {}, "Local IP address (OSC)" };
+  Label ipAddress;
+  FlatControlButton copyAddress { "Copy IP address", "Copy IP address", FlatControlButton::Kind::copy };
 
   HyperlinkButton licenseGuide { "GPL v3 explained", URL("https://www.gnu.org/licenses/quick-guide-gplv3.html") };
   HyperlinkButton fullLicense { "Full license", URL("https://gcc.gnu.org/onlinedocs/gcc/Copying.html") };
