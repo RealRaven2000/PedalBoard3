@@ -109,11 +109,11 @@ MetronomeControl::MetronomeControl (MetronomeProcessor *proc, bool editors)
 
 	String tempstr;
 
-	playImage = loadSVGFromMemory(Vectors::playbutton_svg,
-								  Vectors::playbutton_svgSize);
-	pauseImage = loadSVGFromMemory(Vectors::pausebutton_svg,
-								   Vectors::pausebutton_svgSize);
-	playPauseButton->setImages(playImage);
+	playImage.reset(loadSVGFromMemory(Vectors::playbutton_svg,
+								  Vectors::playbutton_svgSize));
+	pauseImage.reset(loadSVGFromMemory(Vectors::pausebutton_svg,
+								   Vectors::pausebutton_svgSize));
+	playPauseButton->setImages(playImage.get());
 	playPauseButton->setColour(DrawableButton::backgroundColourId,
 							   ColourScheme::getInstance().colours[L"Button Colour"]);
 	playPauseButton->setColour(DrawableButton::backgroundOnColourId,
@@ -248,9 +248,9 @@ void MetronomeControl::buttonClicked (Button* buttonThatWasClicked)
 	else if(buttonThatWasClicked == playPauseButton)
 	{
 		if(!playing)
-			playPauseButton->setImages(pauseImage);
+			playPauseButton->setImages(pauseImage.get());
 		else
-			playPauseButton->setImages(playImage);
+			playPauseButton->setImages(playImage.get());
 		playing = !playing;
 		processor->setParameter(MetronomeProcessor::Play, 1.0f);
 	}
@@ -311,12 +311,12 @@ void MetronomeControl::changeListenerCallback(ChangeBroadcaster *source)
 
 		if(processor->isPlaying())
 		{
-			playPauseButton->setImages(pauseImage);
+			playPauseButton->setImages(pauseImage.get());
 			playing = true;
 		}
 		else
 		{
-			playPauseButton->setImages(playImage);
+			playPauseButton->setImages(playImage.get());
 			playing = false;
 		}
 
@@ -333,11 +333,7 @@ void MetronomeControl::changeListenerCallback(ChangeBroadcaster *source)
 Drawable *MetronomeControl::loadSVGFromMemory(const void *dataToInitialiseFrom,
 											  size_t sizeInBytes)
 {
-	MemoryBlock memBlock(dataToInitialiseFrom, sizeInBytes);
-	XmlDocument doc(memBlock.toString());
-	auto svgData = doc.getDocumentElement();
-
-  return svgData ? Drawable::createFromSVG(*svgData).release() : nullptr;
+	return Drawable::createFromSVGString(MemoryBlock(dataToInitialiseFrom, sizeInBytes).toString()).release();
 }
 
 //[/MiscUserCode]

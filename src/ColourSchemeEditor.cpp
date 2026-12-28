@@ -170,7 +170,7 @@ ColourSchemeEditor::ColourSchemeEditor ()
 
     //[/UserPreSize]
 
-    setSize (900, 648);
+    setSize (680, 500);
     deleteButton->setEnabled(presetSelector->getNumItems() > 1);
 
 

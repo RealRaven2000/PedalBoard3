@@ -16,6 +16,8 @@
 
 //==============================================================================
 // [BEGIN_USER_CODE_SECTION]
+#define JUCE_MODAL_LOOPS_PERMITTED 1
+#define JUCE_MODULE_AVAILABLE_juce_audio_processors_headless 1
 
 // (You can add your own code in this section, and the Introjucer will not overwrite it)
 
@@ -95,7 +97,7 @@
 // juce_audio_processors flags:
 
 #ifndef    JUCE_PLUGINHOST_VST
- #define   JUCE_PLUGINHOST_VST 1
+ #define   JUCE_PLUGINHOST_VST 0
 #endif
 
 #ifndef    JUCE_PLUGINHOST_VST3
@@ -159,7 +161,7 @@
 // juce_gui_extra flags:
 
 #ifndef    JUCE_WEB_BROWSER
- //#define JUCE_WEB_BROWSER
+ #define JUCE_WEB_BROWSER 0
 #endif
 
 //==============================================================================

@@ -49,7 +49,7 @@ AudioPluginFormatManagerSingleton::AudioPluginFormatManagerSingleton():
 instance(0)
 {
 	instance = new AudioPluginFormatManager();
-	instance->addDefaultFormats();
+	addDefaultFormatsToManager(*instance);
 }
 
 //------------------------------------------------------------------------------

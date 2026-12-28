@@ -47,7 +47,7 @@ void NiallsAudioPluginFormat::findAllTypesForFile(OwnedArray<PluginDescription>&
 
 	PluginDescription desc;
 	desc.fileOrIdentifier = fileOrIdentifier;
-	desc.uid = 0;
+	desc.uniqueId = desc.deprecatedUid = 0;
 
 	NAPInstance* instance = dynamic_cast<NAPInstance*>(createInstanceFromDescription(desc));
 
@@ -232,7 +232,7 @@ void NAPInstance::fillInPluginDescription(PluginDescription& description) const
 	description.version = T("1.0");
 	description.fileOrIdentifier = module->file.getFullPathName();
 	description.lastFileModTime = module->file.getLastModificationTime();
-	description.uid = 0;
+	description.uniqueId = description.deprecatedUid = 0;
 	description.isInstrument = false;
 	if(plugin)
 	{

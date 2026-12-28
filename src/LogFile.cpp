@@ -36,7 +36,7 @@ void LogFile::start()
 		tempstr << String(timmy.getHours()).paddedLeft('0', 2) << ".";
 		tempstr << String(timmy.getMinutes()).paddedLeft('0', 2) << ".";
 		tempstr << String(timmy.getSeconds()).paddedLeft('0', 2) << ".txt";
-		logFile = new FileOutputStream(JuceHelperStuff::getAppDataFolder(false).getChildFile(tempstr));
+		logFile = std::make_unique<FileOutputStream>(JuceHelperStuff::getAppDataFolder(false).getChildFile(tempstr));
 
 		if(logFile->failedToOpen())
 		{
@@ -56,15 +56,11 @@ void LogFile::stop()
 	{
 		const ScopedLock lock(critSec);
 
-		FileOutputStream *tempStream;
-
 		isLogging = false;
 		logFile->flush();
-		tempStream = logFile.release();
+		logFile.reset();
 
 		events.clear();
-
-		delete tempStream;
 	}
 }
 

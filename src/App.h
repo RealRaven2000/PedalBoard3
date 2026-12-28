@@ -94,7 +94,7 @@ class StupidWindow : public DocumentWindow
 	///	Used to handle menus and shortcuts etc.
 	ApplicationCommandManager commandManager;
 	///	Our custom LookAndFeel.
-	ScopedPointer<BranchesLAF> laf;
+	std::unique_ptr<BranchesLAF> laf;
 };
 
 #endif

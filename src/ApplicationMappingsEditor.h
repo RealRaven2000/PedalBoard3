@@ -102,12 +102,9 @@ class ApplicationMappingsEditor : public Component,
 		};
 
 		///	Adds the buttons used to edit the command's mappings.
-		Component *createItemComponent()
+		std::unique_ptr<Component> createItemComponent() override
 		{
-			return new MappingItemButtons(id,
-										  appManager,
-										  midiManager,
-										  oscManager);
+			return std::make_unique<MappingItemButtons>(id, appManager, midiManager, oscManager);
 		};
 	  private:
 		///	The command's name.
@@ -141,13 +138,13 @@ class ApplicationMappingsEditor : public Component,
 				int i;
 
 				//Setup the addMapping button.
-				ScopedPointer<Drawable> addImage(JuceHelperStuff::loadSVGFromMemory(Vectors::addmappingbutton_svg,
+				std::unique_ptr<Drawable> addImage(JuceHelperStuff::loadSVGFromMemory(Vectors::addmappingbutton_svg,
 																					Vectors::addmappingbutton_svgSize));
-				ScopedPointer<Drawable> addImageOver(JuceHelperStuff::loadSVGFromMemory(Vectors::addmappingbuttonover_svg,
+				std::unique_ptr<Drawable> addImageOver(JuceHelperStuff::loadSVGFromMemory(Vectors::addmappingbuttonover_svg,
 																						Vectors::addmappingbuttonover_svgSize));
 				addMapping = new DrawableButton(L"Add Mapping Buttton",
 												DrawableButton::ImageFitted);
-				addMapping->setImages(addImage, addImageOver);
+				addMapping->setImages(addImage.get(), addImageOver.get());
 				addMapping->addListener(this);
 				addAndMakeVisible(addMapping);
 

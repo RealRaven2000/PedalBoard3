@@ -65,7 +65,7 @@ displayDoubleClickMessage(true)
 	autoMappingsWindow = PropertiesSingleton::getInstance().getUserSettings()->getBoolValue("AutoMappingsWindow", true);
 
 	//Inform the signal path about our AudioPlayHead.
-	signalPath->getGraph().setPlayHead(this);
+  signalPath->getGraph().setPlayHead(&playHead);
 
 	//Add OSC input.
 	if(oscInputEnabled)
@@ -478,20 +478,18 @@ void PluginField::filesDropped(const StringArray& files, int x, int y)
 }
 
 //------------------------------------------------------------------------------
-bool PluginField::getCurrentPosition(CurrentPositionInfo &result)
+Optional<AudioPlayHead::PositionInfo> PluginField::BoardPlayHead::getPosition() const
 {
-	result.bpm = tempo;
-	result.timeSigNumerator = 4;
-	result.timeSigDenominator = 4;
-	result.timeInSeconds = 0.0;
-	result.editOriginTime = 0.0;
-	result.ppqPosition = 0.0;
-	result.ppqPositionOfLastBarStart = 0.0;
-	result.frameRate = AudioPlayHead::fpsUnknown;
-	result.isPlaying = MainTransport::getInstance()->getState();
-	result.isRecording = false;
-
-	return true;
+  PositionInfo result;
+  result.setBpm(bpm.load(std::memory_order_relaxed));
+  result.setTimeInSamples(0);
+  result.setTimeSignature(TimeSignature { 4, 4 });
+  result.setTimeInSeconds(0.0);
+  result.setEditOriginTime(0.0);
+  result.setPpqPosition(0.0);
+  result.setPpqPositionOfLastBarStart(0.0);
+  result.setIsPlaying(MainTransport::getInstance()->getState());
+  return result;
 }
 
 //------------------------------------------------------------------------------
@@ -710,7 +708,9 @@ void PluginField::setAutoMappingsWindow(bool val)
 //------------------------------------------------------------------------------
 void PluginField::setTempo(double val)
 {
-	tempo = val;
+  // The text editor also sends intermediate values while the field is empty.
+  if (std::isfinite(val) && val > 0.0)
+    tempo.store(val, std::memory_order_relaxed);
 }
 
 //------------------------------------------------------------------------------
@@ -727,7 +727,7 @@ void PluginField::addFilter(int index, bool broadcastChangeMessage)
 		if(node->getProcessor()->getName() != "Midi Interceptor")
 		{
 			//Make sure the plugin knows about the AudioPlayHead.
-			node->getProcessor()->setPlayHead(this);
+      node->getProcessor()->setPlayHead(&playHead);
 
 			plugin = new PluginComponent(node);
       plugin->updateConnectedPorts(signalPath->getConnections());
@@ -849,7 +849,7 @@ namespace
     void getIdealSize(int& width, int& height) override
     {
         const Font font(13.0f, Font::bold);
-        width = jmax(190, font.getStringWidth(sourceName) + font.getStringWidth(destinationName)
+        width = jmax(190, GlyphArrangement::getStringWidthInt(font, sourceName) + GlyphArrangement::getStringWidthInt(font, destinationName)
                           + arrowWidth + 20);
       height = 22;
     }
@@ -861,8 +861,8 @@ namespace
         const Font font(13.0f, Font::bold);
         g.setFont(font);
         auto bounds = getLocalBounds().reduced(10, 0);
-        const int sourceWidth = font.getStringWidth(sourceName);
-        const int destinationWidth = font.getStringWidth(destinationName);
+        const int sourceWidth = GlyphArrangement::getStringWidthInt(font, sourceName);
+        const int destinationWidth = GlyphArrangement::getStringWidthInt(font, destinationName);
         const int available = jmax(0, bounds.getWidth() - arrowWidth);
         const int sourceSpace = jmin(sourceWidth, roundToInt(float(available) * sourceWidth
           / jmax(1, sourceWidth + destinationWidth)));
@@ -1779,7 +1779,7 @@ XmlElement *PluginField::getXml() const
 	}
 
 	//Set the patch tempo.
-	retval->setAttribute("tempo", tempo);
+  retval->setAttribute("tempo", getTempo());
 
 	//Add FilterGraph.
 	retval->addChildElement(signalPath->createXml(oscManager));
@@ -1870,7 +1870,7 @@ void PluginField::loadFromXml(XmlElement *patch)
 	clearMappings();
 	if(patch)
 	{
-		tempo = patch->getDoubleAttribute("tempo", 120.0);
+    setTempo(patch->getDoubleAttribute("tempo", 120.0));
 
 		signalPath->clear(false, false, false);
 		signalPath->restoreFromXml(*(patch->getChildByName("FILTERGRAPH")),

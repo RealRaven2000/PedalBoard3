@@ -148,10 +148,9 @@ public:
 private:
   static std::unique_ptr<Drawable> makeIcon(const String& content)
   {
-    const auto xml = XmlDocument::parse(
+    return Drawable::createFromSVGString(
       "<svg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24'>"
       + content + "</svg>");
-    return xml != nullptr ? Drawable::createFromSVG(*xml) : nullptr;
   }
 
   static std::unique_ptr<Drawable> makeBypassIcon(const String& fill)

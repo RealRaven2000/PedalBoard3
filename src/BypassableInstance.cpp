@@ -53,6 +53,13 @@ BypassableInstance::~BypassableInstance()
 }
 
 //------------------------------------------------------------------------------
+void BypassableInstance::setPlayHead(AudioPlayHead* newPlayHead)
+{
+  // The graph supplies the current playhead at block time, after preparation.
+  AudioProcessor::setPlayHead(newPlayHead);
+  plugin->setPlayHead(newPlayHead);
+}
+
 void BypassableInstance::prepareToPlay(double sampleRate,
 									   int estimatedSamplesPerBlock)
 {
@@ -71,7 +78,6 @@ void BypassableInstance::prepareToPlay(double sampleRate,
 	//that number by 2 to ensure we don't run out of space.
 	tempBuffer.setSize(numChannels, (estimatedSamplesPerBlock * 2));
 
-	plugin->setPlayHead(getPlayHead());
 	plugin->setRateAndBufferSizeDetails(sampleRate, estimatedSamplesPerBlock);
 	plugin->prepareToPlay(sampleRate, estimatedSamplesPerBlock);
   refreshReportedLatency();

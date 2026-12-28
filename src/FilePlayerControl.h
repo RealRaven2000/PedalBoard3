@@ -83,8 +83,8 @@ private:
 	FilePlayerProcessor *processor;
 
 	///	The two drawables we use for the playButton.
-	ScopedPointer<Drawable> playImage;
-	ScopedPointer<Drawable> pauseImage;
+	std::unique_ptr<Drawable> playImage;
+	std::unique_ptr<Drawable> pauseImage;
 	///	Whether the playPauseButton is currently displaying the play icon.
 	bool playing;
 

@@ -160,7 +160,7 @@ public:
     {
         desc.name = name;
         desc.fileOrIdentifier = module->file.getFullPathName();
-        desc.uid = getUID();
+        desc.uniqueId = desc.deprecatedUid = getUID();
         desc.lastFileModTime = module->file.getLastModificationTime();
         desc.pluginFormatName = "LADSPA";
         desc.category = getCategory();
@@ -857,7 +857,7 @@ void LADSPAPluginFormat::findAllTypesForFile (OwnedArray <PluginDescription>& re
 
     PluginDescription desc;
     desc.fileOrIdentifier = fileOrIdentifier;
-    desc.uid = 0;
+    desc.uniqueId = desc.deprecatedUid = 0;
 
     LADSPAPluginInstance* instance = dynamic_cast <LADSPAPluginInstance*> (createInstanceFromDescription (desc));
 
@@ -879,7 +879,7 @@ void LADSPAPluginFormat::findAllTypesForFile (OwnedArray <PluginDescription>& re
                 const LADSPA_Descriptor* plugin = instance->module->moduleMain (uid);
                 if (plugin)
                 {
-                    desc.uid = uid;
+                    desc.uniqueId = desc.deprecatedUid = uid;
                     desc.name = plugin->Name ? plugin->Name : "Unknown";
 
                     bool alreadyThere = false;
@@ -927,7 +927,7 @@ AudioPluginInstance* LADSPAPluginFormat::createInstanceFromDescription (const Pl
 
         if (module != 0)
         {
-            shellLADSPAUIDToCreate = desc.uid;
+            shellLADSPAUIDToCreate = desc.uniqueId != 0 ? desc.uniqueId : desc.deprecatedUid;
 
             result = new LADSPAPluginInstance (module);
 

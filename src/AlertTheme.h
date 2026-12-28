@@ -6,6 +6,56 @@ template <typename Base>
 class AlertTheme : public Base
 {
 public:
+  static bool isPrimaryAction(const Button& button)
+  {
+    return button.getProperties()["primaryAction"] || button.isRegisteredForShortcut(KeyPress(KeyPress::returnKey));
+  }
+
+  static Colour primaryFill() { return Colour(0xffffdc80); }
+  static Colour primaryInk()  { return Colour(0xff24323c); }
+
+  static void drawPrimaryAction(Graphics& g, Button& button, bool hovered, bool down, Colour focus)
+  {
+    const bool focused = button.hasKeyboardFocus(false);
+    const auto area = button.getLocalBounds().toFloat().reduced(focused ? 1.0f : 0.5f);
+    const auto fill = down ? primaryFill().darker(0.13f)
+                           : hovered ? primaryFill().brighter(0.13f) : primaryFill();
+    const float opacity = button.isEnabled() ? 1.0f : 0.48f;
+    g.setColour(fill.withAlpha(opacity));
+    g.fillRoundedRectangle(area, 5.0f);
+    g.setColour((focused ? focus : fill.interpolatedWith(primaryInk(), 0.18f)).withAlpha(opacity));
+    g.drawRoundedRectangle(area, 5.0f, focused ? 2.0f : 1.0f);
+  }
+
+  static void drawSelectedBox(Graphics& g, juce::Rectangle<float> box, float alpha = 1.0f)
+  {
+    g.setColour(Colour(0xffffda80).withAlpha(alpha));
+    g.fillRoundedRectangle(box, 2.0f);
+    g.setColour(Colour(0xff634204).withAlpha(alpha));
+    g.drawRoundedRectangle(box.reduced(0.8f), 2.0f, 1.6f);
+    const auto cross = box.reduced(box.getWidth() * (5.0f / 17.0f));
+    g.setColour(Colour(0xff382500).withAlpha(alpha));
+    g.drawLine(cross.getX(), cross.getY(), cross.getRight(), cross.getBottom(), 2.0f);
+    g.drawLine(cross.getRight(), cross.getY(), cross.getX(), cross.getBottom(), 2.0f);
+  }
+
+  void drawPopupMenuItem(Graphics& g, const juce::Rectangle<int>& area, bool separator,
+                         bool enabled, bool highlighted, bool checked, bool hasSubMenu,
+                         const String& text, const String& shortcut, const Drawable* icon,
+                         const Colour* textColour) override
+  {
+    // Let JUCE lay out the shortcut, submenu arrow and any custom icon.
+    Base::drawPopupMenuItem(g, area, separator, enabled, highlighted, false,
+                            hasSubMenu, text, shortcut, icon, textColour);
+    if (separator || !checked || icon != nullptr) return;
+
+    const Graphics::ScopedSaveState saved(g);
+    const auto size = jlimit(8, 17, area.getHeight() - 6);
+    const auto box = juce::Rectangle<int>(size, size).withCentre({
+      area.getX() + 4 + size / 2, area.getCentreY() });
+    drawSelectedBox(g, box.toFloat(), enabled ? 1.0f : 0.45f);
+  }
+
   void drawButtonBackground(Graphics& g, Button& button, const Colour& colour,
                             bool hovered, bool down) override
   {
@@ -18,6 +68,8 @@ public:
 
     const auto face = alert->findColour(AlertWindow::backgroundColourId);
     const auto ink = alert->findColour(AlertWindow::textColourId);
+    if (face.getPerceivedBrightness() < 0.5f && isPrimaryAction(button))
+      return drawPrimaryAction(g, button, hovered, down, ink);
     const auto focused = button.hasKeyboardFocus(false);
     const auto bounds = button.getLocalBounds().toFloat().reduced(focused ? 1.0f : 0.5f);
     g.setColour(face.interpolatedWith(ink, down ? 0.20f : hovered ? 0.12f : 0.04f));
@@ -35,8 +87,10 @@ public:
       return;
     }
 
-    g.setColour(alert->findColour(AlertWindow::textColourId)
-                  .withMultipliedAlpha(button.isEnabled() ? 1.0f : 0.48f));
+    const auto primary = alert->findColour(AlertWindow::backgroundColourId).getPerceivedBrightness() < 0.5f
+                         && isPrimaryAction(button);
+    const auto ink = primary ? primaryInk() : alert->findColour(AlertWindow::textColourId);
+    g.setColour(ink.withMultipliedAlpha(button.isEnabled() ? 1.0f : 0.48f));
     g.setFont(this->getTextButtonFont(button, button.getHeight()));
     g.drawFittedText(button.getButtonText(), button.getLocalBounds().reduced(4, 0),
                      Justification::centred, 2);

@@ -225,8 +225,7 @@ int BranchesLAF::getMenuBarItemWidth(MenuBarComponent &menuBar,
 									 int itemIndex,
 									 const String &itemText)
 {
-	return getMenuBarFont(menuBar, itemIndex, itemText)
-            .getStringWidth(itemText) + menuBar.getHeight() - 8;
+	return GlyphArrangement::getStringWidthInt(getMenuBarFont(menuBar, itemIndex, itemText), itemText) + menuBar.getHeight() - 8;
 }
 
 //------------------------------------------------------------------------------
@@ -354,15 +353,25 @@ void BranchesLAF::drawProgressBar(Graphics& g,
 						   (float)(height-2),
 						   2.0f);
 
-	//Draw the text.
-	g.setColour(Colour(0x80000000));
-	g.drawText(textToShow,
-			   2,
-			   1,
-			   width-4,
-			   height-2,
-			   Justification(Justification::horizontallyCentred),
-			   true);
+  if (textToShow.isEmpty())
+    return;
+
+  // The fill can cross the middle of a digit. Contrast each side with
+  // its own background while keeping the percentage centred on the bar.
+  const int split = 1 + roundToInt((width - 2) * jlimit(0.0, 1.0, progress));
+  const auto drawPercentage = [&](int left, int right, Colour background)
+  {
+    Graphics::ScopedSaveState state(g);
+    if (g.reduceClipRegion(left, 0, right - left, height))
+    {
+      g.setColour(background.contrasting());
+      g.setFont(FontOptions(17.0f, Font::bold));
+      g.drawText(textToShow, 2, 1, width - 4, height - 2, Justification::centred, true);
+    }
+  };
+
+  drawPercentage(0, split, colours[L"CPU Meter Colour"]);
+  drawPercentage(split, width, colours[L"Window Background"]);
 }
 
 //------------------------------------------------------------------------------
@@ -426,6 +435,14 @@ void BranchesLAF::drawKeymapChangeButton(Graphics &g,
 //------------------------------------------------------------------------------
 void BranchesLAF::drawLabel(Graphics& g, Label& label)
 {
+  // JUCE 9 overlays an intentionally transparent accessibility label on
+  // the alert's title and message. Respect its colour before applying the theme.
+  if (dynamic_cast<AlertWindow*>(label.getParentComponent()) != nullptr)
+  {
+    LookAndFeel_V2::drawLabel(g, label);
+    return;
+  }
+
     g.fillAll(label.findColour(Label::backgroundColourId));
 
     if(!label.isBeingEdited())

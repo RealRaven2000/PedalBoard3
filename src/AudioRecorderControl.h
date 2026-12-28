@@ -79,8 +79,8 @@ private:
 	RecorderProcessor *processor;
 
 	///	The two drawables we use for the playButton.
-	ScopedPointer<Drawable> recordImage;
-	ScopedPointer<Drawable> stopImage;
+	std::unique_ptr<Drawable> recordImage;
+	std::unique_ptr<Drawable> stopImage;
 	///	Whether the recordButton is currently displaying the record icon.
 	bool recording;
 

@@ -325,7 +325,7 @@ private:
 	///	Used to inform the user when the user does a MIDI program change outside the limits of the patch list.
 	ProgramChangeWarning warningText;
 	///	Used to inform the user when the user does a MIDI program change outside the limits of the patch list.
-	ScopedPointer<CallOutBox> warningBox;
+	std::unique_ptr<CallOutBox> warningBox;
 
 	///	Temp.
 	//FileOutputStream outFile;

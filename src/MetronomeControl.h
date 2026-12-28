@@ -80,8 +80,8 @@ private:
 	MetronomeProcessor *processor;
 
 	///	The two drawables we use for the playButton.
-	ScopedPointer<Drawable> playImage;
-	ScopedPointer<Drawable> pauseImage;
+	std::unique_ptr<Drawable> playImage;
+	std::unique_ptr<Drawable> pauseImage;
 
 	///	Whether or not we're currently playing.
 	bool playing;

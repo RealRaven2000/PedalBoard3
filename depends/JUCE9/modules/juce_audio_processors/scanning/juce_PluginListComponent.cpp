@@ -749,8 +749,15 @@ PluginListComponent::PluginListComponent (AudioPluginFormatManager& manager, Kno
     filterEditor.grabKeyboardFocus();
   };
   clearFilterButton.setEnabled (false);
-  includeBlacklistedButton.setToggleState (true, dontSendNotification);
-  includeBlacklistedButton.onClick = [this] { applyListFilter(); };
+  includeBlacklistedButton.setToggleState (propertiesToUse != nullptr
+                                           && propertiesToUse->getBoolValue ("includeBlacklisted", false),
+                                           dontSendNotification);
+  includeBlacklistedButton.onClick = [this]
+  {
+    applyListFilter();
+    if (propertiesToUse != nullptr)
+      propertiesToUse->setValue ("includeBlacklisted", includeBlacklistedButton.getToggleState());
+  };
   addAndMakeVisible (filterEditor);
   addAndMakeVisible (clearFilterButton);
   addAndMakeVisible (includeBlacklistedButton);

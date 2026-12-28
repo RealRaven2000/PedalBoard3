@@ -28,6 +28,7 @@
 #include "LogDisplay.h"
 #include "TapTempoBox.h"
 #include "PluginField.h"
+#include "PluginComponent.h"
 #include "PluginSelector.h"
 #include "MainTransport.h"
 #include "PatchOrganiser.h"
@@ -155,6 +156,9 @@ public:
       return AlertTheme::drawButtonBackground(g, button, colour, hovered, down);
 
     const auto bounds = button.getLocalBounds().toFloat().reduced(0.5f);
+    if (palette.face.getPerceivedBrightness() < 0.5f && isPrimaryAction(button))
+      return drawPrimaryAction(g, button, hovered, down, focus);
+
     const auto alpha = button.isEnabled() ? 1.0f : 0.48f;
     g.setColour((hovered || down ? palette.hover : palette.field).withAlpha(alpha));
     g.fillRoundedRectangle(bounds, 4.0f);
@@ -167,7 +171,10 @@ public:
     if (dynamic_cast<AlertWindow*>(button.getParentComponent()))
       return AlertTheme::drawButtonText(g, button, hovered, down);
 
-    g.setColour(ink.withAlpha(button.isEnabled() ? 1.0f : 0.48f));
+    const bool dark = palette.face.getPerceivedBrightness() < 0.5f;
+    const auto colour = dark && isPrimaryAction(button) ? primaryInk()
+      : dark && button.getProperties()["accentAction"] ? primaryFill() : ink;
+    g.setColour(colour.withAlpha(button.isEnabled() ? 1.0f : 0.48f));
     g.setFont(getTextButtonFont(button, button.getHeight()));
     g.drawText(button.getButtonText(), button.getLocalBounds(), Justification::centred);
   }
@@ -192,14 +199,7 @@ public:
       labelled ? bounds.getX() + 10.0f : bounds.getCentreX(), bounds.getCentreY() });
     if (button.getToggleState())
     {
-      g.setColour(Colour(0xffffda80));
-      g.fillRoundedRectangle(box, 2.0f);
-      g.setColour(Colour(0xff634204));
-      g.drawRoundedRectangle(box.reduced(0.8f), 2.0f, 1.6f);
-      const auto cross = box.reduced(5.0f);
-      g.setColour(Colour(0xff382500));
-      g.drawLine(cross.getX(), cross.getY(), cross.getRight(), cross.getBottom(), 2.0f);
-      g.drawLine(cross.getRight(), cross.getY(), cross.getX(), cross.getBottom(), 2.0f);
+      drawSelectedBox(g, box);
     }
     else
     {
@@ -280,8 +280,8 @@ protected:
 class AudioSettingsLookAndFeel : public FlatDialogLookAndFeel
 {
 public:
-  AudioSettingsLookAndFeel()
-    : FlatDialogLookAndFeel(ColourScheme::getInstance().getDialogPalette())
+  explicit AudioSettingsLookAndFeel(ColourScheme::DialogPalette theme = ColourScheme::getInstance().getDialogPalette())
+    : FlatDialogLookAndFeel(theme)
   {
     setColour(Label::textColourId, ink);
     setColour(ListBox::outlineColourId, border);
@@ -571,6 +571,7 @@ public:
         //setTopLeftPosition(60, 60);
 		centreWithSize(1050, 500);
 		setUsingNativeTitleBar(true);
+    JuceHelperStuff::useSoftwareRendererForResize(*this);
 		//setDropShadowEnabled(false);
 		getPeer()->setIcon(ImageCache::getFromMemory(Images::icon512_png,
 													 Images::icon512_pngSize));
@@ -761,13 +762,8 @@ MainPanel::MainPanel (ApplicationCommandManager *appManager)
 	deviceManager.addAudioCallback(&graphPlayer);
 
 	//Setup midi.
-	{
-		int i;
-		StringArray midiDevices = MidiInput::getDevices();
-
-		for(i=0;i<midiDevices.size();++i)
-			deviceManager.addMidiInputCallback(midiDevices[i], &graphPlayer);
-	}
+  for (const auto& device : MidiInput::getAvailableDevices())
+    deviceManager.addMidiInputDeviceCallback(device.identifier, &graphPlayer);
 
 	//Setup the PluginField.
 	PluginField *field = new PluginField(&signalPath,
@@ -817,7 +813,7 @@ MainPanel::MainPanel (ApplicationCommandManager *appManager)
     //[Constructor] You can add your own custom stuff here..
 
 	//Setup the program change warning.
-  warningBox = new CallOutBox(warningText, Rectangle<int>(56, getHeight()-33, 160, 24), this);
+  warningBox = std::make_unique<CallOutBox>(warningText, Rectangle<int>(56, getHeight()-33, 160, 24), this);
 	warningBox->setVisible(false);
 
 	//Start timers.
@@ -840,7 +836,6 @@ MainPanel::~MainPanel()
   PropertiesSingleton::getFavoritePluginChanges().removeChangeListener(this);
 
 	int i;
-	StringArray midiDevices = MidiInput::getDevices();
 
 	//Logger::setCurrentLogger(0);
 
@@ -848,8 +843,8 @@ MainPanel::~MainPanel()
 
 	//deviceManager.setAudioCallback(0);
 	deviceManager.removeAudioCallback(&graphPlayer);
-	for(i=0;i<midiDevices.size();++i)
-		deviceManager.removeMidiInputCallback(midiDevices[i], &graphPlayer);
+  for (const auto& device : MidiInput::getAvailableDevices())
+    deviceManager.removeMidiInputDeviceCallback(device.identifier, &graphPlayer);
     graphPlayer.setProcessor(0);
     signalPath.clear(false, false, false);
 
@@ -1462,7 +1457,8 @@ bool MainPanel::perform(const InvocationInfo &info)
 													this,
 													ColourScheme::getInstance().getDialogPalette().face,
 													true,
-                          true, false, false, [dlg] { return dlg->confirmClose(); });
+                          true, false, false, [dlg] { return dlg->confirmClose(); },
+                          "colourSchemeWindowBounds");
 			}
 			break;
 		case OptionsKeyMappings:

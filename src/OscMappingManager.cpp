@@ -171,7 +171,7 @@ OscMappingManager::~OscMappingManager()
 void OscMappingManager::messageReceived(OSC::Message *message)
 {
 	int i;
-	ScopedPointer<MidiMessage> tempMess;
+	std::unique_ptr<MidiMessage> tempMess;
 	String address(message->getAddress().c_str());
 	multimap<String, BypassableInstance *>::iterator it;
 
@@ -226,19 +226,19 @@ void OscMappingManager::messageReceived(OSC::Message *message)
 		{
 			OSC::MIDIMessage tempMess2 = message->getMIDI(0);
 
-			tempMess = new MidiMessage(tempMess2.bytes.byte1,
+			tempMess = std::make_unique<MidiMessage>(tempMess2.bytes.byte1,
 									   tempMess2.bytes.byte2,
 									   tempMess2.bytes.byte3);
 		}
 		else if(message->getNumInts() > 2)
 		{
-			tempMess = new MidiMessage(message->getInt(0),
+			tempMess = std::make_unique<MidiMessage>(message->getInt(0),
 									   message->getInt(1),
 									   message->getInt(2));
 		}
 		else if(message->getNumFloats() > 2)
 		{
-			tempMess = new MidiMessage((int)message->getFloat(0),
+			tempMess = std::make_unique<MidiMessage>((int)message->getFloat(0),
 									   (int)message->getFloat(1),
 									   (int)message->getFloat(2));
 		}
@@ -456,7 +456,7 @@ void OscInput::fillInPluginDescription(PluginDescription &description) const
 	description.category = L"Internal";
 	description.manufacturerName = L"Niall Moody";
 	description.version = L"1.00";
-	description.uid = description.name.hashCode();
+	description.uniqueId = description.deprecatedUid = description.name.hashCode();
 	description.isInstrument = false; //?
 	description.numInputChannels = 0;
 	description.numOutputChannels = 0;

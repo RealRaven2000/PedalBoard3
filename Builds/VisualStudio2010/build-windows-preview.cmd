@@ -35,9 +35,9 @@ if exist "%pedalboardZip%" (
   exit /b 1
 )
 
-if not exist "%~dp0..\..\..\..\juce\modules\juce_core\juce_core.h" (
+if not exist "%~dp0..\..\depends\JUCE9\modules\juce_core\juce_core.h" (
   echo The Visual Studio project could not find the JUCE modules.
-  echo Point "%~dp0..\..\..\..\juce" to this checkout's depends\JUCE directory.
+  echo Check this checkout's depends\JUCE9 directory.
   exit /b 1
 )
 

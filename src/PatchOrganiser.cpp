@@ -51,11 +51,10 @@ PatchOrganiser::PatchOrganiser(MainPanel& owner) : board(owner)
     button.addListener(this);
     if (path.isNotEmpty())
     {
-      const auto svg = XmlDocument::parse(
+      button.image = Drawable::createFromSVGString(
         "<svg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24'>"
         "<path fill='none' stroke='white' stroke-width='1.8' stroke-linejoin='round' "
         "stroke-linecap='round' d='" + path + "'/></svg>");
-      button.image = Drawable::createFromSVG(*svg);
     }
   };
   setup(*this, copy, copyPath, "Copy active patch");

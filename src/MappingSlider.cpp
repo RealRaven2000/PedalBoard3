@@ -40,7 +40,7 @@ public:
 
     void getContentSize (int& w, int& h)
     {
-        w = font.getStringWidth (text) + 18;
+        w = GlyphArrangement::getStringWidthInt(font, text) + 18;
         h = (int) (font.getHeight() * 1.6f);
     }
 
@@ -317,8 +317,8 @@ void MappingSlider::lookAndFeelChanged()
         const String previousTextBoxContent (valueBox != nullptr ? valueBox->getText()
                                                                  : getTextFromValue (currentValue.getValue()));
 
-        valueBox = nullptr;
-        addAndMakeVisible (valueBox = createMappingSliderTextBox (*this));
+        valueBox.reset(createMappingSliderTextBox (*this));
+        addAndMakeVisible (*valueBox);
 
         valueBox->setWantsKeyboardFocus (false);
         valueBox->setText (previousTextBoxContent, dontSendNotification);
@@ -340,10 +340,12 @@ void MappingSlider::lookAndFeelChanged()
 
     if (style == IncDecButtons)
     {
-        addAndMakeVisible (incButton = createMappingSliderButton (true));
+        incButton.reset(createMappingSliderButton (true));
+        addAndMakeVisible (*incButton);
         incButton->addListener (this);
 
-        addAndMakeVisible (decButton = createMappingSliderButton (false));
+        decButton.reset(createMappingSliderButton (false));
+        addAndMakeVisible (*decButton);
         decButton->addListener (this);
 
         if (incDecButtonMode != incDecButtonsNotDraggable)
@@ -354,10 +356,10 @@ void MappingSlider::lookAndFeelChanged()
         else
         {
             incButton->setRepeatSpeed (300, 100, 20);
-            incButton->addMouseListener (decButton, false);
+            incButton->addMouseListener (decButton.get(), false);
 
             decButton->setRepeatSpeed (300, 100, 20);
-            decButton->addMouseListener (incButton, false);
+            decButton->addMouseListener (incButton.get(), false);
         }
 
         incButton->setTooltip (getTooltip());
@@ -734,9 +736,9 @@ void MappingSlider::buttonClicked (Button* button)
     {
         sendDragStart();
 
-        if (button == incButton)
+        if (button == incButton.get())
             setValue (snapValue (getValue() + interval, false), true, true);
-        else if (button == decButton)
+        else if (button == decButton.get())
             setValue (snapValue (getValue() - interval, false), true, true);
 
         sendDragEnd();
@@ -1089,8 +1091,8 @@ void MappingSlider::mouseDown (const MouseEvent& e)
 
             if (popupDisplayEnabled)
             {
-                PopupDisplayComponent* const popup = new PopupDisplayComponent (*this);
-                popupDisplay = popup;
+                popupDisplay = std::make_unique<PopupDisplayComponent>(*this);
+                auto* const popup = popupDisplay.get();
 
                 if (parentForPopupDisplay != nullptr)
                     parentForPopupDisplay->addChildComponent (popup);

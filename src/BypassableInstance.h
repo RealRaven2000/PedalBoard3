@@ -33,6 +33,8 @@ class BypassableInstance : public AudioPluginInstance
 	///	Destructor.
 	~BypassableInstance();
 
+  void setPlayHead(AudioPlayHead* newPlayHead) override;
+
 	///	Sets up our buffer.
 	void prepareToPlay(double sampleRate, int estimatedSamplesPerBlock);
 	///	Clears our buffer.
@@ -78,7 +80,7 @@ class BypassableInstance : public AudioPluginInstance
 	///	Can be used to reset the plugin.
 	void reset() override;
 	///	Creates the plugin's editor.
-	AudioProcessorEditor *createEditor() {return plugin->createEditor();};
+	AudioProcessorEditor* createEditor() override { return plugin->createEditorAndMakeActive(); }
 	///	Returns true if the plugin has an editor.
 	bool hasEditor() const {return plugin->hasEditor();};
 	///	Returns the number of parameters the plugin has.
@@ -115,8 +117,6 @@ class BypassableInstance : public AudioPluginInstance
 	void setCurrentProgramStateInformation(const void *data, int sizeInBytes) {plugin->setCurrentProgramStateInformation(data, sizeInBytes);};
 	///	Fills in the plugin's description.
 	void fillInPluginDescription(PluginDescription &description) const {plugin->fillInPluginDescription(description);};
-	///	Returns platform-specific data about the plugin.
-	void *getPlatformSpecificData() {return plugin->getPlatformSpecificData();};
   private:
 	static BusesProperties copyBusLayout(const AudioPluginInstance&);
 	///	The plugin instance we're wrapping.

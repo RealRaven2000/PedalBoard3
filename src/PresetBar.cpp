@@ -68,20 +68,20 @@ PresetBar::PresetBar (PluginComponent *comp)
 	AudioProcessor *proc;
 
 	Colour tempCol = ColourScheme::getInstance().colours[L"Button Colour"];
-	ScopedPointer<Drawable> saveImage(loadSVGFromMemory(Vectors::savebutton_svg,
+	std::unique_ptr<Drawable> saveImage(loadSVGFromMemory(Vectors::savebutton_svg,
 													    Vectors::savebutton_svgSize));
-	ScopedPointer<Drawable> openImage(loadSVGFromMemory(Vectors::openbutton_svg,
+	std::unique_ptr<Drawable> openImage(loadSVGFromMemory(Vectors::openbutton_svg,
 													    Vectors::openbutton_svgSize));
 
 	component = comp;
 	proc = component->getNode()->getProcessor();
 
-	saveButton->setImages(saveImage);
+	saveButton->setImages(saveImage.get());
 	saveButton->setColour(DrawableButton::backgroundColourId, tempCol);
 	saveButton->setColour(DrawableButton::backgroundOnColourId, tempCol);
 	saveButton->setTooltip(L"Save current preset");
 	saveButton->addListener(this);
-	importButton->setImages(openImage);
+	importButton->setImages(openImage.get());
 	importButton->setColour(DrawableButton::backgroundColourId, tempCol);
 	importButton->setColour(DrawableButton::backgroundOnColourId, tempCol);
 	importButton->setTooltip(L"Import preset from .fxp file");
@@ -275,11 +275,7 @@ void PresetBar::fillOutComboBox()
 Drawable *PresetBar::loadSVGFromMemory(const void *dataToInitialiseFrom,
 								       size_t sizeInBytes)
 {
-	MemoryBlock memBlock(dataToInitialiseFrom, sizeInBytes);
-	XmlDocument doc(memBlock.toString());
-	auto svgData = doc.getDocumentElement();
-
-  return svgData ? Drawable::createFromSVG(*svgData).release() : nullptr;
+	return Drawable::createFromSVGString(MemoryBlock(dataToInitialiseFrom, sizeInBytes).toString()).release();
 }
 
 //[/MiscUserCode]

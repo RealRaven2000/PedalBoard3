@@ -25,6 +25,25 @@
 namespace JuceHelperStuff
 {
 
+// Call after enabling the native title bar, which may recreate the peer.
+inline void useSoftwareRendererForResize(Component& window)
+{
+#if JUCE_WINDOWS
+  // Direct2D can leave stale client pixels over the frame during live resize.
+  if (auto* peer = window.getPeer())
+  {
+    const auto index = peer->getAvailableRenderingEngines().indexOf("Software Renderer");
+    if (index >= 0)
+      peer->setCurrentRenderingEngine(index);
+  }
+#else
+  ignoreUnused(window);
+#endif
+}
+
+void restoreWindowBounds(Component& window, Component& owner, Rectangle<int> bounds,
+                         bool fitToDisplay = false);
+
 ///	Helper method to load an SVG image from memory into a drawable.
 Drawable *loadSVGFromMemory(const void *dataToInitialiseFrom,
 							size_t sizeInBytes);
@@ -47,7 +66,8 @@ void showNonModalDialog(const String& dialogTitle,
 						bool shouldBeResizable = false,
 						bool useBottomRightCornerResizer = false,
 						bool stayOnTop = false,
-            std::function<bool()> canClose = {});
+            std::function<bool()> canClose = {},
+            const String& boundsKey = {});
 	
 /// Returns the optional profile folder selected for this process.
 File getProfileFolderOverride();

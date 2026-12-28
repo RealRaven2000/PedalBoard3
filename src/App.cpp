@@ -183,12 +183,14 @@ DocumentWindow(PEDALBOARD_APPLICATION_NAME, Colours::black, DocumentWindow::allB
 			ColourScheme::getInstance().loadPreset(scheme);
 	}
 
-	LookAndFeel::setDefaultLookAndFeel(laf = new BranchesLAF());
+	laf = std::make_unique<BranchesLAF>();
+  LookAndFeel::setDefaultLookAndFeel(laf.get());
 	setResizable(true, false);
 	setContentOwned(mainPanel = new MainPanel(&commandManager), true);
 	//mainPanel->setCommandManager(&commandManager);
 	centreWithSize(1024, 580);
 	setUsingNativeTitleBar(true);
+  JuceHelperStuff::useSoftwareRendererForResize(*this);
 	//setDropShadowEnabled(false);
 	if(!startHidden)
 		setVisible(true);

@@ -202,11 +202,11 @@ dragY(0)
 	   (pluginName != "Audio Output") &&
 	   (pluginName != "OSC Input"))
 	{
-		ScopedPointer<Drawable> closeUp(JuceHelperStuff::loadSVGFromMemory(Vectors::closefilterbutton_svg,
+		std::unique_ptr<Drawable> closeUp(JuceHelperStuff::loadSVGFromMemory(Vectors::closefilterbutton_svg,
 																		   Vectors::closefilterbutton_svgSize));
-		ScopedPointer<Drawable> closeOver(JuceHelperStuff::loadSVGFromMemory(Vectors::closefilterbuttonover_svg,
+		std::unique_ptr<Drawable> closeOver(JuceHelperStuff::loadSVGFromMemory(Vectors::closefilterbuttonover_svg,
 																			 Vectors::closefilterbuttonover_svgSize));
-		ScopedPointer<Drawable> closeDown(JuceHelperStuff::loadSVGFromMemory(Vectors::closefilterbuttondown_svg,
+		std::unique_ptr<Drawable> closeDown(JuceHelperStuff::loadSVGFromMemory(Vectors::closefilterbuttondown_svg,
 																			 Vectors::closefilterbuttondown_svgSize));
 
 		//So the audio I/O etc. don't get their titles squeezed by the
@@ -240,7 +240,7 @@ dragY(0)
 
 		deleteButton = new DrawableButton("DeleteFilterButton",
 										  DrawableButton::ImageRaw);
-		deleteButton->setImages(closeUp, closeOver, closeDown);
+		deleteButton->setImages(closeUp.get(), closeOver.get(), closeDown.get());
 		deleteButton->setEdgeIndent(0);
 		deleteButton->setBounds(getWidth()-17, 5, 12, 12);
 		deleteButton->addListener(this);
@@ -558,7 +558,7 @@ void PluginComponent::buttonClicked(Button *button)
         plugin = bypassable->getPlugin();
 
       const bool isVst3 = plugin != nullptr && plugin->getPluginDescription().pluginFormatName == "VST3";
-      auto* editor = isVst3 ? plugin->createEditorIfNeeded() : processor->createEditorIfNeeded();
+      auto* editor = (plugin != nullptr ? plugin : processor)->createEditorAndMakeActive();
       const bool useNativeContent = isVst3 && editor != nullptr;
       if (editor == nullptr)
         editor = new NiallsGenericEditor(processor);
@@ -1616,8 +1616,6 @@ DocumentWindow(c->getUserName(),
 			   DocumentWindow::minimiseButton|DocumentWindow::maximiseButton|DocumentWindow::closeButton),
 component(c)
 {
-	int x, y;
-
 	centreWithSize(400, 300);
 	
   if (!useNativeContent)
@@ -1643,15 +1641,11 @@ component(c)
 		setResizable(true, false);
 	}
 
-	x = component->getNode()->properties.getWithDefault("uiLastX", getX());
-	if(x < 10)
-		x = 10;
-	y = component->getNode()->properties.getWithDefault("uiLastY", getY());
-	if(y < 10)
-		y = 10;
-	setTopLeftPosition(x, y);
-
-    setVisible(true);
+  const auto& properties = component->getNode()->properties;
+  const int x = properties.getWithDefault("uiLastX", getX());
+  const int y = properties.getWithDefault("uiLastY", getY());
+  JuceHelperStuff::restoreWindowBounds(*this, *c, getBounds().withPosition(x, y));
+  setVisible(true);
 	getPeer()->setIcon(ImageCache::getFromMemory(Images::icon512_png,
 												 Images::icon512_pngSize));
 }
@@ -1659,6 +1653,9 @@ component(c)
 //------------------------------------------------------------------------------
 PluginEditorWindow::~PluginEditorWindow()
 {
+  if (auto* editor = dynamic_cast<AudioProcessorEditor*>(getContentComponent()))
+    editor->processor.editorBeingDeleted(editor);
+
 	component->getNode()->properties.set("uiLastX", getX());
 	component->getNode()->properties.set("uiLastY", getY());
 }
@@ -1694,6 +1691,7 @@ component(comp)
 //------------------------------------------------------------------------------
 PluginEditorWindow::EditorWrapper::~EditorWrapper()
 {
+  editor->processor.editorBeingDeleted(editor);
 	deleteAllChildren();
 }
 

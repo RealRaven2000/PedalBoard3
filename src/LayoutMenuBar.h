@@ -66,7 +66,7 @@ class LayoutMenuBar : public Component, private MultiTimer
         auto svg = String(LayoutIcons::svg[action])
           .replace("white", "#" + ink.toDisplayString(false))
           .replace("#00e2e8", "#" + accent.toDisplayString(false));
-        if (auto xml = XmlDocument::parse(svg)) icon = Drawable::createFromSVG(*xml);
+        icon = Drawable::createFromSVGString(svg);
       }
       if (over && isEnabled())
       {

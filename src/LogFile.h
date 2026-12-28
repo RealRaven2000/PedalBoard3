@@ -89,7 +89,7 @@ class LogFile : public ChangeBroadcaster
 	};
 
 	///	The log file output stream.
-	ScopedPointer<FileOutputStream> logFile;
+	std::unique_ptr<FileOutputStream> logFile;
 	///	True if we're currently logging events.
 	bool isLogging;
 

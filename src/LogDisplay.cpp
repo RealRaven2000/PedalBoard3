@@ -22,6 +22,7 @@
 //[Headers] You can add your own extra header files here...
 
 #include "LogFile.h"
+#include "ColourScheme.h"
 
 //[/Headers]
 
@@ -73,8 +74,7 @@ LogDisplay::LogDisplay ()
     filterLabel->setFont (Font (15.0000f, Font::plain));
     filterLabel->setJustificationType (Justification::centredLeft);
     filterLabel->setEditable (false, false, false);
-    filterLabel->setColour (TextEditor::textColourId, Colours::black);
-    filterLabel->setColour (TextEditor::backgroundColourId, Colour (0x0));
+    filterLabel->setColour (Label::textColourId, ColourScheme::getInstance().colours[L"Text Colour"]);
 
 
     //[UserPreSize]
@@ -123,7 +123,7 @@ void LogDisplay::paint (Graphics& g)
     //[UserPrePaint] Add your own custom painting code here..
     //[/UserPrePaint]
 
-    g.fillAll (Colour (0xffeeece1));
+    g.fillAll (ColourScheme::getInstance().colours[L"Window Background"]);
 
     //[UserPaint] Add your own custom painting code here..
     //[/UserPaint]

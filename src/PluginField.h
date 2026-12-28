@@ -50,7 +50,6 @@ class PluginField : public Component,
 					public ChangeBroadcaster,
 					public ChangeListener,
 					public FileDragAndDropTarget,
-					public AudioPlayHead,
 					public Timer,
           private AsyncUpdater
 {
@@ -120,9 +119,6 @@ class PluginField : public Component,
 	///	Used to accept dragged plugin files.
 	void filesDropped(const StringArray& files, int x, int y);
 
-	///	So plugins get info about the tempo etc.
-	bool getCurrentPosition(CurrentPositionInfo &result);
-
 	///	Enables/disables the audio input.
 	void enableAudioInput(bool val);
 	///	Enables/disables the MIDI input.
@@ -136,7 +132,7 @@ class PluginField : public Component,
 	///	Sets the current tempo.
 	void setTempo(double val);
 	///	Returns the current tempo.
-	double getTempo() const {return tempo;};
+  double getTempo() const { return tempo.load(std::memory_order_relaxed); }
 
 	///	Adds a filter to the field.
 	/*!
@@ -324,7 +320,17 @@ class PluginField : public Component,
 	PluginConnection *draggingConnection;
 
 	///	The current tempo in bpm.
-	double tempo;
+  std::atomic<double> tempo;
+
+  // Component and AudioPlayHead both define getPosition() with different return types.
+  struct BoardPlayHead final : AudioPlayHead
+  {
+    explicit BoardPlayHead(const std::atomic<double>& currentTempo) : bpm(currentTempo) {}
+    Optional<PositionInfo> getPosition() const override;
+    const std::atomic<double>& bpm;
+  };
+
+  BoardPlayHead playHead { tempo };
 
 	///	Whether to display the 'double-click...' message or not.
 	bool displayDoubleClickMessage;

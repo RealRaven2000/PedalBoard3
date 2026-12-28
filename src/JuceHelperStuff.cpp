@@ -18,17 +18,54 @@
 //	----------------------------------------------------------------------------
 
 #include "JuceHelperStuff.h"
+#include "EditorPlacement.h"
+#include "PropertiesSingleton.h"
 #include "Images.h"
+
+void JuceHelperStuff::restoreWindowBounds(Component& window, Component& owner,
+                                         Rectangle<int> bounds, bool fitToDisplay)
+{
+  const auto& displays = Desktop::getInstance().getDisplays();
+  const auto frame = window.getPeer()->getFrameSizeIfPresent();
+  const int frameTop = frame && frame->getTop() > 0 ? frame->getTop() : 32;
+  for (const auto& display : displays.displays)
+  {
+    auto area = display.userBounds.getLargestIntegerWithin();
+    if (EditorPlacement::hasReachableCaption(bounds.getX(), bounds.getY(), bounds.getWidth(),
+          frameTop, area.getX(), area.getY(), area.getRight(), area.getBottom()))
+    {
+      if (fitToDisplay)
+      {
+        if (frame)
+          frame->subtractFrom(area);
+        bounds = bounds.constrainedWithin(area);
+      }
+      window.setBounds(bounds);
+      return;
+    }
+  }
+
+  // Keep fixed-size plug-in editors intact even on a smaller replacement screen.
+  if (const auto* display = displays.getDisplayForRect(owner.getTopLevelComponent()->getScreenBounds()))
+  {
+    auto area = display->userBounds.getLargestIntegerWithin();
+    if (frame)
+      frame->subtractFrom(area);
+    else
+      area.removeFromTop(frameTop);
+    if (fitToDisplay)
+      bounds = bounds.constrainedWithin(area);
+    window.setBounds(area.getX() + jmax(0, (area.getWidth() - bounds.getWidth()) / 2),
+                     area.getY() + jmax(0, (area.getHeight() - bounds.getHeight()) / 2),
+                     bounds.getWidth(), bounds.getHeight());
+  }
+}
 
 //------------------------------------------------------------------------------
 Drawable *JuceHelperStuff::loadSVGFromMemory(const void *dataToInitialiseFrom,
 											 size_t sizeInBytes)
 {
-	MemoryBlock memBlock(dataToInitialiseFrom, sizeInBytes);
-	XmlDocument doc(memBlock.toString());
-	auto svgData = doc.getDocumentElement();
-
-  return svgData ? Drawable::createFromSVG(*svgData).release() : nullptr;
+	return Drawable::createFromSVGString(MemoryBlock(dataToInitialiseFrom, sizeInBytes).toString()).release();
 }
 
 //------------------------------------------------------------------------------
@@ -105,7 +142,7 @@ void JuceHelperStuff::showNonModalDialog(const String& dialogTitle,
 										 bool shouldBeResizable,
 										 bool useBottomRightCornerResizer,
 										 bool stayOnTop,
-                     std::function<bool()> canClose)
+                     std::function<bool()> canClose, const String& boundsKey)
 {
 	TempDialogWindow* dw = new TempDialogWindow (dialogTitle, contentComponent, componentToCentreAround,
                                                  backgroundColour, escapeKeyTriggersCloseButton,
@@ -113,6 +150,21 @@ void JuceHelperStuff::showNonModalDialog(const String& dialogTitle,
 	dw->setUsingNativeTitleBar(true);
 
 	dw->addToDesktop();
+  if (boundsKey.isNotEmpty())
+  {
+    auto* settings = PropertiesSingleton::getInstance().getUserSettings();
+    const auto saved = Rectangle<int>::fromString(settings->getValue(boundsKey));
+    dw->setResizeLimits(480, 360, 32768, 32768);
+    if (saved.getWidth() >= 480 && saved.getHeight() >= 360)
+      restoreWindowBounds(*dw, *componentToCentreAround, saved, true);
+    canClose = [dw, settings, boundsKey, confirm = std::move(canClose)]
+    {
+      if (confirm && !confirm())
+        return false;
+      settings->setValue(boundsKey, dw->getBounds().toString());
+      return true;
+    };
+  }
 	dw->setVisible(true);
 	dw->canClose = std::move(canClose);
   dw->setAlwaysOnTop(stayOnTop);

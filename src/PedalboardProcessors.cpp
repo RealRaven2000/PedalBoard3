@@ -64,7 +64,7 @@ void LevelProcessor::fillInPluginDescription(PluginDescription &description) con
 	description.category = L"Pedalboard Processors";
 	description.manufacturerName = L"Niall Moody";
 	description.version = L"1.00";
-	description.uid = description.name.hashCode();
+	description.uniqueId = description.deprecatedUid = description.name.hashCode();
 	description.isInstrument = false;
 	description.numInputChannels = 2;
 	description.numOutputChannels = 2;
@@ -191,7 +191,7 @@ void FilePlayerProcessor::setFile(const File& phil)
 	//Unload the previous file source and delete it.
     transportSource.stop();
     transportSource.setSource(0);
-    soundFileSource = 0;
+    soundFileSource.reset();
 
     //Get a format manager and set it up with the basic types (wav and aiff).
     /*AudioFormatManager formatManager;
@@ -202,7 +202,7 @@ void FilePlayerProcessor::setFile(const File& phil)
 
     if(reader != 0)
     {
-        soundFileSource = new AudioFormatReaderSource(reader, true);
+        soundFileSource = std::make_unique<AudioFormatReaderSource>(reader, true);
 		soundFileSource->setLooping(looping);
 
 		if(soundFileSource->getTotalLength() < 32768)
@@ -211,7 +211,7 @@ void FilePlayerProcessor::setFile(const File& phil)
 			readAheadSize = 32768;
 
         //Plug it into our transport source.
-        transportSource.setSource(soundFileSource,
+        transportSource.setSource(soundFileSource.get(),
                                   readAheadSize, //Tells it to buffer this many samples ahead.
 								  &(AudioThumbnailCacheSingleton::getInstance().getTimeSliceThread()));
     }
@@ -284,7 +284,7 @@ void FilePlayerProcessor::fillInPluginDescription(PluginDescription &description
 	description.category = L"Pedalboard Processors";
 	description.manufacturerName = L"Niall Moody";
 	description.version = "1.00";
-	description.uid = description.name.hashCode();
+	description.uniqueId = description.deprecatedUid = description.name.hashCode();
 	description.isInstrument = false;
 	description.numInputChannels = 0;
 	description.numOutputChannels = 2;
@@ -533,7 +533,7 @@ void OutputToggleProcessor::fillInPluginDescription(PluginDescription &descripti
 	description.category = L"Pedalboard Processors";
 	description.manufacturerName = L"Niall Moody";
 	description.version = L"1.00";
-	description.uid = description.name.hashCode();
+	description.uniqueId = description.deprecatedUid = description.name.hashCode();
 	description.isInstrument = false;
 	description.numInputChannels = 1;
 	description.numOutputChannels = 2;
@@ -679,7 +679,7 @@ void VuMeterProcessor::fillInPluginDescription(PluginDescription &description) c
 	description.category = L"Pedalboard Processors";
 	description.manufacturerName = L"Niall Moody";
 	description.version = L"1.00";
-	description.uid = description.name.hashCode();
+	description.uniqueId = description.deprecatedUid = description.name.hashCode();
 	description.isInstrument = false;
 	description.numInputChannels = 2;
 	description.numOutputChannels = 0;
@@ -907,7 +907,7 @@ void RecorderProcessor::fillInPluginDescription(PluginDescription &description) 
 	description.category = L"Pedalboard Processors";
 	description.manufacturerName = L"Niall Moody";
 	description.version = L"1.00";
-	description.uid = description.name.hashCode();
+	description.uniqueId = description.deprecatedUid = description.name.hashCode();
 	description.isInstrument = false;
 	description.numInputChannels = 2;
 	description.numOutputChannels = 0;
@@ -1116,13 +1116,13 @@ void MetronomeProcessor::setAccentFile(const File& phil)
 	//Unload the previous file source and delete it.
     transportSource[0].stop();
     transportSource[0].setSource(0);
-    soundFileSource[0] = 0;
+    soundFileSource[0].reset();
 
 	AudioFormatReader *reader = AudioFormatManagerSingleton::getInstance().createReaderFor(phil);
 
     if(reader != 0)
     {
-        soundFileSource[0] = new AudioFormatReaderSource(reader, true);
+        soundFileSource[0] = std::make_unique<AudioFormatReaderSource>(reader, true);
 		soundFileSource[0]->setLooping(false);
 
 		if(soundFileSource[0]->getTotalLength() < 32768)
@@ -1131,7 +1131,7 @@ void MetronomeProcessor::setAccentFile(const File& phil)
 			readAheadSize = 32768;
 
         //Plug it into our transport source.
-        transportSource[0].setSource(soundFileSource[0],
+        transportSource[0].setSource(soundFileSource[0].get(),
 									 readAheadSize, //Tells it to buffer this many samples ahead.
 									 &(AudioThumbnailCacheSingleton::getInstance().getTimeSliceThread()));
     }
@@ -1149,13 +1149,13 @@ void MetronomeProcessor::setClickFile(const File& phil)
 	//Unload the previous file source and delete it.
     transportSource[1].stop();
     transportSource[1].setSource(0);
-    soundFileSource[1] = 0;
+    soundFileSource[1].reset();
 
 	AudioFormatReader *reader = AudioFormatManagerSingleton::getInstance().createReaderFor(phil);
 
     if(reader != 0)
     {
-        soundFileSource[1] = new AudioFormatReaderSource(reader, true);
+        soundFileSource[1] = std::make_unique<AudioFormatReaderSource>(reader, true);
 		soundFileSource[1]->setLooping(false);
 
 		if(soundFileSource[1]->getTotalLength() < 32768)
@@ -1164,7 +1164,7 @@ void MetronomeProcessor::setClickFile(const File& phil)
 			readAheadSize = 32768;
 
         //Plug it into our transport source.
-        transportSource[1].setSource(soundFileSource[1],
+        transportSource[1].setSource(soundFileSource[1].get(),
 									 readAheadSize, //Tells it to buffer this many samples ahead.
 									 &(AudioThumbnailCacheSingleton::getInstance().getTimeSliceThread()));
     }
@@ -1223,7 +1223,7 @@ void MetronomeProcessor::fillInPluginDescription(PluginDescription &description)
 	description.category = L"Pedalboard Processors";
 	description.manufacturerName = L"Niall Moody";
 	description.version = L"1.00";
-	description.uid = description.name.hashCode();
+	description.uniqueId = description.deprecatedUid = description.name.hashCode();
 	description.isInstrument = false;
 	description.numInputChannels = 0;
 	description.numOutputChannels = 1;
@@ -1858,7 +1858,7 @@ void LooperProcessor::fillInPluginDescription(PluginDescription &description) co
 	description.category = L"Pedalboard Processors";
 	description.manufacturerName = L"Niall Moody";
 	description.version = L"1.00";
-	description.uid = description.name.hashCode();
+	description.uniqueId = description.deprecatedUid = description.name.hashCode();
 	description.isInstrument = false;
 	description.numInputChannels = 2;
 	description.numOutputChannels = 2;
