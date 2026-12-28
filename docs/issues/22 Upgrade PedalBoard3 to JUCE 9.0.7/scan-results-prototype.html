@@ -1,0 +1,788 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>PedalBoard3 · Scan results · #22</title>
+  <style>
+    * { box-sizing: border-box }
+    :root {
+      color-scheme: dark;
+      --face: #25333d; --panel: #35444e; --field: #1d2931;
+      --line: #56646c; --ink: #edf4f7; --muted: #bdcdd5;
+      --accent: #ffda7c; --selected: #40596a; --green: #b7df95;
+    }
+    body.light {
+      color-scheme: light;
+      --face: #e4eef2; --panel: #f2f6f7; --field: white;
+      --line: #9ab0bb; --ink: #1a303c; --muted: #435e6c;
+      --accent: #875300; --selected: #d3eaf7; --green: #326124;
+    }
+    body {
+      margin: 0; background: var(--field); color: var(--ink);
+      font: 15px/1.45 "Segoe UI", sans-serif; padding: 3vh 2vw;
+    }
+    main {
+      max-width: 1030px; margin: auto; background: var(--face);
+      border: 1px solid var(--line); box-shadow: 0 15px 48px #0003;
+    }
+    header, nav, footer, .tools, .actions, .summary {
+      display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+    }
+    header { background: #477609; color: white; padding: 8px 16px }
+    header span { margin-left: auto; font-size: 13px }
+    article { padding: clamp(12px, 2vw, 24px) }
+    h1 { font-size: 23px; margin: 0 0 4px }
+    p { margin: 4px 0 12px; color: var(--muted) }
+    nav { margin: 18px 0 0; gap: 4px }
+    button, input, select {
+      font: inherit; color: inherit; background: var(--field);
+      border: 1px solid var(--line); border-radius: 5px;
+      padding: 7px 12px; min-height: 34px;
+    }
+    button, select, input[type=checkbox], tr { cursor: pointer }
+    button:hover:enabled, tbody tr:hover { background: var(--selected) }
+    button:disabled { opacity: .48; cursor: default }
+    :focus-visible { outline: 2px solid var(--accent); outline-offset: -2px }
+    nav button { background: transparent; border: 0; border-radius: 4px 4px 0 0 }
+    nav button[aria-pressed=true] {
+      background: var(--panel); box-shadow: inset 0 3px var(--accent);
+    }
+    #theme { margin-left: auto; color: var(--muted) }
+    section, dialog {
+      background: var(--panel); border: 1px solid var(--line);
+      border-radius: 6px; padding: 12px; color: var(--ink);
+    }
+    .tools input { flex: 1; min-width: 150px }
+    .grid {
+      margin: 12px 0; overflow: auto; height: clamp(220px, 43vh, 500px);
+      background: var(--field); border: 1px solid var(--line); border-radius: 4px;
+    }
+    table { width: 100%; border-collapse: collapse; text-align: left }
+    th {
+      position: sticky; top: 0; background: var(--panel);
+      font-size: 13px; z-index: 1; white-space: nowrap;
+    }
+    td, th { padding: 8px 10px; border-bottom: 1px solid var(--line) }
+    td:first-child, th:first-child { width: 38px; text-align: center }
+    td:nth-child(2) { overflow-wrap: anywhere; min-width: 190px }
+    td:nth-child(3) { min-width: 175px }
+    td:last-child { white-space: nowrap }
+    input[type=checkbox] {
+      width: 17px; height: 17px; min-height: 0; accent-color: #ffda7c;
+      vertical-align: middle; margin: 0;
+    }
+    tr.chosen { background: var(--selected) }
+    tr.current { box-shadow: inset 3px 0 var(--accent) }
+    .warn { color: var(--accent) }
+    .ok { color: var(--green) }
+    .sub, small { color: var(--muted); font-size: 13px }
+    #detail { overflow-wrap: anywhere; min-height: 78px }
+    .actions { padding-top: 12px; border-top: 1px solid var(--line) }
+    .actions span { margin-right: auto }
+    footer { margin-top: 16px }
+    #done, #confirm {
+      margin-left: auto; background: #ffda7c; color: #242d33;
+      font-weight: 600; min-width: 98px;
+    }
+    dialog { width: min(94vw, 550px); box-shadow: 0 12px 60px #0007 }
+    dialog::backdrop { background: #0008 }
+    #paths { max-height: 32vh; overflow: auto; overflow-wrap: anywhere }
+    #notice { color: var(--green); flex: 1 }
+    [hidden] { display: none !important }
+    textarea { width: 100%; height: 34vh; background: var(--field); color: inherit }
+    #library td[hidden], #library th[hidden] { display: none }
+    #library td:nth-child(2) { min-width: 190px }
+
+    #scan th:first-child, #scan td:first-child {
+      width: 35%; text-align: left; overflow-wrap: anywhere;
+    }
+    #scan td:last-child { text-align: center }
+    #scan td:nth-child(2), #scan td:nth-child(3) { min-width: 130px }
+    #scan th:last-child { width: 215px }
+    #scan label, summary { cursor: pointer }
+    #scan input:checked { accent-color: var(--accent) }
+    #exclude { color: var(--accent); font-weight: 600 }
+    #options { position: relative }
+    summary { padding: 7px 12px; border: 1px solid var(--line); border-radius: 5px }
+    #results {
+      position: absolute; bottom: 105%; left: 0; z-index: 4;
+      white-space: nowrap; box-shadow: 0 3px 15px #0005;
+    }
+    #detail, #libraryDetail { overflow-wrap: anywhere }
+    #scan .tools { margin: 8px 0 }
+    #scan strong small { font-weight: normal }
+    #scan td small { display: block }
+    #paths div { padding: 4px 0 }
+    #library .actions { gap: 8px }
+    #libraryCount { margin-left: auto; margin-right: 0 }
+    #manage { white-space: nowrap }
+    #library .grid { margin-top: 10px }
+    #tabs { margin: 0 0 10px; align-items: stretch }
+    #tabs button {
+      background: var(--field); color: var(--muted);
+      border: 1px solid var(--line); padding: 9px 20px; font-size: 16px;
+    }
+    #tabs button[aria-pressed=true] {
+      color: var(--ink); background: var(--panel); font-weight: 600;
+      box-shadow: inset 0 3px #8cb9d0; border-bottom-color: var(--panel);
+    }
+    #summary { margin: auto 0 auto 12px; font-size: 14px }
+    #scan #notice { color: var(--muted) }
+    #scan .tools select { background: var(--field); color: var(--ink) }
+    #scan .grid { height: clamp(200px, 42vh, 500px) }
+    #scan td:nth-child(3) { white-space: nowrap }
+    #scan td:nth-child(2) { color: var(--ink) }
+    #scan h1 { font-size: 20px }
+    #scan tbody tr.chosen { background: var(--selected) }
+    #scan .actions button { white-space: nowrap }
+    #scan #exclude { color: var(--accent) }
+    #scan header strong { font-weight: 500 }
+    #scan #rows input { accent-color: var(--accent) }
+    #scan .tools small { color: var(--muted) }
+  </style>
+</head>
+<body>
+  <main id="scan">
+    <header>
+      <strong>PedalBoard3 &nbsp; / &nbsp; Scan results</strong>
+      <span>Interactive prototype · Sample data</span>
+    </header>
+    <article>
+      <nav id="tabs" aria-label="Scan views">
+        <button id="last" aria-pressed="true">Last scan</button>
+        <button id="exclusions" aria-pressed="false">Exclusions</button>
+        <p id="summary" aria-live="polite"></p>
+        <button id="theme">Light theme</button>
+      </nav>
+      <section>
+        <div class="tools">
+          <input type="search" id="search" placeholder="Filter plug-ins or folders"
+                 aria-label="Filter by file or folder">
+          <select id="group" aria-label="Folder or file group"></select>
+          <select id="status" aria-label="Filter scan outcomes"></select>
+          <button id="clear">Clear filters</button>
+        </div>
+        <div class="grid">
+          <table>
+            <thead>
+              <tr>
+                <th>Plug-in</th>
+                <th>Scan result</th>
+                <th>Next scan</th>
+                <th><label><input type="checkbox" id="all"> <span id="direction">Exclude in future</span></label></th>
+              </tr>
+            </thead>
+            <tbody id="rows"></tbody>
+          </table>
+        </div>
+        <div id="detail"></div>
+        <div class="actions">
+          <span id="count"></span>
+          <button id="retry">Retry this plug-in</button>
+          <button id="exclude">Apply exclusions</button>
+        </div>
+      </section>
+      <footer>
+        <button id="report">Copy report</button>
+        <button id="undo" hidden>Undo</button>
+        <span id="notice" role="status"></span>
+        <button id="done">Done</button>
+      </footer>
+      <p class="sub">
+        Preview only. Changes last until you reload this page. No plug-ins or
+        PedalBoard settings are changed.
+      </p>
+    </article>
+  </main>
+  <main id="library" hidden>
+    <header>
+      <strong>PedalBoard3 &nbsp; / &nbsp; Available Plugins</strong>
+      <span>Prototype · Sample library</span>
+    </header>
+    <article>
+      <div class="tools">
+        <input id="find" type="search" placeholder="Filter plug-ins or paths" aria-label="Filter library">
+        <select id="scope" aria-label="Show plug-ins">
+          <option value="normal">Available + blacklisted</option>
+          <option value="available">Available only</option>
+          <option value="bl">Blacklisted only</option>
+        </select>
+      </div>
+
+      <section>
+        <div class="grid">
+          <table>
+            <thead>
+              <tr>
+                <th title="Hide a known plug-in from the picker">BL</th>
+                <th>Name / file</th>
+                <th>Format</th>
+                <th>Scan policy</th>
+              </tr>
+            </thead>
+            <tbody id="libraryRows"></tbody>
+          </table>
+        </div>
+        <div id="libraryDetail" aria-live="polite"></div>
+        <div class="actions">
+          <details id="options">
+            <summary>Options…</summary>
+            <button id="results">Last scan results…</button>
+          </details>
+          <button id="manage">Exclusions…</button>
+          <span id="libraryCount"></span>
+          <button id="libraryAction"></button>
+        </div>
+      </section>
+      <p class="sub">
+        BL hides a known plug-in from the picker. Exclusion skips an entire file
+        during folder scans, including all plug-ins in that file.
+      </p>
+    </article>
+  </main>
+  <dialog id="modal" aria-labelledby="question">
+    <h1 id="question"></h1>
+    <p id="explain"></p>
+    <div id="paths"></div>
+    <textarea id="copyText" readonly hidden aria-label="Scan report"></textarea>
+    <footer>
+      <button id="back">Cancel</button>
+      <button id="confirm">Confirm</button>
+    </footer>
+  </dialog>
+  <script>
+    const data = [
+      {
+        "file": "Yamaha\\DSP\\dsp_REV-X_ROOM.vst3",
+        "blocked": false
+      },
+      {
+        "file": "Yamaha\\DSP\\dsp_REV-X_PLATE.vst3",
+        "blocked": false
+      },
+      {
+        "file": "Yamaha\\DSP\\dsp_REV-X_HALL.vst3",
+        "blocked": false
+      },
+      {
+        "file": "Yamaha\\DSP\\dsp_GA_Classics_LEAD.vst3",
+        "blocked": false
+      },
+      {
+        "file": "Yamaha\\DSP\\dsp_GA_Classics_DRIVE.vst3",
+        "blocked": false
+      },
+      {
+        "file": "Yamaha\\DSP\\dsp_GA_Classics_CRUNCH.vst3",
+        "blocked": false
+      },
+      {
+        "file": "Yamaha\\DSP\\dsp_GA_Classics_CLEAN.vst3",
+        "blocked": false
+      },
+      {
+        "file": "Yamaha\\DSP\\dsp_ChStrip.vst3",
+        "blocked": false
+      },
+      {
+        "file": "WaveShell3-VST3 13.0_x64.vst3",
+        "blocked": false
+      },
+      {
+        "file": "WaveShell2-VST3 13.0_x64.vst3",
+        "blocked": false
+      },
+      {
+        "file": "WaveShell1-VST3 14.2_x64.vst3",
+        "blocked": false
+      },
+      {
+        "file": "WaveShell1-VST3 13.5_x64.vst3",
+        "blocked": false
+      },
+      {
+        "file": "WaveShell1-VST3 13.2_x64.vst3",
+        "blocked": false
+      },
+      {
+        "file": "WaveShell1-VST3 13.0_x64.vst3",
+        "blocked": false
+      },
+      {
+        "file": "uaudio_ua_1176_rev_a.vst3",
+        "blocked": true
+      },
+      {
+        "file": "uaudio_ua_1176ln_rev_e.vst3",
+        "blocked": true
+      },
+      {
+        "file": "uaudio_ua_1176ae.vst3",
+        "blocked": true
+      },
+      {
+        "file": "uaudio_teletronix_la-2a_tc.vst3",
+        "blocked": true
+      },
+      {
+        "file": "uaudio_teletronix_la-2a_silver.vst3",
+        "blocked": true
+      },
+      {
+        "file": "uaudio_teletronix_la-2a_gray.vst3",
+        "blocked": true
+      },
+      {
+        "file": "uaudio_teletronix_la-2.vst3",
+        "blocked": true
+      },
+      {
+        "file": "uaudio_polymax.vst3",
+        "blocked": true
+      },
+      {
+        "file": "Steinberg\\UR\\UR44-REV-X_ROOM.vst3",
+        "blocked": false
+      },
+      {
+        "file": "Steinberg\\UR\\UR44-REV-X_PLATE.vst3",
+        "blocked": false
+      },
+      {
+        "file": "Steinberg\\UR\\UR44-REV-X_HALL.vst3",
+        "blocked": false
+      },
+      {
+        "file": "Steinberg\\UR\\UR44-GA_Classics_LEAD.vst3",
+        "blocked": false
+      },
+      {
+        "file": "Steinberg\\UR\\UR44-GA_Classics_DRIVE.vst3",
+        "blocked": false
+      },
+      {
+        "file": "Steinberg\\UR\\UR44-GA_Classics_CRUNCH.vst3",
+        "blocked": false
+      },
+      {
+        "file": "Steinberg\\UR\\UR44-GA_Classics_CLEAN.vst3",
+        "blocked": false
+      },
+      {
+        "file": "Steinberg\\UR\\UR44-ChStrip_s.vst3",
+        "blocked": false
+      },
+      {
+        "file": "Steinberg\\UR\\UR44-ChStrip_m.vst3",
+        "blocked": false
+      },
+      {
+        "file": "Steinberg\\HALion 7.vst3",
+        "blocked": true
+      },
+      {
+        "file": "Steinberg\\Groove Agent.vst3",
+        "blocked": true
+      },
+      {
+        "file": "Steinberg\\Groove Agent SE.vst3",
+        "blocked": true
+      },
+      {
+        "file": "Eventide\\Tverb.vst3",
+        "blocked": true
+      },
+      {
+        "file": "Eventide\\SP2016 Reverb.vst3",
+        "blocked": true
+      },
+      {
+        "file": "Eventide\\Omnipressor.vst3",
+        "blocked": true
+      },
+      {
+        "file": "Eventide\\MangledVerb.vst3",
+        "blocked": true
+      },
+      {
+        "file": "Eventide\\Instant Phaser Mk II.vst3",
+        "blocked": true
+      },
+      {
+        "file": "Eventide\\Crystals.vst3",
+        "blocked": true
+      }
+    ];
+    const root = 'C:\\Program Files\\Common Files\\VST3\\';
+    const el = id => document.getElementById(id);
+    const files = data.map(item => ({
+      ...item, name: item.file.split('\\').pop(),
+      group: item.file.split('\\')[0].replace(/^uaudio_.*/, 'Universal Audio')
+        .replace(/^WaveShell.*/, 'WaveShell'),
+      excluded: false
+    })).reverse();
+    const shell = {
+      name: 'WaveShell1-VST3 14.0_x64.vst3', file: 'WaveShell1-VST3 14.0_x64.vst3',
+      group: 'WaveShell', count: 18, excluded: false
+    };
+    files.unshift(shell, ...['Studio Delay', 'Room EQ'].map(name => ({
+      name, file: 'Demo' + String.fromCharCode(92) + name + '.vst3',
+      group: 'Demo', count: 1, excluded: false
+    })));
+    // Four older blocks predate the sample scan. They have no current outcome.
+    const older = ['Philharmonik 2', 'Retrologue', 'Padshop', 'HALion Sonic'];
+    for (const name of older) {
+      const file = name + '.vst3';
+      if (!files.some(f => f.name === file))
+        files.push({file, name:file, group:'Previous scans', excluded:false, blocked:true, older:true});
+    }
+    // Demo outcomes only. Keep failures discovered on this run visible for review.
+    files.unshift(...['Echo Lane', 'Studio Chorus', 'Velvet Keys'].map((name, i) => ({
+      name: name + '.vst3', file: 'Demo' + String.fromCharCode(92) + name + '.vst3',
+      group: 'Demo', excluded: false, blocked: true, fresh: true,
+      issue: ['Scanner stopped', 'Scan timed out', 'Plug-in details rejected'][i]
+    })));
+    let exclusionsView = false;
+    function setView(exclusions) {
+      exclusionsView = exclusions;
+      el('last').setAttribute('aria-pressed', String(!exclusions));
+      el('exclusions').setAttribute('aria-pressed', String(exclusions));
+      el('status').replaceChildren();
+      el('status').setAttribute('aria-label', exclusions ? 'Filter by reason' : 'Filter scan outcomes');
+      const choices = exclusions
+        ? [['All reasons','all'],['Excluded by you','manual'],['Auto-blocked','auto']]
+        : [['All outcomes','all'],['Scan failed','failed'],['Recognized','ok']];
+      for (const [label, value] of choices) el('status').add(new Option(label,value));
+      el('direction').textContent = exclusions ? 'Scan again next time' : 'Exclude in future';
+      el('search').value = el('group').value = '';
+      el('status').value = 'all';
+      el('rows').closest('.grid').scrollTop = 0;
+      render();
+    }
+    el('last').onclick = () => setView(false);
+    el('exclusions').onclick = () => setView(true);
+    let current, previous, visible = [];
+    // Marking on the left excludes, marking on the right restores.
+    const selected = new Set();
+    const marked = f => selected.has(f);
+    const skipped = f => !!(f.excluded || (f.blocked && !f.fresh));
+    const canMark = f => !f.blocked || f.fresh;
+    const scopes = {
+      all: () => true, failed: f => !f.count, ok: f => !!f.count,
+      manual: f => f.excluded, auto: f => f.blocked && !f.excluded
+    };
+    const result = f => f.issue || (f.older ? 'Not checked' : f.count ? f.count + (f.count === 1 ? ' plug-in found' : ' plug-ins found')
+      : f.blocked ? 'Plug-in details rejected' : 'Not recognized');
+    const policy = f => f.excluded ? 'Excluded by you' : f.blocked ? 'Auto-blocked' : 'Scan normally';
+    function updateActions() {
+      const editable = visible.filter(canMark);
+      const n = editable.filter(marked).length;
+      const outside = [...selected].filter(f => !visible.includes(f)).length;
+      const adding = [...selected].filter(f => !f.excluded).length;
+      el('count').textContent = selected.size
+        ? adding + ' to exclude · ' + (selected.size - adding) + ' to scan again'
+          + (outside ? ' · ' + outside + ' outside filter' : '')
+        : files.filter(f => f.excluded).length + ' excluded by you';
+      el('exclude').textContent = !selected.size ? (exclusionsView ? 'Scan again next time' : 'Apply exclusions')
+        : adding === selected.size ? 'Apply exclusions'
+        : adding === 0 ? 'Scan again next time' : 'Apply changes';
+      if (adding && [...selected].every(f => f.fresh && !f.excluded))
+        el('exclude').textContent = 'Move to Exclusions';
+      el('all').checked = n > 0 && n === editable.length;
+      el('all').indeterminate = n > 0 && n < editable.length;
+      el('all').disabled = !editable.length;
+      el('exclude').disabled = !selected.size;
+      el('retry').disabled = !current;
+    }
+    function inspect(f) {
+      current = f;
+      for (const row of el('rows').rows)
+        row.classList.toggle('current', row.dataset.file === f?.file);
+      const detail = el('detail');
+      detail.replaceChildren();
+      if (!f) {
+        detail.textContent = exclusionsView && !files.some(skipped)
+          ? 'No exclusions. All entries are eligible for scanning.'
+          : 'No matching results. Try clearing the filters.';
+        return;
+      }
+      const path = document.createElement('strong');
+      path.textContent = root + f.file;
+      const hint = document.createElement('p');
+      hint.textContent = f === shell ? 'This WaveShell supplies 18 plug-ins. Excluding it affects all 18. Use BL to hide individual effects from the picker.'
+        : f.count ? 'Available on your boards. Excluding it skips future update checks.'
+        : f.blocked ? 'PedalBoard rejected the plug-in details. A successful retry clears the automatic block.'
+        : 'The scanner returned zero plug-ins. Exclude this path if you want to skip it next time.';
+      if (f.fresh) hint.textContent = 'Auto-blocked during this scan. Retry once or move it to Exclusions.';
+      if (f.older) hint.textContent = 'Skipped because an earlier scan blocked this plug-in. A successful retry clears the block.';
+      if (f.excluded) hint.textContent = f.blocked
+        ? 'Including this entry again moves it back to Last scan. A successful retry clears the automatic block.'
+        : 'To include this plug-in again, tick its checkbox and click Scan again next time.';
+      detail.append(path,hint);
+    }
+    function render() {
+      const query = el('search').value.toLowerCase();
+      const mode = el('status').value;
+      const scope = files.filter(f => skipped(f) === exclusionsView);
+      const group = el('group').value;
+      const names = [...new Set(scope.map(f => f.group))].sort();
+      el('group').replaceChildren(new Option('All groups', ''));
+      for (const name of names)
+        el('group').add(new Option(name + ' (' + scope.filter(f => f.group === name).length + ')',name));
+      el('group').value = names.includes(group) ? group : '';
+      visible = scope.filter(f => (f.file + ' ' + f.group).toLowerCase().includes(query)
+        && (!el('group').value || el('group').value === f.group)
+        && scopes[mode](f));
+      const total = files.filter(skipped).length;
+      const manual = files.filter(f => f.excluded).length;
+      el('last').textContent = 'Last scan (' + (files.length - total) + ')';
+      el('exclusions').textContent = 'Exclusions (' + total + ')';
+      el('summary').textContent = visible.length + ' of ' + scope.length + ' shown · '
+        + (exclusionsView ? (total - manual) + ' auto-blocked · ' + manual + ' excluded by you'
+          : scope.filter(f => !f.count).length + ' failed · ' + scope.filter(f => f.count).length + ' recognized');
+      const body = el('rows');
+      body.replaceChildren();
+      for (const f of visible) {
+        const row = body.insertRow();
+        row.dataset.file = f.file;
+        row.tabIndex = 0;
+        row.insertCell().textContent = f.name;
+        row.insertCell().textContent = result(f);
+        const state = row.insertCell();
+        state.textContent = policy(f);
+        state.className = f.excluded ? 'sub' : f.blocked ? 'warn' : 'ok';
+        const box = document.createElement('input');
+        box.type = 'checkbox';
+        box.checked = marked(f);
+        box.disabled = !canMark(f);
+        if (!canMark(f)) box.title = 'Retry this plug-in to clear the automatic block.';
+        box.setAttribute('aria-label', (exclusionsView ? 'Scan again next time: ' : 'Exclude ') + f.name);
+        const checkCell = row.insertCell();
+        if (canMark(f)) checkCell.append(box);
+        else checkCell.textContent = '—';
+        row.classList.toggle('chosen', box.checked);
+        row.onclick = row.onfocus = () => inspect(f);
+        box.onchange = () => {
+          if (box.checked) selected.add(f);
+          else selected.delete(f);
+          row.classList.toggle('chosen', box.checked);
+          inspect(f);
+          updateActions();
+        };
+      }
+      inspect(visible.includes(current) ? current : visible[0]);
+      updateActions();
+    }
+    el('all').onchange = () => {
+      const checked = el('all').checked;
+      for (const f of visible) {
+        if (!canMark(f)) continue;
+        if (checked) selected.add(f);
+        else selected.delete(f);
+      }
+      render();
+    };
+    el('search').oninput = el('group').onchange = el('status').onchange = render;
+    el('clear').onclick = () => {
+      el('search').value = el('group').value = '';
+      el('status').value = 'all';
+      render();
+    };
+    el('theme').onclick = () => {
+      el('theme').textContent = document.body.classList.toggle('light') ? 'Dark theme' : 'Light theme';
+    };
+    function show(title, info, items, label, action) {
+      el('question').textContent = title;
+      el('explain').textContent = info;
+      el('paths').replaceChildren();
+      for (const f of items) {
+        const line = document.createElement('div');
+        line.textContent = root + f.file;
+        el('paths').append(line);
+      }
+      el('copyText').hidden = true;
+      el('back').textContent = action ? 'Cancel' : 'Close';
+      el('confirm').hidden = !action;
+      el('confirm').textContent = label;
+      el('confirm').onclick = () => { el('modal').close(); action(); };
+      el('modal').showModal();
+    }
+    el('back').onclick = () => el('modal').close();
+    function change(items) {
+      previous = items.map(f => [f, f.excluded]);
+      for (const f of items) {
+        f.excluded = !f.excluded;
+        selected.delete(f);
+      }
+      const added = items.filter(f => f.excluded).length;
+      el('notice').textContent = added === items.length ? added + ' moved to Exclusions.'
+        : !added ? items.length + ' moved back to Last scan.' : 'Changes applied.';
+      el('undo').hidden = false;
+      render();
+    }
+    el('exclude').onclick = () => {
+      const items = [...selected];
+      const additions = items.filter(f => !f.excluded);
+      const restored = items.length - additions.length;
+      if (!additions.length) return change(items);
+      if (restored) {
+        show('Apply changes to ' + items.length + ' scan entries?',
+          'Exclude ' + additions.length + ' and restore ' + restored + '. '
+          + (items.includes(shell) ? 'This WaveShell change affects all 18 plug-ins. ' : '')
+          + 'Restoring an auto-blocked entry keeps the block until a retry succeeds.',
+          items, 'Apply changes', () => change(items));
+        return;
+      }
+      if (items.every(f => f.fresh)) {
+        const label = items.length === 1 ? items[0].name : items.length + ' plug-ins';
+        show('Move ' + label + ' to Exclusions?',
+          'PedalBoard will skip these entries until you include them again.',
+          items, 'Move to Exclusions', () => change(items));
+        return;
+      }
+      const shared = selected.has(shell);
+      const onlyShell = shared && items.length === 1;
+      const question = onlyShell ? 'Exclude all 18 plug-ins in this WaveShell from future scans?'
+        : 'Exclude ' + items.length + ' selected ' + (items.length === 1 ? 'item' : 'items') + ' from future scans?';
+      const info = onlyShell ? 'You can still use them on your boards. PedalBoard will skip this WaveShell when checking for updates.'
+        : (shared ? 'This includes all 18 plug-ins in WaveShell 14.0. ' : '')
+          + 'Existing boards keep working. You can include them again under Available Plugins → Exclusions…';
+      show(question, info, items, onlyShell ? 'Exclude all 18' : 'Exclude ' + items.length,
+        () => change(items));
+    };
+    el('undo').onclick = () => {
+      for (const [f, value] of previous) f.excluded = value;
+      for (const [f] of previous) selected.delete(f);
+      el('undo').hidden = true;
+      el('notice').textContent = 'Change undone.';
+      render();
+    };
+    el('retry').onclick = () => {
+      const item = current;
+      if (!item) return;
+      const hint = item.excluded ? 'You can try it once and keep it excluded from future scans.'
+        : item.blocked ? 'If the scan succeeds, PedalBoard will lift the automatic block.'
+        : item === shell ? 'This checks all 18 plug-ins in the WaveShell for updates.'
+        : item.count ? 'PedalBoard will check this plug-in for updates.'
+        : 'If PedalBoard recognizes it this time, it will appear in Available Plugins.';
+      show('Retry ' + item.name + '?', hint, [], 'Retry', () => {
+        item.blocked = item.older = item.fresh = false;
+        item.issue = '';
+        item.count ||= 1;
+        selected.delete(item);
+        el('notice').textContent = 'Demo retry succeeded for ' + item.name + '.';
+        render();
+      });
+    };
+    el('report').onclick = async () => {
+      const report = ['PedalBoard3 · Scan report', ...files.map(f =>
+        [root + f.file, result(f), policy(f)].join(' | '))].join('\n');
+      try {
+        await navigator.clipboard.writeText(report);
+        el('notice').textContent = 'Copied the full report.';
+      } catch {
+        show('Copy scan report', 'Press Ctrl+C to copy the selected text.', [], '', null);
+        el('copyText').hidden = false;
+        el('copyText').value = report;
+        el('copyText').select();
+      }
+    };
+    const known = [
+      {name: '2016 Stereo Room', file: 'Eventide\\2016 Stereo Room.vst3', bl: false},
+      {name: 'Abbey Road Chambers Mono', file: 'WaveShell1-VST3 14.0_x64.vst3', bl: true},
+      {name: 'ADPTR MetricAB', file: 'ADPTR MetricAB.vst3', bl: false}
+    ];
+    function library() {
+      el('options').open = false;
+      const mode = el('scope').value;
+      const query = el('find').value.toLowerCase();
+      const entries = known.filter(f =>
+        (f.name + ' ' + f.file).toLowerCase().includes(query)
+        && (mode === 'normal' || (mode === 'bl') === f.bl));
+      const body = el('libraryRows');
+      body.replaceChildren();
+      const total = files.filter(skipped).length;
+      el('manage').textContent = 'Exclusions…' + (total ? ' (' + total + ')' : '');
+
+      el('libraryCount').textContent = entries.length + ' shown';
+      function focusRow(f, row) {
+        for (const other of body.rows) other.classList.toggle('chosen', other === row);
+        const info = el('libraryDetail');
+        info.replaceChildren();
+        const path = document.createElement('strong');
+        path.style.overflowWrap = 'anywhere';
+        path.textContent = root + f.file;
+        const help = document.createElement('p');
+        const item = files.find(item => item.file === f.file);
+        help.textContent = item === shell ? 'This WaveShell supplies 18 plug-ins. BL affects only the selected effect.'
+          : 'Use BL to hide this plug-in from the picker.';
+        info.append(path, help);
+        const action = el('libraryAction');
+        action.hidden = !item;
+        action.textContent = item?.excluded ? 'Include in future scans' : 'Exclude from future scans…';
+        action.onclick = () => {
+          if (item.excluded) change([item]);
+          else {
+            openResults('all');
+            el('search').value = item.file;
+            render();
+            return;
+          }
+          library();
+        };
+      }
+      for (const f of entries) {
+        const row = body.insertRow();
+        const entry = files.find(item => item.file === f.file) || f;
+        const cell = row.insertCell();
+        if (typeof f.bl === 'boolean') {
+          const box = document.createElement('input');
+          box.type = 'checkbox';
+          box.checked = f.bl;
+          box.setAttribute('aria-label','Blacklist ' + f.name);
+          box.onchange = () => { f.bl = box.checked; library(); };
+          cell.append(box);
+        } else cell.textContent = '—';
+
+        const name = row.insertCell();
+        name.textContent = f.name;
+        row.insertCell().textContent = 'VST3';
+        const state = row.insertCell();
+        state.textContent = policy(entry);
+        state.className = entry.excluded ? 'sub' : entry.blocked ? 'warn' : 'ok';
+        row.tabIndex = 0;
+        row.onclick = row.onfocus = () => focusRow(f,row);
+      }
+      if (entries.length) focusRow(entries[0], body.rows[0]);
+      else {
+        el('libraryDetail').textContent = 'No matching files. Change the filter to see other entries.';
+        el('libraryAction').hidden = true;
+      }
+    }
+    el('scope').onchange = el('find').oninput = library;
+    function openResults(mode) {
+      el('options').open = false;
+      el('scan').hidden = false;
+      el('library').hidden = true;
+      el('search').value = el('group').value = '';
+      el('notice').textContent = '';
+      setView(mode === 'excluded');
+    }
+    el('manage').onclick = () => openResults('excluded');
+    function done() {
+      el('scan').hidden = true;
+      el('library').hidden = false;
+      if (!el('scope').value) el('scope').value = 'normal';
+      library();
+    };
+    el('done').onclick = () => {
+      if (!selected.size) return done();
+      show('Discard pending changes?', 'You have ' + selected.size + ' unapplied choices.',
+        [...selected], 'Discard', () => { selected.clear(); done(); });
+    };
+    el('results').onclick = () => openResults('all');
+    setView(false);
+  </script>
+</body>
+</html>
