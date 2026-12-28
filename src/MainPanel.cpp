@@ -111,6 +111,8 @@ public:
     setColour(ListBox::backgroundColourId, palette.field);
     setColour(ListBox::textColourId, ink);
     setColour(ListBox::outlineColourId, line);
+    setColour(ProgressBar::backgroundColourId, palette.field);
+    setColour(ProgressBar::foregroundColourId, palette.accent);
     setColour(TableHeaderComponent::backgroundColourId, header);
     setColour(TableHeaderComponent::textColourId, ink);
     setColour(TableHeaderComponent::outlineColourId, line);
@@ -391,6 +393,42 @@ public:
   }
 };
 
+class ScanReportLookAndFeel final : public AudioSettingsLookAndFeel
+{
+public:
+  void drawPopupMenuBackground(Graphics& g, int width, int height) override
+  {
+    g.fillAll(palette.field);
+    g.setColour(border);
+    g.drawRect(0, 0, width, height);
+  }
+
+  void drawTabButton(TabBarButton& button, Graphics& g, bool hover, bool down) override
+  {
+    const auto bounds = button.getLocalBounds();
+    const bool active = button.isFrontTab();
+    g.setColour(active ? palette.section : hover || down ? palette.hover : palette.face);
+    g.fillRect(bounds);
+    g.setColour(active ? accent : border);
+    g.fillRect(bounds.withHeight(active ? 3 : 1));
+    g.setColour(border);
+    g.drawVerticalLine(0, 0.0f, (float) bounds.getHeight());
+    g.drawVerticalLine(bounds.getRight() - 1, 0.0f, (float) bounds.getHeight());
+    g.setColour(active ? ink : palette.mutedText);
+    g.setFont(FontOptions(15.0f).withStyle(active ? "Bold" : "Regular"));
+    g.drawText(button.getButtonText(), bounds.reduced(6, 0), Justification::centred);
+    if (button.hasKeyboardFocus(false))
+    {
+      g.setColour(focus);
+      g.drawRect(bounds.reduced(3));
+    }
+  }
+
+  int getTabButtonBestWidth(TabBarButton&, int) override { return 158; }
+  int getTabButtonOverlap(int) override { return 0; }
+  int getTabButtonSpaceAroundImage() override { return 0; }
+};
+
 class MiscSettingsLookAndFeel final : public AudioSettingsLookAndFeel
 {
 public:
@@ -416,6 +454,154 @@ public:
   }
 };
 
+#include "SessionLog.h"
+#include "BuildVersion.h"
+#include "ScanResults.h"
+
+class ScanDiagnostics final : public KnownPluginList::CustomScanner
+{
+public:
+  static File logPath()
+  {
+    return SessionLog::path();
+  }
+
+  ScanDiagnostics()
+  {
+    const auto marker = PropertiesSingleton::getInstance().getUserSettings()->getFile()
+      .getSiblingFile("RecentlyCrashedPluginsList");
+    write("Plug-in list ready");
+    for (const auto& path : StringArray::fromLines(marker.loadFileAsString()))
+      if (path.isNotEmpty())
+        write("Previous scan interrupted while checking " + path);
+  }
+
+  bool findPluginTypesFor(AudioPluginFormat& format, OwnedArray<PluginDescription>& types,
+                          const String& path) override
+  {
+    write("Checking " + format.getName() + ": " + path);
+    String issue;
+    const auto scan = [&]() -> bool
+    {
+    #if JUCE_WINDOWS
+      if (format.getName() == "VST3" && File::isAbsolutePath(path))
+        return scanIsolated(types, path, issue);
+    #endif
+      format.findAllTypesForFile(types, path);
+      return true;
+    };
+    const bool success = scan();
+    if (issue != "Cancelled")
+      history->record(path, format.getName(), types.size(), issue);
+    write("Returned " + String(types.size()) + " type(s): " + path);
+    return success;
+  }
+
+  void scanFinished() override
+  {
+    write("Scanner closed");
+  }
+
+private:
+  #if JUCE_WINDOWS
+  bool scanIsolated(OwnedArray<PluginDescription>& types, const String& path, String& issue)
+  {
+    const auto host = File::getSpecialLocation(File::currentExecutableFile);
+    const auto helper = host.getSiblingFile("PedalBoardScanner.exe");
+    const auto output = File::getSpecialLocation(File::tempDirectory)
+      .getChildFile("PedalBoardScan-" + Uuid().toString() + ".xml");
+    const ScopeGuard cleanup { [&] { output.deleteFile(); } };
+    const auto fail = [&](const String& reason)
+    {
+      issue = reason;
+      write(reason + ": " + path);
+      return false;
+    };
+
+    ChildProcess worker;
+    const auto launch = [&](const File& exe)
+    {
+      write("Starting " + exe.getFileName() + " for " + path);
+      return worker.start(StringArray { exe.getFullPathName(), "--scan-vst3",
+                          PEDALBOARD_PRODUCT_VERSION_TEXT, path, output.getFullPathName() }, 0);
+    };
+    // A standalone preview can act as its own worker. Never retry a crashed
+    // plug-in inside the process that owns the board.
+    if (!helper.existsAsFile() || helper.getVersion() != PEDALBOARD_WINDOWS_VERSION_TEXT
+        || !launch(helper))
+    {
+      write("Scanner missing, incompatible or unavailable. Using a separate host process.");
+      if (!launch(host))
+      {
+        issue = "Scanner unavailable";
+        write("Could not launch scanner: " + path);
+        return true;
+      }
+    }
+
+    const auto started = Time::getMillisecondCounter();
+    while (!worker.waitForProcessToFinish(50))
+    {
+      const bool cancelled = shouldExit();
+      if (cancelled || Time::getMillisecondCounter() - started >= 90000)
+      {
+        worker.kill();
+        worker.waitForProcessToFinish(1000);
+        if (cancelled)
+        {
+          issue = "Cancelled";
+          write("Cancelled: " + path);
+          return true;
+        }
+        return fail("Scanner timed out after 90 seconds");
+      }
+    }
+
+    const auto code = worker.getExitCode();
+    if (code != 0)
+      return fail("Scanner exited with 0x" + String::toHexString(code));
+
+    const auto result = parseXML(output);
+    if (result == nullptr || !result->hasTagName("SCAN")
+        || !result->compareAttribute("version", PEDALBOARD_PRODUCT_VERSION_TEXT)
+        || !result->compareAttribute("file", path))
+      return fail("Invalid scanner response");
+
+    OwnedArray<PluginDescription> found;
+    for (const auto* element : result->getChildIterator())
+    {
+      auto type = std::make_unique<PluginDescription>();
+      if (!type->loadFromXml(*element) || !File::isAbsolutePath(type->fileOrIdentifier))
+        return fail("Invalid plug-in description");
+      const File requested(path);
+      const File reported(type->fileOrIdentifier);
+      if (reported != requested)
+      {
+        // JUCE can report the binary inside a Windows VST3 bundle.
+        const auto binary = requested.getChildFile("Contents/x86_64-win")
+                                     .getChildFile(requested.getFileName());
+        if (!requested.hasFileExtension("vst3") || reported != binary || !binary.existsAsFile())
+          return fail("Unexpected plug-in path: " + type->fileOrIdentifier);
+        type->fileOrIdentifier = path;
+      }
+      found.add(type.release());
+    }
+    write("Returned " + String(found.size()) + " type(s): " + path);
+    while (!found.isEmpty())
+      types.add(found.removeAndReturn(0));
+    return true;
+  }
+  #endif
+
+  SharedResourcePointer<ScanHistory> history;
+
+  static void write(const String& message)
+  {
+    SessionLog::write(message);
+  }
+
+};
+
 class PedalboardPluginListComponent final : public PluginListComponent
 {
 public:
@@ -425,10 +611,28 @@ public:
                           PropertiesSingleton::getInstance().getUserSettings()->getFile()
                             .getSiblingFile("RecentlyCrashedPluginsList"),
                           PropertiesSingleton::getInstance().getUserSettings()),
+      registry(pluginList),
       listLookAndFeel(ColourScheme::getInstance().getDialogPalette()),
       blacklistedVariants(PropertiesSingleton::getBlacklistedPluginVariants())
   {
     setLookAndFeel(&listLookAndFeel);
+    setNumberOfThreadsForScanning(1);
+    addAndMakeVisible(exclusions);
+    exclusions.onClick = [this] { openReport(true); };
+    prepareScan = [this](AudioPluginFormat& format, PluginDirectoryScanner& scanner)
+    {
+      history->begin(registry, format, scanner, forceRescan);
+    };
+    showScanResults = [this]
+    {
+      const auto retry = forceRescan;
+      forceRescan = false;
+      history->finish(registry);
+      updateExclusions();
+      if (retry || !history->last.isEmpty())
+        openReport(retry && returnToExclusions);
+    };
+    updateExclusions();
     getTableListBox().getViewport()->setScrollBarThickness(11);
     PropertiesSingleton::normalizeFavoritePluginVariants(pluginList.getTypes());
     favorites = PropertiesSingleton::getFavoritePluginVariants();
@@ -460,11 +664,88 @@ public:
       });
   }
 
-  ~PedalboardPluginListComponent() override { setLookAndFeel(nullptr); }
+  ~PedalboardPluginListComponent() override
+  {
+    report.reset();
+    setLookAndFeel(nullptr);
+  }
+
+  void resized() override
+  {
+    PluginListComponent::resized();
+    const auto bounds = getOptionsButton().getBounds();
+    exclusions.setBounds(bounds.getRight() + 6, bounds.getY(), 146, bounds.getHeight());
+  }
+
+  PopupMenu createOptionsMenu() override
+  {
+    auto menu = PluginListComponent::createOptionsMenu();
+    menu.addSeparator();
+    menu.addItem("Last scan results...", [safe = Component::SafePointer<PedalboardPluginListComponent>(this)]
+    {
+      if (safe != nullptr) safe->openReport(false);
+    });
+    return menu;
+  }
+
+  using PluginListComponent::scanFor;
+
+  void scanFor(AudioPluginFormat& format, const StringArray& files) override
+  {
+    if (isScanning())
+      return;
+
+    // Take a snapshot because closing an editor removes its top-level window.
+    std::vector<Component::SafePointer<PluginEditorWindow>> editors;
+    for (int i = 0; i < TopLevelWindow::getNumTopLevelWindows(); ++i)
+      if (auto* editor = dynamic_cast<PluginEditorWindow*>(TopLevelWindow::getTopLevelWindow(i)))
+        editors.emplace_back(editor);
+
+    if (editors.empty())
+    {
+      PluginListComponent::scanFor(format, files);
+      return;
+    }
+
+    const Component::SafePointer<PedalboardPluginListComponent> scanList(this);
+    const auto options = MessageBoxOptions()
+      .withIconType(MessageBoxIconType::WarningIcon)
+      .withTitle("Close plug-in windows before scanning?")
+      .withMessage("We recommend closing all open plug-in windows before scanning. "
+                   "Your plug-ins will stay on the board.")
+      .withButton("Close all", 1)
+      .withButton("Continue anyway", 2)
+      .withButton("Cancel", 0)
+      .withAssociatedComponent(this);
+
+    AlertWindow::showAsync(options, [scanList, editors, &format, files](int result)
+    {
+      if (scanList == nullptr || (result != 1 && result != 2))
+        return;
+
+      if (result == 1)
+        for (auto editor : editors)
+          if (editor != nullptr)
+            editor->closeButtonPressed();
+
+      // Let the alert and any native editor peers finish restoring focus
+      // before opening the next modal window.
+      MessageManager::callAsync([scanList, &format, files]
+      {
+        if (scanList == nullptr || scanList->isScanning())
+          return;
+
+        scanList->getTopLevelComponent()->toFront(true);
+        if (scanList != nullptr)
+          scanList->PluginListComponent::scanFor(format, files);
+      });
+    });
+  }
 
   void themeChanged()
   {
     listLookAndFeel.applyPalette(ColourScheme::getInstance().getDialogPalette());
+    updateExclusions();
     sendLookAndFeelChange();
     const auto refreshStars = [this](auto&& visit, Component& component) -> void
     {
@@ -532,6 +813,21 @@ public:
         }));
     };
 
+    PluginDescription target;
+    if (selection.size() == 1 && getPluginForRow(rowNumber, target)
+        && File::isAbsolutePath(target.fileOrIdentifier))
+    {
+      const auto path = target.fileOrIdentifier;
+      const auto excluded = history->manual.contains(path);
+      menu.addSeparator();
+      menu.addItem(excluded ? "Include in future scans" : "Exclude from future scans...",
+        [component, path, excluded]
+        {
+          if (auto* host = component.getComponent())
+            host->changePolicy(path, excluded);
+        });
+    }
+
     const bool multiple = pluginIds.size() > 1;
     menu.addSeparator();
     if (canBlacklist)
@@ -549,6 +845,66 @@ private:
     star.setColour(TextButton::buttonColourId, listLookAndFeel.findColour(TextButton::buttonColourId));
   }
 
+  void updateExclusions()
+  {
+    const auto count = history->exclusions(registry).size();
+    exclusions.setButtonText(String("Exclusions...") + (count ? " (" + String(count) + ")" : String()));
+  }
+
+  void changePolicy(const String& path, bool restore)
+  {
+    if (isScanning()) return;
+    const Component::SafePointer<PedalboardPluginListComponent> safe(this);
+    auto apply = [safe, path, restore](int answer)
+    {
+      if (safe == nullptr || answer != 1 || safe->isScanning()) return;
+      safe->history->setExcluded(path, !restore);
+      safe->updateExclusions();
+    };
+    if (restore) return apply(1);
+    confirmExclusion(*this, registry, {path}, apply);
+  }
+
+  void openReport(bool filtered)
+  {
+    if (isScanning()) return;
+    report.reset();
+    auto content = std::make_unique<ScanResultsPanel>(*history, registry, filtered);
+    const Component::SafePointer<PedalboardPluginListComponent> safe(this);
+    content->onChange = [safe] { if (safe != nullptr) safe->updateExclusions(); };
+    content->onRetry = [safe](StringArray paths, String formatName, bool exclusionsOnly)
+    {
+      if (safe == nullptr || safe->isScanning()) return;
+      for (auto* format : AudioPluginFormatManagerSingleton::getInstance().getFormats())
+        if (format->getName() == formatName)
+        {
+          safe->returnToExclusions = exclusionsOnly;
+          safe->forceRescan = true;
+          safe->PluginListComponent::scanFor(*format, paths);
+          return;
+        }
+      AlertWindow::showMessageBoxAsync(AlertWindow::WarningIcon, "Retry", "Plug-in format unavailable.");
+    };
+    DialogWindow::LaunchOptions options;
+    options.dialogTitle = "Scan results";
+    options.dialogBackgroundColour = ColourScheme::getInstance().getDialogPalette().face;
+    options.content.setOwned(content.release());
+    options.componentToCentreAround = this;
+    options.useNativeTitleBar = true;
+    options.resizable = true;
+    report.reset(options.create());
+    reportTheme = std::make_unique<ScanReportLookAndFeel>();
+    report->setLookAndFeel(reportTheme.get());
+    report->setResizeLimits(720, 390, 3500, 2500);
+    report->enterModalState(true);
+  }
+
+  KnownPluginList& registry;
+  SharedResourcePointer<ScanHistory> history;
+  TextButton exclusions;
+  bool returnToExclusions = false;
+  std::unique_ptr<ScanReportLookAndFeel> reportTheme;
+  std::unique_ptr<DialogWindow> report;
   FlatDialogLookAndFeel listLookAndFeel;
   StringArray blacklistedVariants, favorites;
 };
@@ -713,7 +1069,9 @@ MainPanel::MainPanel (ApplicationCommandManager *appManager)
 	//Setup the soundcard.
 	String tempstr;
 	auto savedAudioState = PropertiesSingleton::getInstance().getUserSettings()->getXmlValue("audioDeviceState");
+    SessionLog::write("Opening audio device");
     tempstr = deviceManager.initialise(2, 2, savedAudioState.get(), true);
+    SessionLog::write(tempstr.isEmpty() ? "Audio device initialised" : "Audio error: " + tempstr);
 
 	//Load the plugin list.
 	auto savedPluginList = PropertiesSingleton::getInstance().getUserSettings()->getXmlValue("pluginList");
@@ -752,6 +1110,7 @@ MainPanel::MainPanel (ApplicationCommandManager *appManager)
 		looper.fillInPluginDescription(desc);
 		pluginList.addType(desc);
 	}
+  pluginList.setCustomScanner(std::make_unique<ScanDiagnostics>());
 	pluginList.addChangeListener(this);
   PropertiesSingleton::getFavoritePluginChanges().addChangeListener(this);
 
@@ -1032,6 +1391,12 @@ PopupMenu MainPanel::getMenuForIndex(int topLevelMenuIndex,
 	{
 		retval.addCommandItem(commandManager, HelpDocumentation);
 		retval.addCommandItem(commandManager, HelpLog);
+    retval.addItem("Open diagnostic log", []
+    {
+      if (!ScanDiagnostics::logPath().startAsProcess())
+        AlertWindow::showMessageBoxAsync(AlertWindow::WarningIcon, "Plug-in scan log",
+          "Could not open " + ScanDiagnostics::logPath().getFullPathName());
+    });
 		retval.addSeparator();
 		retval.addCommandItem(commandManager, HelpAbout);
 	}

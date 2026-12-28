@@ -404,6 +404,14 @@
   <ItemGroup>
     <ResourceCompile Include=".\resources.rc" />
   </ItemGroup>
+  <ItemGroup Condition="'$(ScannerBuild)'=='true'">
+    <ResourceCompile Update=".\resources.rc">
+      <PreprocessorDefinitions>PEDALBOARD_SCANNER;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ResourceCompile>
+    <ClCompile Remove="@(ClCompile)" />
+    <ClCompile Include="..\..\src\PedalBoardScanner.cpp" />
+    <Link Include="$(HostObjects)juce_*.obj" />
+  </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
   <ImportGroup Label="ExtensionTargets" />
 </Project>

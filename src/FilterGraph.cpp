@@ -132,13 +132,16 @@ const AudioProcessorGraph::Node::Ptr FilterGraph::getNodeForId (const uint32 uid
     return graph.getNodeForId (AudioProcessorGraph::NodeID(uid));
 }
 
+#include "SessionLog.h"
 std::unique_ptr<AudioPluginInstance> FilterGraph::createGraphPlugin(const PluginDescription& description,
                                                                    String& error, bool initiallyBypassed)
 {
   const auto sampleRate = graph.getSampleRate() > 0.0 ? graph.getSampleRate() : 44100.0;
   const auto blockSize = graph.getBlockSize() > 0 ? graph.getBlockSize() : 512;
+  SessionLog::write("Loading " + description.name + " from " + description.fileOrIdentifier);
   auto plugin = AudioPluginFormatManagerSingleton::getInstance()
                   .createPluginInstance(description, sampleRate, blockSize, error);
+  SessionLog::write(plugin ? "Loaded " + description.name : "Failed " + description.name + " " + error);
   if (!plugin || dynamic_cast<AudioProcessorGraph::AudioGraphIOProcessor*>(plugin.get())
               || dynamic_cast<MidiInterceptor*>(plugin.get()) || dynamic_cast<OscInput*>(plugin.get()))
     return plugin;

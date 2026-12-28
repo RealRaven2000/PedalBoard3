@@ -17,7 +17,11 @@ BEGIN
   BEGIN
     BLOCK "040904E4"
     BEGIN
-      VALUE "FileDescription", "PedalBoard3\0"
+      #ifdef PEDALBOARD_SCANNER
+        VALUE "FileDescription", "PedalBoard3 Plug-in Scanner\0"
+      #else
+        VALUE "FileDescription", "PedalBoard3\0"
+      #endif
       VALUE "FileVersion", PEDALBOARD_WINDOWS_VERSION_TEXT "\0"
       VALUE "ProductName", "PedalBoard3\0"
       VALUE "ProductVersion", PEDALBOARD_PRODUCT_VERSION_TEXT "\0"

@@ -39,8 +39,21 @@
 #include "AudioSingletons.h"
 
 //------------------------------------------------------------------------------
+#include "SessionLog.h"
+#if JUCE_WINDOWS
+  #include "ScanWorker.h"
+#endif
 void App::initialise(const String& commandLine)
 {
+  #if JUCE_WINDOWS
+    const auto parameters = getCommandLineParameterArray();
+    if (parameters[0] == "--scan-vst3")
+    {
+      setApplicationReturnValue(ScanWorker::run(parameters));
+      quit();
+      return;
+    }
+  #endif
 	bool useTrayIcon, startInTray;
 #if JUCE_WINDOWS
   if (SystemStats::getEnvironmentVariable("PEDALBOARD3_CONSOLE", {}) == "1"
@@ -63,6 +76,7 @@ void App::initialise(const String& commandLine)
     return;
   }
 
+  SessionLog::write("Starting " + getApplicationVersion());
 	//Initialise our settings file.
   PropertiesSingleton::getInstance().setStorageParameters(JuceHelperStuff::getProfileSettingsOptions());
   if (overrideFolder != File())
@@ -93,7 +107,9 @@ void App::initialise(const String& commandLine)
     }
     patchPath = args.joinIntoString(" ");
   }
+  SessionLog::write("Opening main window and restoring board");
   win = new StupidWindow(patchPath, (useTrayIcon && startInTray));
+  SessionLog::write("Main window constructed");
 
 #ifndef __APPLE__
 	if(useTrayIcon)
@@ -110,11 +126,16 @@ void App::initialise(const String& commandLine)
 //------------------------------------------------------------------------------
 void App::shutdown()
 {
+  #if JUCE_WINDOWS
+    if (getCommandLineParameterArray()[0] == "--scan-vst3")
+      return;
+  #endif
 #ifdef __APPLE__
 	MenuBarModel::setMacMainMenu(0);
 #endif
 
 	delete win;
+  SessionLog::write("Main window destroyed");
 
 #ifndef __APPLE__
 	if(trayIcon)

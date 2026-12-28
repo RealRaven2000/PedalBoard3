@@ -34,14 +34,22 @@ $stage = Join-Path $destination ([guid]::NewGuid().ToString())
 $null = New-Item -ItemType Directory -Path $stage
 try {
   Copy-Item -LiteralPath $source.FullName -Destination $stage
-  Copy-Item -LiteralPath "$root\depends\JUCE\LICENSE.md" -Destination "$stage\JUCE-LICENSE.md"
-  Copy-Item -LiteralPath "$root\depends\JUCE\modules\juce_audio_processors\format_types\VST3_SDK\LICENSE.txt" -Destination "$stage\VST3-LICENSE.txt"
+  $scanner = Get-Item -LiteralPath "$releases\$Version\PedalBoardScanner.exe"
+  if ($scanner.VersionInfo.ProductVersion -ne $Version) {
+    throw "The scanner version does not match $Version."
+  }
+  Copy-Item -LiteralPath $scanner.FullName -Destination $stage
+  Copy-Item -LiteralPath "$root\depends\JUCE9\LICENSE.md" -Destination "$stage\JUCE-LICENSE.md"
+  Copy-Item -LiteralPath "$root\depends\JUCE9\modules\juce_audio_processors_headless\format_types\VST3_SDK\LICENSE.txt" -Destination "$stage\VST3-LICENSE.txt"
   Copy-Item -LiteralPath "$PSScriptRoot\GPL-3.0.txt" -Destination $stage
   @"
 PedalBoard3 $Version for Windows x64
 
 Extract all files to a writable folder before running the preview.
 Close any running copy of PedalBoard3 first.
+
+Keep PedalBoardScanner.exe beside the main EXE for VST3 discovery.
+If it is missing, PedalBoard3 starts a separate copy of itself for each check.
 
 Start-Isolated.bat keeps test settings and the plugin list in a separate
 TestProfile folder beside the EXE. The first run starts with a fresh profile.
