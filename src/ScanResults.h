@@ -536,7 +536,7 @@ private:
         ? (automatic(row.path) ? "A successful retry also needs to clear the automatic block."
                                : "Select this entry to include it in the next scan.")
         : automatic(row.path) ? "A successful retry clears the automatic block."
-        : row.count > 1 ? "Exclusion applies to all " + String(row.count) + " plug-ins in this bundle."
+        : row.count > 1 ? "Exclusion would apply to all " + String(row.count) + " plug-ins in this bundle."
         : row.count == 0 ? "PedalBoard could not identify a plug-in. Retry after checking the installation."
         : String("You can keep using this plug-in on your boards.");
       detail.setText(row.path + "\n" + hint, false);
@@ -553,13 +553,29 @@ private:
     updateDetail();
   }
 
-  static void drawColumns(Graphics& g, Rectangle<int> area, const String& name,
-                          const String& outcome, const String& next, Colour nextColour)
+  void drawColumns(Graphics& g, Rectangle<int> area, const String& name,
+                   const String& outcome, const String& next, Colour nextColour,
+                   int pluginCount = 0) const
   {
     area.removeFromRight(184);
     const auto c = area.removeFromRight(138);
     const auto b = area.removeFromRight(190);
-    g.drawText(name, area.reduced(9, 0), Justification::centredLeft);
+    auto label = area.reduced(9, 0);
+    if (pluginCount > 1)
+    {
+      const Graphics::ScopedSaveState saved(g);
+      const auto countText = "(" + String(pluginCount) + ")";
+      const auto countFont = g.getCurrentFont().withHeight(12.5f);
+      const int countWidth = GlyphArrangement::getStringWidthInt(countFont, countText);
+      const int nameWidth = GlyphArrangement::getStringWidthInt(g.getCurrentFont(), name);
+      // Reserve the count before JUCE shortens a long filename.
+      label.setWidth(jmin(nameWidth, jmax(0, label.getWidth() - countWidth - 6)));
+      g.setFont(countFont);
+      g.setColour(colours.mutedText);
+      g.drawText(countText, label.getRight() + 6, label.getY(), countWidth, label.getHeight(),
+                 Justification::centredLeft);
+    }
+    g.drawText(name, label, Justification::centredLeft);
     g.drawText(outcome, b, Justification::centredLeft);
     g.setColour(nextColour);
     g.drawText(next, c, Justification::centredLeft);
@@ -584,7 +600,7 @@ private:
                             : Colour(dark ? 0xffb7df95 : 0xff326124);
     g.setColour(colours.ink);
     g.setFont(FontOptions(15.0f));
-    drawColumns(g, { 0, 0, width, height }, row.name(), row.result(), policy(row.path), nextColour);
+    drawColumns(g, { 0, 0, width, height }, row.name(), row.result(), policy(row.path), nextColour, row.count);
   }
 
   Component* refreshComponentForRow(int index, bool, Component* existing) override

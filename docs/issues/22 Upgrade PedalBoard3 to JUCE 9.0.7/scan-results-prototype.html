@@ -97,6 +97,7 @@
     #scan th:first-child, #scan td:first-child {
       width: 35%; text-align: left; overflow-wrap: anywhere;
     }
+    #scan .bundle-count { color: var(--muted); font-size: 0.82em; white-space: nowrap }
     #scan td:last-child { text-align: center }
     #scan td:nth-child(2), #scan td:nth-child(3) { min-width: 130px }
     #scan th:last-child { width: 215px }
@@ -422,11 +423,11 @@
         .replace(/^WaveShell.*/, 'WaveShell'),
       excluded: false
     })).reverse();
-    const shell = {
-      name: 'WaveShell1-VST3 14.0_x64.vst3', file: 'WaveShell1-VST3 14.0_x64.vst3',
-      group: 'WaveShell', count: 18, excluded: false
-    };
-    files.unshift(shell, ...['Studio Delay', 'Room EQ'].map(name => ({
+    const shells = [['14.12', 484], ['14.25', 4]].map(([version, count]) => {
+      const file = 'WaveShell1-VST3 ' + version + '_x64.vst3';
+      return { name: file, file, group: 'WaveShell', count, excluded: false, issue: 'Up to date' };
+    });
+    files.unshift(...shells, ...['Studio Delay', 'Room EQ'].map(name => ({
       name, file: 'Demo' + String.fromCharCode(92) + name + '.vst3',
       group: 'Demo', count: 1, excluded: false
     })));
@@ -510,7 +511,7 @@
       const path = document.createElement('strong');
       path.textContent = root + f.file;
       const hint = document.createElement('p');
-      hint.textContent = f === shell ? 'This WaveShell supplies 18 plug-ins. Excluding it affects all 18. Use BL to hide individual effects from the picker.'
+      hint.textContent = f.count > 1 ? 'Exclusion would apply to all ' + f.count + ' plug-ins in this bundle.'
         : f.count ? 'Available on your boards. Excluding it skips future update checks.'
         : f.blocked ? 'PedalBoard rejected the plug-in details. A successful retry clears the automatic block.'
         : 'The scanner returned zero plug-ins. Exclude this path if you want to skip it next time.';
@@ -547,7 +548,14 @@
         const row = body.insertRow();
         row.dataset.file = f.file;
         row.tabIndex = 0;
-        row.insertCell().textContent = f.name;
+        const name = row.insertCell();
+        name.textContent = f.name;
+        if (f.count > 1) {
+          const count = document.createElement('span');
+          count.className = 'bundle-count';
+          count.textContent = '(' + f.count + ')';
+          name.append('\u00a0', count);
+        }
         row.insertCell().textContent = result(f);
         const state = row.insertCell();
         state.textContent = policy(f);
@@ -625,11 +633,13 @@
       const items = [...selected];
       const additions = items.filter(f => !f.excluded);
       const restored = items.length - additions.length;
+      const bundles = additions.filter(f => f.count > 1);
+      const bundleInfo = bundles.map(f => f.name + ' provides ' + f.count + ' plug-ins. ').join('');
       if (!additions.length) return change(items);
       if (restored) {
         show('Apply changes to ' + items.length + ' scan entries?',
           'Exclude ' + additions.length + ' and restore ' + restored + '. '
-          + (items.includes(shell) ? 'This WaveShell change affects all 18 plug-ins. ' : '')
+          + bundleInfo
           + 'Restoring an auto-blocked entry keeps the block until a retry succeeds.',
           items, 'Apply changes', () => change(items));
         return;
@@ -641,14 +651,14 @@
           items, 'Move to Exclusions', () => change(items));
         return;
       }
-      const shared = selected.has(shell);
+      const shared = bundles.length > 0;
       const onlyShell = shared && items.length === 1;
-      const question = onlyShell ? 'Exclude all 18 plug-ins in this WaveShell from future scans?'
+      const question = onlyShell ? 'Exclude all ' + bundles[0].count + ' plug-ins in this WaveShell from future scans?'
         : 'Exclude ' + items.length + ' selected ' + (items.length === 1 ? 'item' : 'items') + ' from future scans?';
       const info = onlyShell ? 'You can still use them on your boards. PedalBoard will skip this WaveShell when checking for updates.'
-        : (shared ? 'This includes all 18 plug-ins in WaveShell 14.0. ' : '')
+        : bundleInfo
           + 'Existing boards keep working. You can include them again under Available Plugins → Exclusions…';
-      show(question, info, items, onlyShell ? 'Exclude all 18' : 'Exclude ' + items.length,
+      show(question, info, items, onlyShell ? 'Exclude all ' + bundles[0].count : 'Exclude ' + items.length,
         () => change(items));
     };
     el('undo').onclick = () => {
@@ -663,7 +673,7 @@
       if (!item) return;
       const hint = item.excluded ? 'You can try it once and keep it excluded from future scans.'
         : item.blocked ? 'If the scan succeeds, PedalBoard will lift the automatic block.'
-        : item === shell ? 'This checks all 18 plug-ins in the WaveShell for updates.'
+        : item.count > 1 ? 'This checks all ' + item.count + ' plug-ins in the WaveShell for updates.'
         : item.count ? 'PedalBoard will check this plug-in for updates.'
         : 'If PedalBoard recognizes it this time, it will appear in Available Plugins.';
       show('Retry ' + item.name + '?', hint, [], 'Retry', () => {
@@ -715,7 +725,7 @@
         path.textContent = root + f.file;
         const help = document.createElement('p');
         const item = files.find(item => item.file === f.file);
-        help.textContent = item === shell ? 'This WaveShell supplies 18 plug-ins. BL affects only the selected effect.'
+        help.textContent = item.count > 1 ? 'This WaveShell supplies ' + item.count + ' plug-ins. BL affects only the selected effect.'
           : 'Use BL to hide this plug-in from the picker.';
         info.append(path, help);
         const action = el('libraryAction');
