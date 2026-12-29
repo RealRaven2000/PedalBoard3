@@ -32,6 +32,10 @@ BranchesLAF::BranchesLAF()
 void BranchesLAF::refreshThemeColours()
 {
   auto& colours = ColourScheme::getInstance().colours;
+  const auto tip = colours["Tooltip Background"];
+  setColour(TooltipWindow::backgroundColourId, tip);
+  setColour(TooltipWindow::textColourId, tip.contrasting());
+  setColour(TooltipWindow::outlineColourId, tip.contrasting(0.45f));
   const auto background = colours[L"Window Background"];
   const auto text = colours[L"Text Colour"];
   const auto selection = colours[L"Menu Selection Colour"];

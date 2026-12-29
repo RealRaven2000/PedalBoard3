@@ -121,16 +121,44 @@ int JuceHelperStuff::showModalDialog(const String& dialogTitle,
 									 const Colour& backgroundColour,
 									 bool escapeKeyTriggersCloseButton,
 									 bool shouldBeResizable,
-									 bool useBottomRightCornerResizer)
+									 bool useBottomRightCornerResizer,
+                   const String& boundsKey)
 {
 	TempDialogWindow dw (dialogTitle, contentComponent, componentToCentreAround,
                          backgroundColour, escapeKeyTriggersCloseButton,
                          shouldBeResizable, useBottomRightCornerResizer);
 	dw.setUsingNativeTitleBar(true);
+  if (shouldBeResizable)
+    useSoftwareRendererForResize(dw);
 	dw.getPeer()->setIcon(ImageCache::getFromMemory(Images::icon512_png,
 													Images::icon512_pngSize));
 
+  if (boundsKey.isEmpty() || componentToCentreAround == nullptr)
     return dw.runModalLoop();
+
+  auto* settings = PropertiesSingleton::getInstance().getUserSettings();
+  const auto saved = Rectangle<int>::fromString(settings->getValue(boundsKey));
+  if (!saved.isEmpty())
+    restoreWindowBounds(dw, *componentToCentreAround, saved, true);
+  else if (const auto* display = Desktop::getInstance().getDisplays().getDisplayForRect(
+             componentToCentreAround->getScreenBounds()))
+  {
+    auto area = display->userBounds.getLargestIntegerWithin();
+    if (const auto frame = dw.getPeer()->getFrameSizeIfPresent())
+      frame->subtractFrom(area);
+    else
+      area.removeFromTop(36);
+
+    const int top = componentToCentreAround->getScreenY() + 40;
+    if (top > area.getY() && top + 320 <= area.getBottom())
+      area.removeFromTop(top - area.getY());
+
+    dw.setBounds(area.withSizeKeepingCentre(dw.getWidth(), dw.getHeight()).constrainedWithin(area));
+  }
+
+  const int result = dw.runModalLoop();
+  settings->setValue(boundsKey, dw.getBounds().toString());
+  return result;
 }
 
 //------------------------------------------------------------------------------
@@ -150,6 +178,9 @@ void JuceHelperStuff::showNonModalDialog(const String& dialogTitle,
 	dw->setUsingNativeTitleBar(true);
 
 	dw->addToDesktop();
+  if (shouldBeResizable)
+    useSoftwareRendererForResize(*dw);
+
   if (boundsKey.isNotEmpty())
   {
     auto* settings = PropertiesSingleton::getInstance().getUserSettings();

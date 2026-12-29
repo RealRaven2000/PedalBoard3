@@ -1833,13 +1833,13 @@ bool MainPanel::perform(const InvocationInfo &info)
 												 field->getMidiManager(),
 												 field->getOscManager());
 
-				editor.setSize(414, 524);
 				JuceHelperStuff::showModalDialog("Application Mappings",
 												 &editor,
 												 this,
 												 ColourScheme::getInstance().colours[L"Window Background"],
 												 false,
-												 true);
+												 true, false,
+                         "applicationMappingsBounds");
 			}
 			break;
 		case HelpAbout:

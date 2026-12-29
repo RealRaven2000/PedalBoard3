@@ -27,6 +27,7 @@
 #include "OscMappingManager.h"
 #include "JuceHelperStuff.h"
 #include "ColourScheme.h"
+#include "PropertiesSingleton.h"
 #include "Vectors.h"
 
 class OscMappingManager;
@@ -55,6 +56,65 @@ class ApplicationMappingsEditor : public Component,
 
 	juce_UseDebuggingNewOperator
   private:
+  class MappingButton final : public TextButton
+  {
+  public:
+    explicit MappingButton(const String& label, bool isAdd = false)
+      : TextButton(label), add(isAdd) {}
+
+    void paintButton(Graphics& g, bool hover, bool down) override
+    {
+      const auto p = ColourScheme::getInstance().getDialogPalette();
+      const auto bounds = getLocalBounds().toFloat().reduced(0.5f);
+      const bool active = hover || down || hasKeyboardFocus(true);
+      if (!add || active)
+      {
+        g.setColour(down ? p.selection : active ? p.field.interpolatedWith(p.focus, 0.13f) : p.field);
+        g.fillRoundedRectangle(bounds, 4.0f);
+        g.setColour(active ? p.focus : p.border);
+        g.drawRoundedRectangle(bounds, 4.0f, 1.0f);
+      }
+
+      g.setColour(p.ink);
+      if (add)
+      {
+        const auto centre = bounds.getCentre();
+        g.fillRect(Rectangle<float>(16, 3).withCentre(centre));
+        g.fillRect(Rectangle<float>(3, 16).withCentre(centre));
+      }
+      else
+      {
+        g.setFont(14.0f);
+        g.drawFittedText(getButtonText(), getLocalBounds().reduced(4, 0), Justification::centred, 1);
+      }
+    }
+
+  private:
+    bool add;
+  };
+
+  void traceTree(const String& stage) const;
+  bool firstPaint = true;
+
+  struct MappingTheme final : LookAndFeel_V4
+  {
+    void drawTreeviewPlusMinusBox(Graphics& g, const Rectangle<float>& area,
+                                  Colour, bool open, bool hover) override
+    {
+      const auto p = ::ColourScheme::getInstance().getDialogPalette();
+      const auto box = area.withSizeKeepingCentre(13.0f, 13.0f).toNearestInt();
+      g.setColour(hover ? p.selection : p.field);
+      g.fillRect(box);
+      g.setColour(hover ? p.focus : p.accent);
+      g.drawRect(box);
+      g.setColour(p.ink);
+      g.fillRect(box.getCentreX() - 4, box.getCentreY(), 9, 1);
+      if (!open)
+        g.fillRect(box.getCentreX(), box.getCentreY() - 4, 1, 9);
+    }
+  };
+
+  MappingTheme dialogTheme;
 	///	The app's ApplicationCommandManager.
 	ApplicationCommandManager *appManager;
 	///	The app's MidiMappingManager.
@@ -85,7 +145,7 @@ class ApplicationMappingsEditor : public Component,
 		midiManager(midi),
 		oscManager(osc)
 		{
-			
+
 		};
 		///	Destructor.
 		~MappingItem() {};
@@ -94,9 +154,11 @@ class ApplicationMappingsEditor : public Component,
 		bool mightContainSubItems() {return false;};
 
 		///	Draws the item.
-		void paintItem(Graphics &g, int width, int height)
+		int getItemHeight() const override { return 32; }
+
+    void paintItem(Graphics &g, int width, int height)
 		{
-			g.setColour(ColourScheme::getInstance().colours[L"Text Colour"]);
+			g.setColour(ColourScheme::getInstance().getDialogPalette().ink);
 			g.setFont(14.0f);
 			g.drawText(name, 0, 0, width, height, Justification::centredLeft, false);
 		};
@@ -137,14 +199,7 @@ class ApplicationMappingsEditor : public Component,
 			{
 				int i;
 
-				//Setup the addMapping button.
-				std::unique_ptr<Drawable> addImage(JuceHelperStuff::loadSVGFromMemory(Vectors::addmappingbutton_svg,
-																					Vectors::addmappingbutton_svgSize));
-				std::unique_ptr<Drawable> addImageOver(JuceHelperStuff::loadSVGFromMemory(Vectors::addmappingbuttonover_svg,
-																						Vectors::addmappingbuttonover_svgSize));
-				addMapping = new DrawableButton(L"Add Mapping Buttton",
-												DrawableButton::ImageFitted);
-				addMapping->setImages(addImage.get(), addImageOver.get());
+				addMapping = new MappingButton("Add mapping", true);
 				addMapping->addListener(this);
 				addAndMakeVisible(addMapping);
 
@@ -154,7 +209,7 @@ class ApplicationMappingsEditor : public Component,
 				//KeyPresses.
 				for(i=0;i<keyMappings.size();++i)
 				{
-					TextButton *tempB = new TextButton(keyMappings[i].getTextDescription());
+					TextButton *tempB = new MappingButton(keyMappings[i].getTextDescription());
 					tempB->getProperties().set("type", L"KeyPress");
 					tempB->addListener(this);
 					mappingButtons.add(tempB);
@@ -169,7 +224,7 @@ class ApplicationMappingsEditor : public Component,
 						String tempstr;
 
 						tempstr << "MIDI CC: " << midiManager->getAppMapping(i)->getCc();
-						TextButton *tempB = new TextButton(tempstr);
+						TextButton *tempB = new MappingButton(tempstr);
 						tempB->getProperties().set("type", L"MIDI CC");
 						tempB->addListener(this);
 						mappingButtons.add(tempB);
@@ -182,7 +237,7 @@ class ApplicationMappingsEditor : public Component,
 				{
 					if(oscManager->getAppMapping(i)->getId() == id)
 					{
-						TextButton *tempB = new TextButton(oscManager->getAppMapping(i)->getAddress());
+						TextButton *tempB = new MappingButton(oscManager->getAppMapping(i)->getAddress());
 						tempB->getProperties().set("type", L"OSC");
 						tempB->addListener(this);
 						mappingButtons.add(tempB);
@@ -199,23 +254,16 @@ class ApplicationMappingsEditor : public Component,
 			///	So the buttons get re-positioned correctly.
 			void resized()
 			{
-				int i;
-				const int buttonWidth = 90;
-				const int addMappingX = getWidth()-getHeight();
-
-				addMapping->setBounds(addMappingX,
-									  0,
-									  getHeight(),
-									  getHeight());
-
-				for(i=0;i<mappingButtons.size();++i)
-				{
-					mappingButtons[i]->setBounds(addMappingX-((i+1)*(buttonWidth+2)),
-												 0,
-												 buttonWidth,
-												 getHeight());
-				}
-			};
+				auto area = getLocalBounds().reduced(0, 2);
+        addMapping->setBounds(area.removeFromRight(28).withSizeKeepingCentre(28, 28));
+        area.removeFromRight(10);
+        for (auto* button : mappingButtons)
+        {
+          const int width = jmax(110, GlyphArrangement::getStringWidthInt(Font(14.0f), button->getButtonText()) + 24);
+          button->setBounds(area.removeFromRight(width).withSizeKeepingCentre(width, 27));
+          area.removeFromRight(6);
+        }
+      };
 
 			///	So we can respond to any button clicks.
 			void buttonClicked(Button *button)
@@ -248,7 +296,7 @@ class ApplicationMappingsEditor : public Component,
 
 									keyMappings->addKeyPress(id, tempKeyPress);
 
-									TextButton *tempB = new TextButton(tempKeyPress.getTextDescription());
+									TextButton *tempB = new MappingButton(tempKeyPress.getTextDescription());
 									tempB->getProperties().set("type", "KeyPress");
 									tempB->addListener(this);
 									mappingButtons.add(tempB);
@@ -281,7 +329,7 @@ class ApplicationMappingsEditor : public Component,
 																					 id);
 										midiManager->registerAppMapping(mapping);
 										tempstr << "MIDI CC: " << index-2;
-										TextButton *tempB = new TextButton(tempstr);
+										TextButton *tempB = new MappingButton(tempstr);
 										tempB->getProperties().set("type", "MIDI CC");
 										tempB->addListener(this);
 										mappingButtons.add(tempB);
@@ -321,7 +369,7 @@ class ApplicationMappingsEditor : public Component,
 																				   param,
 																				   id);
 										oscManager->registerAppMapping(mapping);
-										TextButton *tempB = new TextButton(tempstr);
+										TextButton *tempB = new MappingButton(tempstr);
 										tempB->getProperties().set("type", "OSC");
 										tempB->addListener(this);
 										mappingButtons.add(tempB);
@@ -436,7 +484,7 @@ class ApplicationMappingsEditor : public Component,
 			OscMappingManager *oscManager;
 
 			///	The add mapping button.
-			DrawableButton *addMapping;
+			MappingButton *addMapping;
 			///	The various individual mapping buttons.
 			Array<TextButton *> mappingButtons;
 
@@ -459,10 +507,12 @@ class ApplicationMappingsEditor : public Component,
 		oscManager(osc)
 		{
 			setLinesDrawnForSubItems(true);
-			setOpen(true);
+
 		};
 		///	Destructor.
 		~CategoryItem() {};
+
+    String getUniqueName() const override { return name; }
 
 		///	Returns true, obviously.
 		bool mightContainSubItems() {return true;};
@@ -470,9 +520,9 @@ class ApplicationMappingsEditor : public Component,
 		///	Adds all the sub-items (mappings in this category).
 		void itemOpennessChanged(bool isNowOpen)
 		{
-			clearSubItems();
-			//We only need to add the mappings once.
-			//if(getNumSubItems() == 0)
+
+      clearSubItems();
+      if (isNowOpen)
 			{
 				int i;
 				const Array<CommandID> commands = appManager->getCommandsInCategory(name);
@@ -489,9 +539,11 @@ class ApplicationMappingsEditor : public Component,
 		};
 
 		///	Draws the item.
-		void paintItem(Graphics &g, int width, int height)
+		int getItemHeight() const override { return 32; }
+
+    void paintItem(Graphics &g, int width, int height)
 		{
-			g.setColour(ColourScheme::getInstance().colours[L"Text Colour"]);
+			g.setColour(ColourScheme::getInstance().getDialogPalette().ink);
 			g.setFont(Font(16.0f, Font::bold));
 			g.drawText(name, 0, 0, width, height, Justification::centredLeft, false);
 		};
@@ -525,26 +577,18 @@ class ApplicationMappingsEditor : public Component,
 
 		///	Returns true, obviously.
 		bool mightContainSubItems() {return true;};
+    void populate()
+    {
+      auto* settings = PropertiesSingleton::getInstance().getUserSettings();
+      for (const auto& name : appManager->getCommandCategories())
+      {
+        auto* category = new CategoryItem(name, appManager, midiManager, oscManager);
+        addSubItem(category);
+        category->setOpen(settings->getBoolValue("applicationMappings.open." + name, true));
+      }
+    }
 
-		///	Adds all the sub-items (mapping categories).
-		void itemOpennessChanged(bool isNowOpen)
-		{
-			//We only need to add the categories once.
-			if(getNumSubItems() == 0)
-			{
-				int i;
-				StringArray categories = appManager->getCommandCategories();
-
-				for(i=0;i<categories.size();++i)
-				{
-					addSubItem(new CategoryItem(categories[i],
-												appManager,
-												midiManager,
-												oscManager));
-				}
-			}
-		};
-	  private:
+    private:
 		///	The app's ApplicationCommandManager.
 		ApplicationCommandManager *appManager;
 		///	The app's MidiMappingManager.

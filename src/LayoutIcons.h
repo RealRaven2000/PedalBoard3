@@ -13,7 +13,7 @@ namespace LayoutIcons
   constexpr const char* svg[] = {
     R"svg(<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="#00e2e8">
   <g>
-    <rect x="2" y="2" width="2" height="20"/><rect fill="white" x="4" y="4" width="16" height="4"/><rect fill="white" x="4" y="10" width="9" height="4"/><rect fill="white" x="4" y="16" width="13" height="4"/>
+    <rect x="2" y="2" width="2" height="20"/><rect fill="white" x="6" y="4" width="16" height="4"/><rect fill="white" x="6" y="10" width="9" height="4"/><rect fill="white" x="6" y="16" width="13" height="4"/>
   </g>
 </svg>)svg",
     R"svg(<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="#00e2e8">
@@ -23,12 +23,12 @@ namespace LayoutIcons
 </svg>)svg",
     R"svg(<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="#00e2e8">
   <g>
-    <rect x="20" y="2" width="2" height="20"/><rect fill="white" x="4" y="4" width="16" height="4"/><rect fill="white" x="11" y="10" width="9" height="4"/><rect fill="white" x="7" y="16" width="13" height="4"/>
+    <rect x="20" y="2" width="2" height="20"/><rect fill="white" x="2" y="4" width="16" height="4"/><rect fill="white" x="9" y="10" width="9" height="4"/><rect fill="white" x="5" y="16" width="13" height="4"/>
   </g>
 </svg>)svg",
     R"svg(<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="#00e2e8">
   <g transform="matrix(0 1 1 0 0 0)">
-    <rect x="2" y="2" width="2" height="20"/><rect fill="white" x="4" y="4" width="16" height="4"/><rect fill="white" x="4" y="10" width="9" height="4"/><rect fill="white" x="4" y="16" width="13" height="4"/>
+    <rect x="2" y="2" width="2" height="20"/><rect fill="white" x="6" y="4" width="16" height="4"/><rect fill="white" x="6" y="10" width="9" height="4"/><rect fill="white" x="6" y="16" width="13" height="4"/>
   </g>
 </svg>)svg",
     R"svg(<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="#00e2e8">
@@ -38,7 +38,7 @@ namespace LayoutIcons
 </svg>)svg",
     R"svg(<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="#00e2e8">
   <g transform="matrix(0 1 1 0 0 0)">
-    <rect x="20" y="2" width="2" height="20"/><rect fill="white" x="4" y="4" width="16" height="4"/><rect fill="white" x="11" y="10" width="9" height="4"/><rect fill="white" x="7" y="16" width="13" height="4"/>
+    <rect x="20" y="2" width="2" height="20"/><rect fill="white" x="2" y="4" width="16" height="4"/><rect fill="white" x="9" y="10" width="9" height="4"/><rect fill="white" x="5" y="16" width="13" height="4"/>
   </g>
 </svg>)svg",
     R"svg(<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="#00e2e8">

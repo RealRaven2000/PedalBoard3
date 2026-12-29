@@ -30,6 +30,15 @@ class BranchesLAF : public AlertTheme<LookAndFeel_V2>
 	///	Constructor.
 	BranchesLAF();
   void refreshThemeColours();
+  Rectangle<int> getTooltipBounds(const String& text, Point<int> cursor,
+                                  Rectangle<int> area) override
+  {
+    auto bounds = LookAndFeel_V2::getTooltipBounds(text, cursor, area);
+    const int below = cursor.y + 26;
+    const int above = cursor.y - bounds.getHeight() - 12;
+    return bounds.withY(below + bounds.getHeight() <= area.getBottom() ? below : above)
+                 .constrainedWithin(area);
+  }
 	///	Destructor.
 	~BranchesLAF();
 

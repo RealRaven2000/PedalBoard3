@@ -19,6 +19,7 @@
 //	----------------------------------------------------------------------------
 
 #include "ApplicationMappingsEditor.h"
+#include "LogFile.h"
 #include "MidiMappingManager.h"
 #include "OscMappingManager.h"
 
@@ -30,39 +31,76 @@ appManager(app),
 midiManager(midi),
 oscManager(osc)
 {
-	mappingsTree = new TreeView();
-	mappingsTree->setRootItem(new RootItem(app, midi, osc));
+  const auto p = ColourScheme::getInstance().getDialogPalette();
+  dialogTheme.setColour(TreeView::backgroundColourId, p.face);
+  dialogTheme.setColour(TreeView::linesColourId, p.border);
+  dialogTheme.setColour(TreeView::dragAndDropIndicatorColourId, p.focus);
+  dialogTheme.setColour(ScrollBar::thumbColourId, p.scrollThumbActive);
+  dialogTheme.setColour(ScrollBar::backgroundColourId, p.scrollTrack);
+  setLookAndFeel(&dialogTheme);
+  mappingsTree = new TreeView();
 	mappingsTree->setRootItemVisible(false);
-	mappingsTree->setSize(400, 430);
+  auto* root = new RootItem(app, midi, osc);
+  mappingsTree->setRootItem(root);
+  root->populate();
 	addAndMakeVisible(mappingsTree);
 
-	resetButton = new TextButton(L"Reset to defaults");
+  resetButton = new MappingButton("Reset to defaults");
 	resetButton->setBounds(298, 444, 110, 24);
 	resetButton->addListener(this);
 	addAndMakeVisible(resetButton);
 
-	setSize(400, 524);
+  setSize(680, 600);
+  traceTree("created");
+}
+
+void ApplicationMappingsEditor::traceTree(const String& stage) const
+{
+  const auto* root = mappingsTree->getRootItem();
+  String line;
+  line << "[Application Mappings] " << stage
+       << " categories=" << root->getNumSubItems()
+       << " rows=" << mappingsTree->getNumRowsInTree()
+       << " tree=" << mappingsTree->getBounds().toString()
+       << " showing=" << (mappingsTree->isShowing() ? "yes" : "no");
+  LogFile::getInstance().logEvent("Pedalboard", line);
+  Logger::outputDebugString(line);
 }
 
 //------------------------------------------------------------------------------
 ApplicationMappingsEditor::~ApplicationMappingsEditor()
 {
-	mappingsTree->deleteRootItem();
+	auto* root = mappingsTree->getRootItem();
+  auto* settings = PropertiesSingleton::getInstance().getUserSettings();
+  for (int i = 0; i < root->getNumSubItems(); ++i)
+  {
+    auto* category = root->getSubItem(i);
+    settings->setValue("applicationMappings.open." + category->getUniqueName(), category->isOpen());
+  }
+  mappingsTree->deleteRootItem();
 	deleteAllChildren();
+  setLookAndFeel(nullptr);
 }
 
 //------------------------------------------------------------------------------
 void ApplicationMappingsEditor::paint(Graphics& g)
 {
-	g.fillAll(ColourScheme::getInstance().colours[L"Window Background"]);
+  if (firstPaint)
+  {
+    firstPaint = false;
+    traceTree("first paint");
+  }
+  const auto p = ColourScheme::getInstance().getDialogPalette();
+  g.fillAll(p.face);
+  g.setColour(p.line);
+  g.drawHorizontalLine(getHeight() - 54, 0.0f, (float) getWidth());
 }
 
 //------------------------------------------------------------------------------
 void ApplicationMappingsEditor::resized()
 {
-	mappingsTree->setSize(getWidth(), getHeight()-28);
-
-	resetButton->setTopLeftPosition((getWidth()-112), (getHeight()-26));
+  mappingsTree->setBounds(10, 4, getWidth() - 14, getHeight() - 58);
+  resetButton->setBounds(getWidth() - 150, getHeight() - 43, 136, 33);
 }
 
 //------------------------------------------------------------------------------
@@ -82,8 +120,9 @@ void ApplicationMappingsEditor::buttonClicked(Button *button)
 
 		for(i=0;i<mappingsTree->getRootItem()->getNumSubItems();++i)
 		{
-			mappingsTree->getRootItem()->getSubItem(i)->setOpen(false);
-			mappingsTree->getRootItem()->getSubItem(i)->setOpen(true);
+			auto* category = mappingsTree->getRootItem()->getSubItem(i);
+      if (category->isOpen())
+        category->itemOpennessChanged(true);
 		}
 	}
 }

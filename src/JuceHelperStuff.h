@@ -55,7 +55,8 @@ int showModalDialog(const String& dialogTitle,
 					const Colour& backgroundColour,
 					bool escapeKeyTriggersCloseButton,
 					bool shouldBeResizable = false,
-					bool useBottomRightCornerResizer = false);
+					bool useBottomRightCornerResizer = false,
+          const String& boundsKey = {});
 
 ///	Helper method to create a native window with the proper icon.
 void showNonModalDialog(const String& dialogTitle,

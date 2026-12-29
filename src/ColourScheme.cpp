@@ -25,6 +25,8 @@ using namespace std;
 namespace
 {
   constexpr auto dialogFaceKey = "Dialog Face";
+  constexpr auto tooltipKey = "Tooltip Background";
+  const Colour defaultTooltip { 0xfffffce0 };
   constexpr auto pluginTitleKey = "Plugin Title Colour";
 }
 
@@ -103,6 +105,7 @@ void ColourScheme::loadPreset(const String& name)
 			{
         // Older presets have no Dialog Face. Use the original light blue default.
         colours[dialogFaceKey] = DialogPalette{}.face;
+        colours[tooltipKey] = defaultTooltip;
         colours.erase(pluginTitleKey);
 				forEachXmlChildElement(*rootXml, colour)
 				{
@@ -172,6 +175,7 @@ bool ColourScheme::doesColoursMatchPreset(const String& name)
 			if(rootXml->hasTagName("Pedalboard2ColourScheme"))
 			{
         bool hasDialogFace = false;
+        bool hasTooltip = false;
         bool hasPluginTitle = false;
 				forEachXmlChildElement(*rootXml, colour)
 				{
@@ -184,6 +188,8 @@ bool ColourScheme::doesColoursMatchPreset(const String& name)
 						value = colour->getStringAttribute("value", "FFFFFFFF");
             if (colName == dialogFaceKey)
               hasDialogFace = true;
+            if (colName == tooltipKey)
+              hasTooltip = true;
             if (colName == pluginTitleKey)
               hasPluginTitle = true;
 
@@ -195,6 +201,8 @@ bool ColourScheme::doesColoursMatchPreset(const String& name)
 					}
 				}
         if (!hasDialogFace && colours[dialogFaceKey] != DialogPalette{}.face)
+          retval = false;
+        if (!hasTooltip && colours[tooltipKey] != defaultTooltip)
           retval = false;
         if (!hasPluginTitle && colours[pluginTitleKey] != colours[L"Text Colour"])
           retval = false;
@@ -211,6 +219,7 @@ bool ColourScheme::doesColoursMatchPreset(const String& name)
 //------------------------------------------------------------------------------
 ColourScheme::ColourScheme()
 {
+  colours[tooltipKey] = defaultTooltip;
   colours[dialogFaceKey] = DialogPalette{}.face;
 	File defaultFile = JuceHelperStuff::getAppDataFolder().getChildFile("default.colourscheme");
 
