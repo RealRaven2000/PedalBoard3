@@ -1293,7 +1293,17 @@ public:
             bufferSizes.addUsingDefaultSort (defaultBufferSize);
 
             if (deviceMode == WASAPIDeviceMode::shared)
+            {
+                // PedalBoard: keep the endpoint default above and offer a shorter version
+                // of the JUCE 6 list. Include the minimum, common powers of two and
+                // multiples of the default (e.g. 960 and 1440 at 48 kHz with a 10 ms period).
+                for (const int size : { minBufferSize, 256, 512, 1024, 2048,
+                                        defaultBufferSize * 2, defaultBufferSize * 3 })
+                    if (size > 0 && size >= minBufferSize && size <= 2048 && ! bufferSizes.contains (size))
+                        bufferSizes.addUsingDefaultSort (size);
+
                 return true;
+            }
 
             if (minBufferSize != defaultBufferSize)
                 bufferSizes.addUsingDefaultSort (minBufferSize);
@@ -1396,12 +1406,9 @@ public:
             if (bufferSizeSamples <= 0)
                 return defaultBufferSize;
 
-            if (deviceMode == WASAPIDeviceMode::shared)
-            {
-                // In shared mode, the wakeup period is decided by the driver, frequently around 10ms
-                return defaultBufferSize;
-            }
-
+            // PedalBoard: honour the selected callback block size in shared mode too.
+            // WASAPI still uses the engine period. copyBuffers can split a large block
+            // across writes, and several small callbacks may run during one wakeup.
             return jmax (bufferSizeSamples, minBufferSize);
         });
 
