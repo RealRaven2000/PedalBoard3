@@ -24,6 +24,52 @@
 using namespace std;
 
 //------------------------------------------------------------------------------
+namespace
+{
+  constexpr int tipMargin = 8;
+  constexpr int tipPadX = 10;
+  constexpr int tipPadY = 5;
+
+  TextLayout layoutTip(const String& text, Colour ink, int availableWidth)
+  {
+    AttributedString label;
+    label.setJustification(Justification::centred);
+    label.append(text, Font(FontOptions("Segoe UI", "Semibold", 14.0f)), ink);
+    TextLayout layout;
+    layout.createLayout(label, (float) jlimit(1, 420, availableWidth));
+    return layout;
+  }
+}
+
+Rectangle<int> BranchesLAF::getTooltipBounds(const String& text, Point<int> cursor,
+                                             Rectangle<int> area)
+{
+  const int padding = 2 * (tipMargin + tipPadX);
+  const auto layout = layoutTip(text, Colours::black, area.getWidth() - padding);
+  const int width = static_cast<int>(std::ceil(layout.getWidth())) + padding;
+  const int height = static_cast<int>(std::ceil(layout.getHeight())) + 2 * (tipMargin + tipPadY);
+  const int below = cursor.y + 36 - tipMargin;
+  const int above = cursor.y - height - 12 + tipMargin;
+  return Rectangle<int>(cursor.x + 10 - tipMargin,
+                        below + height <= area.getBottom() ? below : above,
+                        width, height).constrainedWithin(area);
+}
+
+void BranchesLAF::drawTooltip(Graphics& g, const String& text, int width, int height)
+{
+  const auto box = Rectangle<float>((float) width, (float) height).reduced(tipMargin);
+  Path shape;
+  shape.addRoundedRectangle(box.reduced(0.5f), 4.0f);
+  DropShadow(Colour(0x38183441), 7, { 0, 3 }).drawForPath(g, shape);
+  g.setColour(findColour(TooltipWindow::backgroundColourId));
+  g.fillPath(shape);
+  g.setColour(findColour(TooltipWindow::outlineColourId));
+  g.strokePath(shape, PathStrokeType(1.0f));
+  const auto content = box.reduced(tipPadX, tipPadY);
+  layoutTip(text, findColour(TooltipWindow::textColourId), (int) content.getWidth())
+    .draw(g, content);
+}
+
 BranchesLAF::BranchesLAF()
 {
   refreshThemeColours();
@@ -34,8 +80,9 @@ void BranchesLAF::refreshThemeColours()
   auto& colours = ColourScheme::getInstance().colours;
   const auto tip = colours["Tooltip Background"];
   setColour(TooltipWindow::backgroundColourId, tip);
-  setColour(TooltipWindow::textColourId, tip.contrasting());
-  setColour(TooltipWindow::outlineColourId, tip.contrasting(0.45f));
+  const auto ink = tip.getPerceivedBrightness() > 0.5f ? Colour(0xff142732) : Colours::white;
+  setColour(TooltipWindow::textColourId, ink);
+  setColour(TooltipWindow::outlineColourId, tip.interpolatedWith(ink, 0.48f));
   const auto background = colours[L"Window Background"];
   const auto text = colours[L"Text Colour"];
   const auto selection = colours[L"Menu Selection Colour"];

@@ -224,7 +224,18 @@ private:
 	///	Our copy of the commandManager.
 	ApplicationCommandManager *commandManager;
 	///	Used to display tooltips.
-	TooltipWindow tooltips;
+  struct BoardTooltip final : TooltipWindow
+  {
+    BoardTooltip() { setOpaque(false); }
+
+    ComponentPeer* createNewPeer(const DesktopWindowOptions& options) override
+    {
+      // The rounded tooltip paints its own shadow inside transparent margins.
+      return TooltipWindow::createNewPeer(options.withStyleFlags(
+        options.getStyleFlags() & ~ComponentPeer::windowHasDropShadow));
+    }
+  };
+  BoardTooltip tooltips;
 
 	///	The sound card settings.
 	AudioDeviceManager deviceManager;

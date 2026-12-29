@@ -229,9 +229,9 @@ void ColourSchemeEditor::resized()
 {
   auto area = getLocalBounds().reduced(14);
   auto toolbar = area.removeFromTop(32);
-  deleteButton->setBounds(toolbar.removeFromRight(32));
-  toolbar.removeFromRight(7);
   saveButton->setBounds(toolbar.removeFromRight(32));
+  toolbar.removeFromRight(7);
+  deleteButton->setBounds(toolbar.removeFromRight(32));
   toolbar.removeFromRight(7);
   newButton->setBounds(toolbar.removeFromRight(32));
   toolbar.removeFromRight(7);

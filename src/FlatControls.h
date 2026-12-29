@@ -71,8 +71,9 @@ public:
                           "stroke-linecap='round' stroke-linejoin='round'/>");
         break;
       case Kind::deletePreset:
-        normal = makeIcon("<path d='m6 6 12 12M18 6 6 18' fill='none' stroke='#000000' "
-                          "stroke-width='2' stroke-linecap='round'/>");
+        normal = makeIcon("<path d='M3 6H21 M9 6V3H15V6 M5 6L6 21H18L19 6 "
+                          "M10 10V17 M14 10V17' fill='none' stroke='#000000' "
+                          "stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/>");
         break;
       case Kind::tapTempo:
         normal = makeIcon("<path d='M7 3l12 9L7 21z' fill='#000000'/>");
