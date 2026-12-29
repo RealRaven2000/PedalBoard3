@@ -99,7 +99,7 @@ const String& LogFile::getLogContents(const StringArray& eventTypes,
 									  Time& eventsSince)
 {
 	int i;
-	std::map<int64, LogEvent>::iterator it;
+  std::multimap<int64, LogEvent>::iterator it;
 	Array<int> typesHash;
 
 	tempContents = String();

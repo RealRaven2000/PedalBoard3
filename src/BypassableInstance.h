@@ -118,7 +118,7 @@ class BypassableInstance : public AudioPluginInstance
 	///	Fills in the plugin's description.
 	void fillInPluginDescription(PluginDescription &description) const {plugin->fillInPluginDescription(description);};
   private:
-	static BusesProperties copyBusLayout(const AudioPluginInstance&);
+  static BusesProperties copyBusLayout(AudioPluginInstance&);
 	///	The plugin instance we're wrapping.
 	AudioPluginInstance *plugin;
 

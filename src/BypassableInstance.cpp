@@ -19,10 +19,43 @@
 //	----------------------------------------------------------------------------
 
 #include "BypassableInstance.h"
+#include "LogFile.h"
+#include <iostream>
 
-auto BypassableInstance::copyBusLayout(const AudioPluginInstance& plugin) -> BusesProperties
+namespace
+{
+  void logAudioBuses(const AudioPluginInstance& plugin, const String& stage)
+  {
+    String line = "[Audio buses] " + plugin.getName() + " " + stage
+      + " inputs=" + String(plugin.getTotalNumInputChannels())
+      + " outputs=" + String(plugin.getTotalNumOutputChannels());
+    for (const bool input : { true, false })
+      for (int i = 0; i < plugin.getBusCount(input); ++i)
+      {
+        const auto* bus = plugin.getBus(input, i);
+        line += String(input ? " in" : " out") + String(i) + "="
+          + bus->getLastEnabledLayout().getDescription()
+          + (bus->isEnabled() ? " (enabled)" : " (disabled)");
+      }
+    LogFile::getInstance().logEvent("Pedalboard", line);
+    Logger::writeToLog(line);
+    std::cout << line.toRawUTF8() << std::endl;
+  }
+}
+
+auto BypassableInstance::copyBusLayout(AudioPluginInstance& plugin) -> BusesProperties
 {
   BusesProperties layout;
+  logAudioBuses(plugin, "at wrapper creation");
+  if (plugin.getTotalNumInputChannels() == 0 && plugin.getTotalNumOutputChannels() == 0
+      && plugin.getBusCount(true) == 1 && plugin.getBusCount(false) == 1)
+  {
+    auto buses = plugin.getBusesLayout();
+    buses.inputBuses.set(0, plugin.getBus(true, 0)->getLastEnabledLayout());
+    buses.outputBuses.set(0, plugin.getBus(false, 0)->getLastEnabledLayout());
+    const bool enabled = plugin.setBusesLayout(buses);
+    logAudioBuses(plugin, enabled ? "enabled main buses" : "main buses rejected");
+  }
   for (const auto input : { true, false })
     for (int index = 0; index < plugin.getBusCount(input); ++index)
     {
@@ -70,7 +103,8 @@ void BypassableInstance::prepareToPlay(double sampleRate,
 	else
 		numChannels = plugin->getNumOutputChannels();
 
-	jassert(numChannels > 0);
+  if (numChannels == 0)
+    logAudioBuses(*plugin, "before prepareToPlay");
 
 	midiCollector.reset(sampleRate);
 
@@ -80,6 +114,7 @@ void BypassableInstance::prepareToPlay(double sampleRate,
 
 	plugin->setRateAndBufferSizeDetails(sampleRate, estimatedSamplesPerBlock);
 	plugin->prepareToPlay(sampleRate, estimatedSamplesPerBlock);
+  logAudioBuses(*plugin, "after prepareToPlay");
   refreshReportedLatency();
 }
 

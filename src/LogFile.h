@@ -94,7 +94,7 @@ class LogFile : public ChangeBroadcaster
 	bool isLogging;
 
 	///	All the events in the log file.
-	std::map<int64, LogEvent> events;
+  std::multimap<int64, LogEvent> events;
 
 	///	Used to protect events from threading issues.
 	CriticalSection critSec;
