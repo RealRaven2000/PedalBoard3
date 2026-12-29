@@ -1,7 +1,7 @@
 #pragma once
 
 #include "../JuceLibraryCode/JuceHeader.h"
-#include "BuildVersion.h"
+#include "ScannerProtocol.h"
 
 namespace ScanWorker
 {
@@ -9,7 +9,7 @@ namespace ScanWorker
   {
     using namespace juce;
     if (args.size() != 4 || args[0] != "--scan-vst3"
-        || args[1] != PEDALBOARD_PRODUCT_VERSION_TEXT
+        || args[1] != PEDALBOARD_SCANNER_PROTOCOL
         || !File::isAbsolutePath(args[2]) || !File::isAbsolutePath(args[3]))
       return 2;
 
@@ -25,7 +25,7 @@ namespace ScanWorker
     OwnedArray<PluginDescription> types;
     format.findAllTypesForFile(types, args[2]);
     XmlElement result("SCAN");
-    result.setAttribute("version", PEDALBOARD_PRODUCT_VERSION_TEXT);
+    result.setAttribute("version", PEDALBOARD_SCANNER_PROTOCOL);
     result.setAttribute("file", args[2]);
     for (const auto* type : types)
       result.addChildElement(type->createXml().release());

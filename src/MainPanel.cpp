@@ -455,7 +455,7 @@ public:
 };
 
 #include "SessionLog.h"
-#include "BuildVersion.h"
+#include "ScannerProtocol.h"
 #include "ScanResults.h"
 
 class ScanDiagnostics final : public KnownPluginList::CustomScanner
@@ -523,7 +523,7 @@ private:
     {
       write("Starting " + exe.getFileName() + " for " + path);
       return worker.start(StringArray { exe.getFullPathName(), "--scan-vst3",
-                          PEDALBOARD_PRODUCT_VERSION_TEXT, path, output.getFullPathName() }, 0);
+                          PEDALBOARD_SCANNER_PROTOCOL, path, output.getFullPathName() }, 0);
     };
     // A standalone preview can act as its own worker. Never retry a crashed
     // plug-in inside the process that owns the board.
@@ -563,7 +563,7 @@ private:
 
     const auto result = parseXML(output);
     if (result == nullptr || !result->hasTagName("SCAN")
-        || !result->compareAttribute("version", PEDALBOARD_PRODUCT_VERSION_TEXT)
+        || !result->compareAttribute("version", PEDALBOARD_SCANNER_PROTOCOL)
         || !result->compareAttribute("file", path))
       return fail("Invalid scanner response");
 

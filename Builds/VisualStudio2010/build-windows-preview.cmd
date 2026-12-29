@@ -58,7 +58,20 @@ if not exist "%ASIO_SDK_ROOT%\common\iasiodrv.h" (
 set "CL=%CL% /I"%ASIO_SDK_ROOT%\common" /DJUCE_ASIO=1 /DJUCE_PLUGINHOST_VST=0"
 "%pedalboardMSBuild%" "%~dp0Pedalboard2-amd64.vcxproj" /t:Build /p:Configuration=Release /p:Platform=x64 /p:PlatformToolset=v143 /p:TargetName=%pedalboardTarget% /p:OutDir=.\%pedalboardOutputDir%\ /p:IntDir=.\Release-amd64\diagnostic\asio-obj\ /m /v:minimal
 if errorlevel 1 exit /b 1
-"%pedalboardMSBuild%" "%~dp0Pedalboard2-amd64.vcxproj" /t:Build /p:Configuration=Release /p:Platform=x64 /p:PlatformToolset=v143 /p:TargetName=PedalBoardScanner /p:ScannerBuild=true /p:HostObjects=.\Release-amd64\diagnostic\asio-obj\ /p:OutDir=.\%pedalboardOutputDir%\ /p:IntDir=.\Release-amd64\diagnostic\scanner-obj\ /m /v:minimal
+rem Reuse the scanner across host-only builds, even when shared JUCE objects change.
+set "scannerCache=%~dp0Release-amd64\diagnostic\scanner-bin\PedalBoardScanner.exe"
+set "scannerSource=%~dp0..\..\src"
+powershell.exe -NoProfile -Command "$ErrorActionPreference = 'Stop'; if (!(Test-Path -LiteralPath $env:scannerCache)) { exit 1 }; $built = (Get-Item -LiteralPath $env:scannerCache).LastWriteTimeUtc; foreach ($name in 'PedalBoardScanner.cpp','ScanWorker.h','ScannerProtocol.h') { if ((Get-Item -LiteralPath (Join-Path $env:scannerSource $name)).LastWriteTimeUtc -gt $built) { exit 1 } }; exit 0"
+if errorlevel 1 goto buildScanner
+echo Reusing cached PedalBoardScanner.exe
+goto copyScanner
+
+:buildScanner
+"%pedalboardMSBuild%" "%~dp0Pedalboard2-amd64.vcxproj" /t:Build /p:Configuration=Release /p:Platform=x64 /p:PlatformToolset=v143 /p:TargetName=PedalBoardScanner /p:ScannerBuild=true /p:HostObjects=.\Release-amd64\diagnostic\asio-obj\ /p:OutDir=.\Release-amd64\diagnostic\scanner-bin\ /p:IntDir=.\Release-amd64\diagnostic\scanner-obj\ /m /v:minimal
+if errorlevel 1 exit /b 1
+:copyScanner
+copy /y "%~dp0Release-amd64\diagnostic\scanner-bin\PedalBoardScanner.exe" "%~dp0%pedalboardOutputDir%\" >nul
+if errorlevel 1 exit /b 1
 set "pedalboardScanner=%~dp0%pedalboardOutputDir%\PedalBoardScanner.exe"
 if errorlevel 1 exit /b 1
 
