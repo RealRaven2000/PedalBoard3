@@ -361,6 +361,38 @@ img {
   outline-offset: 4px;
 }
 
+.video-preview {
+  display: block;
+  position: relative;
+  width: 400px;
+  max-width: 100%;
+}
+
+.video-preview img,
+.video-viewer video {
+  display: block;
+  max-width: 100%;
+  height: auto;
+}
+
+.video-preview::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  width: 54px;
+  height: 54px;
+  border-radius: 50%;
+  background: rgb(10 24 38 / 78%);
+  clip-path: polygon(34% 22%, 34% 78%, 80% 50%);
+}
+
+.video-viewer video {
+  width: 800px;
+  max-height: 90vh;
+  cursor: auto;
+}
+
 .screenshot-viewer {
   width: max-content;
   max-width: 90%;

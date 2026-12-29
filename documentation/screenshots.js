@@ -15,6 +15,34 @@
 
   viewer.addEventListener("close", () => picture.removeAttribute("src"));
 
+  for (const link of document.querySelectorAll("a.video-preview")) {
+    link.setAttribute("aria-haspopup", "dialog");
+    link.addEventListener("click", event => {
+      if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+      event.preventDefault();
+      const dialog = document.createElement("dialog");
+      dialog.className = "screenshot-viewer video-viewer";
+      dialog.setAttribute("aria-label", link.getAttribute("aria-label"));
+      const video = document.createElement("video");
+      video.src = link.href;
+      video.controls = true;
+      video.playsInline = true;
+      const dismiss = close.cloneNode(true);
+      dismiss.setAttribute("aria-label", "Close video");
+      dialog.append(video, dismiss);
+      document.body.append(dialog);
+      dialog.addEventListener("click", e => {
+        if (e.target !== video) dialog.close();
+      });
+      dialog.addEventListener("close", () => {
+        video.pause();
+        dialog.remove();
+      });
+      dialog.showModal();
+      video.play().catch(() => video.focus());
+    });
+  }
+
   for (const image of document.querySelectorAll("#content img:not(.control-icon)")) {
     if (image.closest("a, button")) continue;
 
@@ -30,6 +58,8 @@
     button.addEventListener("click", () => {
       viewer.classList.toggle("screenshot", image.classList.contains("screenshot"));
       picture.src = animation || image.src;
+      if (image.dataset.zoomWidth) picture.width = Number(image.dataset.zoomWidth);
+      else picture.removeAttribute("width");
       picture.alt = image.alt;
       viewer.showModal();
       viewer.scrollTo(0, 0);
