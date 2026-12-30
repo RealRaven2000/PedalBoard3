@@ -75,7 +75,7 @@ if errorlevel 1 exit /b 1
 set "pedalboardScanner=%~dp0%pedalboardOutputDir%\PedalBoardScanner.exe"
 if errorlevel 1 exit /b 1
 
-powershell.exe -NoProfile -Command "$metadata = (Get-Item -LiteralPath $env:pedalboardExe -ErrorAction Stop).VersionInfo; if ($metadata.FileVersion -ne $env:pedalboardFileVersion -or $metadata.ProductVersion -ne $env:pedalboardProductVersion -or $metadata.IsPreRelease -ne ($env:pedalboardIsPreview -eq '1')) { throw 'The executable version does not match BuildVersion.h.' }; Compress-Archive -LiteralPath $env:pedalboardExe,$env:pedalboardScanner -DestinationPath $env:pedalboardZip -ErrorAction Stop"
+powershell.exe -NoProfile -Command "$metadata = (Get-Item -LiteralPath $env:pedalboardExe -ErrorAction Stop).VersionInfo; if ($metadata.FileVersion -ne $env:pedalboardFileVersion -or $metadata.ProductVersion -ne $env:pedalboardProductVersion -or $metadata.IsPreRelease -ne ($env:pedalboardIsPreview -eq '1')) { throw 'The executable version does not match BuildVersion.h.' }; Compress-Archive -LiteralPath $env:pedalboardExe,$env:pedalboardScanner,'%~dp0..\..\SourceSans3-OFL.txt' -DestinationPath $env:pedalboardZip -ErrorAction Stop"
 if errorlevel 1 exit /b 1
 
 echo Created "%pedalboardZip%"

@@ -136,7 +136,7 @@ private:
 		void paintItem(Graphics &g, int width, int height)
 		{
 			g.setColour(ColourScheme::getInstance().getDialogPalette().ink);
-			g.setFont(Font(16.0f, Font::bold));
+			g.setFont(ColourScheme::captionFont(20.0f));
 			g.drawText(name, 0, 0, width, height, Justification::centredLeft, false);
 		};
 	  private:

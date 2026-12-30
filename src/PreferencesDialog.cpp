@@ -283,7 +283,7 @@ PreferencesDialog::PreferencesDialog (MainPanel *panel, const String& port, cons
   for (auto* heading : { oscLabel, ioOptionsLabel, midiLabel, otherLabel,
                         &audioSectionLabel, &applicationSectionLabel })
   {
-    heading->setFont(Font(15.0f, Font::bold));
+    heading->setFont(ColourScheme::captionFont(20.0f));
     heading->setJustificationType(Justification::centredLeft);
     heading->setColour(Label::textColourId, palette.ink);
   }

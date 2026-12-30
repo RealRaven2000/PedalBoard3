@@ -19,6 +19,7 @@
 
 #include "ColourScheme.h"
 #include "JuceHelperStuff.h"
+#include "SourceSans3Semibold.inc"
 
 using namespace std;
 
@@ -104,6 +105,14 @@ ColourScheme::DialogPalette ColourScheme::getDialogPalette() const
 }
 
 //------------------------------------------------------------------------------
+Font ColourScheme::captionFont(float height)
+{
+  static const auto face = Typeface::createSystemTypefaceFor(
+    sourceSans3Semibold, sizeof(sourceSans3Semibold));
+  jassert(face != nullptr);
+  return Font(FontOptions(face).withHeight(height));
+}
+
 ColourScheme& ColourScheme::getInstance()
 {
 	static ColourScheme retval;

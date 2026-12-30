@@ -177,7 +177,7 @@ namespace
         g.drawText(String(pluginCount), bounds.removeFromRight(35).reduced(4, 0),
                    Justification::centredRight);
       }
-      g.setFont(Font(14.0f, heading ? Font::bold : Font::plain));
+      g.setFont(heading ? ColourScheme::captionFont(18.5f) : Font(14.0f));
       g.drawFittedText(getName(), bounds.reduced(3, 0), Justification::centredLeft, 1, 0.8f);
       if (heading)
       {

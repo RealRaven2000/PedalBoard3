@@ -1,5 +1,30 @@
 # PedalBoard UI style guide
 
+## Caption font
+
+Planned for the next build. Use **Source Sans 3 Semibold (600)** for plugin
+titles, section headings and column headings.
+
+| Window or dialog | Caption elements |
+|---|---|
+| *Main Window* | Plugin titles on the board, including renamed plugins and built-in processors |
+| *Main Window* | Source and destination names shown when inspecting a connection |
+| *Patch Manager* | The *Patch Manager* heading, *Active* status and highlighted *Activate* button |
+| *Color Schemes* | All five collapsible category headings |
+| *Application Mappings* | Collapsible category headings such as *File*, *Edit*, *Options* and *Help* |
+| *Plugin Selector* | Expandable group names above the plugin results |
+| *Scan Results* | Column headings *Plug-in*, *Scan result* and *Next scan* |
+| *User Preset Management* | Plugin names that group the presets underneath |
+| *Misc Settings* | All six section headings, including *Visible Endpoints*, *MIDI & patches* and *Plug-in workflow* |
+| *About* | Product title and description |
+
+Keep swatch names, patch names, preset names, form labels, help text and the
+dashed *Activate?* prompt in regular weight. Keep the existing type for the
+*e* icon, *C/M* toggle, meter readings and tempo displays.
+
+When a caption determines a control's width, measure it with the same font,
+size and weight used to draw it.
+
 ## Actions that replace the current state
 
 Use the checkbox colors to highlight an action that replaces what the user

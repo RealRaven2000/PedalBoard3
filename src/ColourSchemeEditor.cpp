@@ -40,10 +40,20 @@ using namespace std;
 class ColourSchemeEditor::EditorLookAndFeel final : public AlertTheme<LookAndFeel_V4>
 {
 public:
+  Font getLabelFont(Label& label) override
+  {
+    if (label.findParentComponentOfClass<ColourSelector>() != nullptr)
+    {
+      const auto font = ::ColourScheme::valueFont(16.0f);
+      return label.findParentComponentOfClass<Slider>() != nullptr ? font : font.boldened();
+    }
+    return AlertTheme<LookAndFeel_V4>::getLabelFont(label);
+  }
+
   void drawTreeviewPlusMinusBox(Graphics& g, const Rectangle<float>& area,
                                 Colour, bool open, bool hover) override
   {
-    const auto box = area.withSizeKeepingCentre(13.0f, 13.0f).toNearestInt();
+    const auto box = area.withSizeKeepingCentre(13.0f, 13.0f).toNearestInt().withX(3);
     g.setColour(hover ? palette.selection : palette.field);
     g.fillRect(box);
     g.setColour(hover ? palette.focus : palette.accent);
@@ -165,7 +175,8 @@ ColourSchemeEditor::ColourSchemeEditor ()
   undoButton->addListener(this);
   rememberPreset();
   colourSelector->setRootItemVisible(false);
-  colourSelector->setIndentSize(20);
+  // JUCE indents headings once and swatches twice. Reserve one extra step for the gap.
+  colourSelector->setIndentSize(16);
   updateAppearance();
   buildColorTree();
 	colourEditor->addChangeListener(this);
@@ -333,8 +344,9 @@ struct ColourSchemeEditor::ColorItem final : TreeViewItem
     if (label.isEmpty())
     {
       g.setColour(palette.focus);
-      g.setFont(Font(FontOptions(15.0f, Font::bold)));
-      g.drawText(key, 0, 0, width, height, Justification::centredLeft);
+      g.setFont(ColourScheme::captionFont(20.0f));
+      const int gap = owner.colourSelector->getIndentSize();
+      g.drawText(key, gap, 0, width - gap, height, Justification::centredLeft);
       return;
     }
     const auto item = scheme.colours.find(key);

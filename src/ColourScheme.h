@@ -28,6 +28,17 @@
 struct ColourScheme
 {
   public:
+  static Font captionFont(float height);
+
+  static Font valueFont(float height)
+  {
+   #if JUCE_WINDOWS
+    return Font(FontOptions("Consolas", height, Font::plain));
+   #else
+    return Font(FontOptions(Font::getDefaultMonospacedFontName(), height, Font::plain));
+   #endif
+  }
+
   struct DialogPalette
   {
     void applyAlertColours(LookAndFeel& theme) const

@@ -188,12 +188,13 @@ dragY(0)
   revealedOutputs = readPorts("revealedOutputChannels");
   updatePortVisibility();
 
-	determineSize();
+  titleLabel = new Label("titleLabel", pluginName);
+  titleLabel->setFont(ColourScheme::captionFont(21.4f));
+  titleLabel->setBorderSize(BorderSize<int>(0, 5, 0, 5));
+  determineSize();
 
-	titleLabel = new Label("titleLabel", pluginName);
-	titleLabel->setBounds(5, 0, getWidth()-10, 20);
+	titleLabel->setBounds(5, 0, getWidth()-10, 22);
 	titleLabel->setInterceptsMouseClicks(false, false);
-	titleLabel->setFont(Font(14.0f, Font::bold));
 	titleLabel->addListener(this);
 	addAndMakeVisible(titleLabel);
 
@@ -211,7 +212,7 @@ dragY(0)
 
 		//So the audio I/O etc. don't get their titles squeezed by the
 		//non-existent close button.
-		titleLabel->setBounds(5, 0, getWidth()-17, 20);
+		titleLabel->setBounds(5, 0, getWidth()-17, 22);
 
     editButton = new FlatControlButton("e", "Open plugin editor", FlatControlButton::Kind::edit);
 		editButton->addListener(this);
@@ -415,9 +416,9 @@ void PluginComponent::refreshFavorite(const StringArray& favorites)
   if (favorite == isFavorite) return;
   isFavorite = favorite;
   if (isFavorite)
-    titleLabel->setBounds(23, 0, getWidth() - 40, 20);
+    titleLabel->setBounds(23, 0, getWidth() - 40, 22);
   else
-    titleLabel->setBounds(5, 0, getWidth() - 17, 20);
+    titleLabel->setBounds(5, 0, getWidth() - 17, 22);
   repaint(0, 0, getWidth(), 21);
 }
 
@@ -970,9 +971,9 @@ void PluginComponent::showPortMenu(bool output)
 void PluginComponent::layoutControls()
 {
   if (isFavorite)
-    titleLabel->setBounds(23, 0, getWidth() - 40, 20);
+    titleLabel->setBounds(23, 0, getWidth() - 40, 22);
   else
-    titleLabel->setBounds(5, 0, getWidth() - (deleteButton ? 17 : 10), 20);
+    titleLabel->setBounds(5, 0, getWidth() - (deleteButton ? 17 : 10), 22);
   if (deleteButton) deleteButton->setBounds(getWidth() - 17, 5, 12, 12);
   if (editButton) editButton->setBounds(8, getHeight() - 34, 26, 26);
   if (mappingsButton)
@@ -1033,7 +1034,7 @@ void PluginComponent::determineSize(bool onlyUpdateWidth)
 	int numInputPins = 0;
 	int numOutputPins = 0;
 	PedalboardProcessor *proc = 0;
-	Font tempFont(14.0f, Font::bold);
+  const auto titleFont = titleLabel->getFont();
 	AudioProcessor *plugin = node->getProcessor();
 	BypassableInstance *bypassable = dynamic_cast<BypassableInstance *>(plugin);
 	bool ignorePinNames = PropertiesSingleton::getInstance().getUserSettings()->getBoolValue("IgnorePinNames", false);
@@ -1044,7 +1045,7 @@ void PluginComponent::determineSize(bool onlyUpdateWidth)
 	nameText.clear();
 
 	//Determine plugin name bounds.
-	nameText.addLineOfText(tempFont, pluginName, 10.0f, y);
+	nameText.addLineOfText(titleFont, pluginName, 10.0f, y);
 	//nameText.getBoundingBox(0, -1, l, t, r, b, true);
 	bounds = nameText.getBoundingBox(0, -1, true);
 	nameWidth = bounds.getWidth();
@@ -1073,8 +1074,8 @@ void PluginComponent::determineSize(bool onlyUpdateWidth)
 	{
 		//Determine plugin input channel name bounds.
 		y = static_cast<float>(portTop() + 10);
-		tempFont.setHeight(12.0f);
-		tempFont.setStyleFlags(Font::plain);
+    const Font tempFont(12.0f);
+
 		for(i=0;i<plugin->getNumInputChannels();++i)
 		{
       if (!isPortVisible(false, i)) continue;

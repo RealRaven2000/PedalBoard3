@@ -319,7 +319,7 @@ public:
     g.setColour(colours.section.interpolatedWith(colours.ink, 0.08f));
     g.fillRect(header);
     g.setColour(colours.ink);
-    g.setFont(FontOptions(14.0f).withStyle("Bold"));
+    g.setFont(ColourScheme::captionFont(18.5f));
     drawColumns(g, header, "Plug-in", "Scan result", "Next scan", colours.ink);
   }
 

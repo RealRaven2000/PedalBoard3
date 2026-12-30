@@ -26,8 +26,8 @@ AboutPage::AboutPage()
     addAndMakeVisible(*label);
   }
 
-  title.setFont(Font(29.0f, Font::bold));
-  description.setFont(Font(15.0f, Font::bold));
+  title.setFont(ColourScheme::captionFont(29.0f));
+  description.setFont(ColourScheme::captionFont(15.0f));
   for (auto* label : { &version, &framework })
     label->setJustificationType(Justification::centredRight);
 
@@ -40,7 +40,7 @@ AboutPage::AboutPage()
   const auto address = IPAddress::getLocalAddress();
   const bool available = address != IPAddress::local() && !address.isNull();
   ipAddress.setText(available ? address.toString() : String("Unavailable"), dontSendNotification);
-  ipAddress.setFont(Font(15.0f, Font::bold));
+  ipAddress.setFont(ColourScheme::valueFont(17.0f));
   ipAddress.setJustificationType(Justification::centredRight);
   copyAddress.setEnabled(available);
   copyAddress.onClick = [this] { SystemClipboard::copyTextToClipboard(ipAddress.getText()); };

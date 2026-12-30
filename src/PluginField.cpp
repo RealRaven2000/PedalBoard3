@@ -848,7 +848,7 @@ namespace
 
     void getIdealSize(int& width, int& height) override
     {
-        const Font font(13.0f, Font::bold);
+        const auto font = ColourScheme::captionFont(17.1f);
         width = jmax(190, GlyphArrangement::getStringWidthInt(font, sourceName) + GlyphArrangement::getStringWidthInt(font, destinationName)
                           + arrowWidth + 20);
       height = 22;
@@ -858,7 +858,7 @@ namespace
     {
       g.fillAll(Colour(0xff5140ac));
       g.setColour(Colours::white);
-        const Font font(13.0f, Font::bold);
+        const auto font = ColourScheme::captionFont(17.1f);
         g.setFont(font);
         auto bounds = getLocalBounds().reduced(10, 0);
         const int sourceWidth = GlyphArrangement::getStringWidthInt(font, sourceName);
