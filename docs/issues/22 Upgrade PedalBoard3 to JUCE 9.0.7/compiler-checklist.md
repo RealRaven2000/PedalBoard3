@@ -59,6 +59,12 @@ The first isolated x64 Release build with MSVC v143 and C++17 reported 168 error
 ### Remaining checks and build results
 
 - ☑ Resize a plug-in editor on the development PC.
+- ☐ Investigate intermittent blank dialogs on Windows. Leave another child window
+  such as the *Event Log* open in the background, then open *Misc Settings*.
+  Check whether the contents appear on first open and reflow during resize.
+  Compare with the child window closed and with logging stopped. A similar
+  *Application Mappings* failure left a black strip after resizing and cleared
+  on reopening. The trigger is unconfirmed.
 - ☑ Replace the pre95 minimum-coordinate clamp with a per-display caption check. The standalone placement tests passed for negative X and Y, monitor gaps, partial visibility and invalid saved coordinates.
 - ☑ Pre99 passed on the development PC. Saved plug-in editors reopened at their original positions, including on the upper monitor. This resolves the pre95 failure where the caption straddled the seam.
 - ☐ Disconnect the upper monitor and reopen the saved board. Verify that the editors have reachable title bars on the remaining display.
