@@ -22,14 +22,22 @@
     width:1px;background:rgba(36,43,49,.16);pointer-events:none}
   .row button,.row strong {display:grid;place-items:center;box-sizing:border-box;
     width:70px;height:22px;font-size:14px;font-weight:600;line-height:18px;padding:0}
-  .row button {opacity:0;background:var(--accent);color:var(--checkmark);
+  .row button {opacity:0;background:transparent;border:1px dashed #537f94}
+  .selected button {opacity:1}
+  .selected button:not(:hover):not(:focus-visible) {
+    font-size:12px;
+    font-weight:400;
+  }
+  .selected button:not(:hover):not(:focus-visible)::after {content:"?"}
+  .row button {display:flex;justify-content:center;align-items:center}
+  .row button:hover,.row button:focus-visible {
+    opacity:1;background:var(--accent);color:var(--checkmark);
     border:2px solid var(--checkmark)}
-  .row button:hover,.row button:focus-visible {opacity:1}
   span {overflow:hidden;white-space:nowrap;text-overflow:ellipsis;max-width:78%}
   strong {color:#135e91}
   p {height:38px;font-size:13px;color:#424e56;display:flex;align-items:center}
   input {flex:1;background:white;padding:0 6px;cursor:text}
-  footer {gap:6px} footer button {width:50px}
+  footer {gap:6px;margin-top:8px} footer button {width:50px}
 </style>
 <main>
   <header>Patch manager<button title="Close" onclick="panel.hidden=true;openPanel.hidden=false">×</button></header>
@@ -40,8 +48,10 @@
     <button title="Copy from default" onclick="add('Default copy')">⌂</button>
   </nav>
   <section></section>
-  <p>Select a patch to edit. Hover at the right of a row and click Activate to switch patches.</p>
-  <footer><input aria-label="Patch name"><button id="save">Apply</button></footer>
+  <footer>
+    <input aria-label="Patch name"><button id="save">Apply</button>
+  </footer>
+  <p>Select a patch to rename it. Click Activate to load it on the board.</p>
 </main>
 <button hidden id="openPanel" onclick="panel.hidden=false;this.hidden=true">Patch manager</button>
 <script>

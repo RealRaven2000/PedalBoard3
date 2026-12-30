@@ -120,7 +120,7 @@ void PatchOrganiser::FlatButton::paintButton(Graphics& g, bool hover, bool down)
 
 void PatchOrganiser::showHelp(Component* target)
 {
-  help = "Select a patch to edit. Hover at the right of a row and click Activate to switch patches.";
+  help = "Select a patch to rename it. Click Activate to load it on the board.";
   if (target == &fresh) help = "Create an empty patch in this set.";
   if (target == &duplicate) help = "Copy the selected patch with its latest edits.";
   if (target == &remove) help = remove.isEnabled() ? "Delete the selected patch after confirmation."
@@ -159,8 +159,8 @@ void PatchOrganiser::resized()
     button->setBounds(x, 35, 34, 30);
     x += 40;
   }
-  rename.setBounds(10, height-40, width-90, 28);
-  ok.setBounds(width-74, height-40, 64, 28);
+  rename.setBounds(10, height-70, width-90, 28);
+  ok.setBounds(width-74, height-70, 64, 28);
   done.setBounds(width-40, 6, 30, 26);
 }
 
@@ -175,10 +175,11 @@ void PatchOrganiser::paint(Graphics& g)
   g.drawRoundedRectangle(bounds.toFloat().reduced(1.0f), 4.0f, 2.0f);
   if (managing)
   {
+    g.setFont(ColourScheme::captionFont(20.0f));
     g.drawText("Patch manager", bounds.getX()+10, bounds.getY(), 180, 34, Justification::centredLeft);
     g.setColour(palette.hint);
     g.setFont(14.0f);
-    g.drawFittedText(help, bounds.getX()+10, bounds.getBottom()-76, bounds.getWidth()-20, 34,
+    g.drawFittedText(help, bounds.getX()+10, bounds.getBottom()-40, bounds.getWidth()-20, 34,
                      Justification::centredLeft, 2);
   }
   else if (matches.isEmpty())
@@ -247,7 +248,7 @@ namespace
   void drawPatchAction(Graphics& g, Rectangle<int> bounds, const String& text, Colour ink)
   {
     g.setColour(ink);
-    g.setFont(Font(FontOptions(16.0f, Font::bold)));
+    g.setFont(ColourScheme::captionFont(20.0f));
     g.drawText(text, bounds, Justification::centred);
   }
 }
@@ -267,9 +268,22 @@ void PatchOrganiser::ActivationCell::resized()
 
 void PatchOrganiser::ActivationCell::ActivateButton::paintButton(Graphics& g, bool hover, bool down)
 {
-  if (!hover && !down && !hasKeyboardFocus(true)) return;
   const auto palette = ColourScheme::getInstance().getDialogPalette();
   const auto bounds = getLocalBounds().toFloat().reduced(1.0f);
+  if (!hover && !down && !keyboardFocus)
+  {
+    if (!showPrompt) return;
+    Path outline, dashed;
+    outline.addRoundedRectangle(bounds, 3.0f);
+    const float dashes[] { 3.0f, 2.0f };
+    PathStrokeType(1.0f).createDashedStroke(dashed, outline, dashes, 2);
+    g.setColour(palette.focus.withAlpha(0.65f));
+    g.fillPath(dashed);
+    g.setColour(palette.ink);
+    g.setFont(Font(FontOptions(13.0f)));
+    g.drawText("Activate?", getLocalBounds(), Justification::centred);
+    return;
+  }
   g.setColour(palette.actionFill);
   g.fillRoundedRectangle(bounds, 3.0f);
   g.setColour(palette.checkmark);
@@ -277,7 +291,7 @@ void PatchOrganiser::ActivationCell::ActivateButton::paintButton(Graphics& g, bo
   drawPatchAction(g, getLocalBounds(), getButtonText(), palette.checkmark);
 }
 
-Component* PatchOrganiser::refreshComponentForRow(int row, bool, Component* existing)
+Component* PatchOrganiser::refreshComponentForRow(int row, bool selected, Component* existing)
 {
   std::unique_ptr<ActivationCell> cell(static_cast<ActivationCell*>(existing));
   if (!managing || !isPositiveAndBelow(row, matches.size()) || matches[row] == board.currentPatch)
@@ -288,6 +302,8 @@ Component* PatchOrganiser::refreshComponentForRow(int row, bool, Component* exis
 
   // ListBox recycles row components as the list scrolls.
   const int index = matches[row];
+  cell->button.showPrompt = selected;
+  cell->button.repaint();
   cell->button.setName("Activate " + board.patchName(index));
   cell->button.onClick = [this, index]
   {
@@ -312,6 +328,7 @@ void PatchOrganiser::paintListBoxItem(int row, Graphics& g, int width, int heigh
       drawPatchAction(g, {width, 0, activeColumnWidth, height}, "Active", palette.focus);
     g.setColour(palette.ink);
   }
+  g.setFont(Font(FontOptions(14.0f)));
   g.drawText(String(matches[row]+1).paddedLeft('0', 2) + "   " + board.patchName(matches[row]),
              8, 0, width-12, height, Justification::centredLeft);
 }

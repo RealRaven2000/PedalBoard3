@@ -53,6 +53,23 @@ private:
     void resized() override;
     struct ActivateButton final : FlatButton
     {
+      bool showPrompt = false;
+      bool keyboardFocus = false;
+
+      void focusGained(FocusChangeType cause) override
+      {
+        FlatButton::focusGained(cause);
+        keyboardFocus = cause == focusChangedByTabKey;
+        repaint();
+      }
+
+      void focusLost(FocusChangeType cause) override
+      {
+        FlatButton::focusLost(cause);
+        keyboardFocus = false;
+        repaint();
+      }
+
       void paintButton(Graphics&, bool, bool) override;
     } button;
   };
