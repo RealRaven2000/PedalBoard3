@@ -1201,13 +1201,16 @@ void PluginField::clearQuickUnpatchUndo()
 
 bool PluginField::quickUnpatch(PluginComponent& plugin)
 {
+  const auto started = Time::getMillisecondCounterHiRes();
+  const auto pluginName = plugin.getNode()->getProcessor()->getName();
   if (canUndoQuickUnpatch(plugin))
   {
     // applyRoutingEdit clears the stored undo. Copy the inverse before using it.
     const auto edit = unpatchUndo.edit;
     if (!applyRoutingEdit(edit.removed, edit.added, "Repatch Plugin")) return false;
     if (LogFile::getInstance().getIsLogging())
-      LogFile::getInstance().logEvent("Pedalboard", "Repatched " + plugin.getUserName() + " into the audio route.");
+      LogFile::getInstance().logEvent("Pedalboard", "Repatched " + pluginName + " into the audio route (ms): "
+        + String(Time::getMillisecondCounterHiRes() - started, 3));
     repaint();
     return true;
   }
@@ -1218,7 +1221,8 @@ bool PluginField::quickUnpatch(PluginComponent& plugin)
   // A pre-existing direct connection must survive the inverse edit.
   unpatchUndo = { &plugin, { edit.added, edit.removed }, signalPath->getConnections() };
   if (LogFile::getInstance().getIsLogging())
-    LogFile::getInstance().logEvent("Pedalboard", "Unpatched " + plugin.getUserName() + " from the audio route.");
+    LogFile::getInstance().logEvent("Pedalboard", "Unpatched " + pluginName + " from the audio route (ms): "
+      + String(Time::getMillisecondCounterHiRes() - started, 3));
   repaint();
   return true;
 }
@@ -3059,10 +3063,15 @@ bool PluginField::capturePlugin(BoardEdit& edit, PluginComponent& plugin)
 void PluginField::removePlugin(PluginComponent& plugin)
 {
   BoardEdit edit;
+  const auto removeStart = Time::getMillisecondCounterHiRes();
+  const auto name = plugin.getNode()->getProcessor()->getName();
   edit.name = "Delete Plugin";
   if (capturePlugin(edit, plugin)) record(std::move(edit));
   else history.clear();
   deleteFilter(plugin.getNode());
+  if (LogFile::getInstance().getIsLogging())
+    LogFile::getInstance().logEvent("Pedalboard", "Remove " + name
+      + " including undo capture (ms): " + String(Time::getMillisecondCounterHiRes() - removeStart, 3));
 }
 
 bool PluginField::restorePlugin(BoardEdit& edit)

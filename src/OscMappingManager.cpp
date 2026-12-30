@@ -379,6 +379,7 @@ void OscMappingManager::registerMIDIProcessor(const String& address,
 	unregisterMIDIProcessor(processor);
 
 	midiProcessors.insert(make_pair(address, processor));
+  processor->setOscMidiRoute(true);
 }
 
 //------------------------------------------------------------------------------
@@ -390,7 +391,8 @@ void OscMappingManager::unregisterMIDIProcessor(BypassableInstance *processor)
 	{
 		if(it->second == processor)
 		{
-			midiProcessors.erase(it);
+			processor->setOscMidiRoute(false);
+      midiProcessors.erase(it);
 			break;
 		}
 	}

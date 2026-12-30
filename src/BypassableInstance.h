@@ -28,6 +28,10 @@
 class BypassableInstance : public AudioPluginInstance
 {
   public:
+  double takeWakeMs() { return wakeMs.exchange(-1.0); }
+  void setConnected(bool value) { connected.store(value); }
+  void setOscMidiRoute(bool value) { oscMidiRoute.store(value); }
+  void requestParameterBlock() { parameterPending.store(true); }
 	///	Constructor.
 	BypassableInstance(AudioPluginInstance *plug, bool initiallyBypassed = false);
 	///	Destructor.
@@ -124,6 +128,10 @@ class BypassableInstance : public AudioPluginInstance
 
 	///	Buffer used to store the plugin's audio.
 	AudioSampleBuffer tempBuffer;
+  std::atomic<bool> connected { true }, oscMidiRoute { false }, parameterPending { false };
+  bool idle = false;
+  int fadeRemaining = 0;
+  std::atomic<double> wakeMs { -1.0 };
   AudioSampleBuffer bypassDelay;
   int bypassDelayPosition = 0;
 

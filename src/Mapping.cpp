@@ -62,7 +62,11 @@ void Mapping::updateParameter(float val)
 			bypassable->setBypass(val > 0.5f);
 	}
 	else
-		filter->setParameter(parameter, val);
+  {
+    filter->setParameter(parameter, val);
+    if (auto* instance = dynamic_cast<BypassableInstance*>(filter))
+      instance->requestParameterBlock();
+  }
 }
 
 //------------------------------------------------------------------------------

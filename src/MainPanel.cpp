@@ -53,6 +53,63 @@ using namespace std;
 //------------------------------------------------------------------------------
 File MainPanel::lastDocument = File();
 
+void MainPanel::MeteredPlayer::audioDeviceAboutToStart(AudioIODevice* device)
+{
+  AudioProcessorPlayer::audioDeviceAboutToStart(device);
+  current = { 0, 0, device->getCurrentSampleRate(), current.generation + 1 };
+}
+
+void MainPanel::MeteredPlayer::audioDeviceStopped()
+{
+  current = { 0, 0, 0, current.generation + 1 };
+  AudioProcessorPlayer::audioDeviceStopped();
+}
+
+void MainPanel::MeteredPlayer::audioDeviceIOCallbackWithContext(
+  const float* const* inputs, int numInputs, float* const* outputs, int numOutputs,
+  int samples, const AudioIODeviceCallbackContext& context)
+{
+  const auto start = Time::getHighResolutionTicks();
+  AudioProcessorPlayer::audioDeviceIOCallbackWithContext(inputs, numInputs, outputs,
+                                                         numOutputs, samples, context);
+  current.ticks += Time::getHighResolutionTicks() - start;
+  current.samples += samples;
+}
+
+int MainPanel::MeteredPlayer::averagePercent(AudioDeviceManager& manager)
+{
+  // JUCE serialises device changes and callbacks under this lock. Only copy
+  // counters here. All window management and formatting run on the UI thread.
+  Totals now;
+  {
+    const ScopedTryLock lock(manager.getAudioCallbackLock());
+    if (!lock.isLocked()) return percent;
+    now = current;
+  }
+
+  if (history.empty() || history.back().generation != now.generation)
+  {
+    history.clear();
+    history.push_back({ 0, 0, now.rate, now.generation });
+  }
+  if (now.rate <= 0 || now.samples == 0) return percent = -1;
+  if (now.samples == history.back().samples) return percent;
+
+  history.push_back(now);
+  const auto cutoff = now.samples - 3.0 * now.rate;
+  while (history.size() > 1 && history[1].samples <= cutoff)
+    history.pop_front();
+
+  // Interpolate the oldest partial interval if the UI timer ran late.
+  const auto& first = history.front();
+  const auto& next = history[1];
+  const double fraction = jmax(0.0, cutoff - first.samples) / (next.samples - first.samples);
+  const auto ticks = now.ticks - first.ticks - fraction * (next.ticks - first.ticks);
+  const auto samples = jmin(3.0 * now.rate, double(now.samples));
+  percent = roundToInt(100.0 * ticks * now.rate / (Time::getHighResolutionTicksPerSecond() * samples));
+  return percent;
+}
+
 namespace
 {
 // Adjust only HSL lightness. Measure the visible fill after applying the preset's alpha.
@@ -89,6 +146,15 @@ class CpuMeterSlider final : public Slider
 public:
   CpuMeterSlider() : Slider("cpuSlider") {}
 
+  void setAverage(int value)
+  {
+    if (average == value) return;
+    average = value;
+    repaint();
+  }
+
+  int average = -1;
+
   void paint(Graphics& g) override
   {
     auto& colours = ColourScheme::getInstance().colours;
@@ -100,7 +166,25 @@ public:
     g.setColour(foreground);
     g.drawRect(bounds, 1);
     const auto inside = bounds.reduced(1);
-    g.fillRect(inside.withWidth(roundToInt(inside.getWidth() * getValue())));
+    const auto fill = inside.withWidth(roundToInt(inside.getWidth() * getValue()));
+    g.fillRect(fill);
+    if (average < 0 || inside.getWidth() < 42) return;
+
+    // Keep the digits legible on both sides of the moving fill boundary.
+    const auto label = String(average) + "%";
+    g.setFont(Font(14.0f, Font::bold));
+    const auto draw = [&](Rectangle<int> clip, Colour colour)
+    {
+      Graphics::ScopedSaveState save(g);
+      if (g.reduceClipRegion(clip))
+      {
+        g.setColour(colour);
+        g.drawText(label, inside, Justification::centred, false);
+      }
+    };
+    const auto ink = colours[L"Text Colour"];
+    draw(fill, Colour(ink.getARGB() ^ 0x00ffffffu));
+    draw(inside.withLeft(fill.getRight()), ink);
   }
 };
 
@@ -1027,7 +1111,7 @@ MainPanel::MainPanel (ApplicationCommandManager *appManager)
     cpuSlider->addListener (this);
 
     addAndMakeVisible (cpuLabel = new Label (L"cpuLabel",
-                                             L"CPU Usage:"));
+                                             L"DSP Load:"));
     cpuLabel->setFont (Font (15.0000f, Font::plain));
     cpuLabel->setJustificationType (Justification::centredLeft);
     cpuLabel->setEditable (false, false, false);
@@ -2043,7 +2127,8 @@ void MainPanel::timerCallback(int timerId)
 	switch(timerId)
 	{
 		case CpuTimer:
-			cpuSlider->setValue(deviceManager.getCpuUsage());
+			cpuSlider->setValue(deviceManager.getCpuUsage(), dontSendNotification);
+      static_cast<CpuMeterSlider*>(cpuSlider)->setAverage(graphPlayer.averagePercent(deviceManager));
 			break;
 		case MidiAppTimer:
 			if(midiAppFifo.getNumWaitingID() > 0)
@@ -2516,7 +2601,7 @@ BEGIN_JUCER_METADATA
           textBoxWidth="80" textBoxHeight="20" skewFactor="1"/>
   <LABEL name="cpuLabel" id="896921bd35cf3005" memberName="cpuLabel" virtualName=""
          explicitFocusOrder="0" pos="236R 33R 78 24" edTextCol="ff000000"
-         edBkgCol="0" labelText="CPU Usage:" editableSingleClick="0" editableDoubleClick="0"
+         edBkgCol="0" labelText="DSP Load:" editableSingleClick="0" editableDoubleClick="0"
          focusDiscardsChanges="0" fontname="Default font" fontsize="15"
          bold="0" italic="0" justification="33"/>
   <GENERICCOMPONENT name="playButton" id="382190f9abb24dc2" memberName="playButton"

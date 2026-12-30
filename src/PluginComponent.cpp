@@ -23,6 +23,7 @@
 #include "BypassableInstance.h"
 #include "JuceHelperStuff.h"
 #include "PluginComponent.h"
+#include "LogFile.h"
 #include "PluginSelector.h"
 #include "MappingsDialog.h"
 #include "ColourScheme.h"
@@ -397,6 +398,14 @@ void PluginComponent::updateExchangeControls()
 void PluginComponent::timerUpdate()
 {
 	BypassableInstance *bypassable = dynamic_cast<BypassableInstance *>(node->getProcessor());
+
+  if (bypassable != nullptr)
+  {
+    const auto elapsed = bypassable->takeWakeMs();
+    if (elapsed >= 0 && LogFile::getInstance().getIsLogging())
+      LogFile::getInstance().logEvent("Pedalboard", node->getProcessor()->getName()
+        + " first block after idle (ms): " + String(elapsed, 3));
+  }
 
   if (bypassable != nullptr && bypassButton != nullptr)
   {

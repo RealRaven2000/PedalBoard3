@@ -33,6 +33,7 @@
 #include "InternalFilters.h"
 #include "OscMappingManager.h"
 #include "BypassableInstance.h"
+#include "LogFile.h"
 #include "MidiMappingManager.h"
 #include "PropertiesSingleton.h"
 #include "AudioSingletons.h"
@@ -83,6 +84,7 @@ FilterGraph::FilterGraph()
       lastUID (0)
 {
     InternalPluginFormat internalFormat;
+  graph.addChangeListener(this);
   graph.setLatencyCompensationEnabled(PropertiesSingleton::getInstance().getUserSettings()
     ->getBoolValue("AutomaticLatencyCompensation", true));
 	bool audioInput = PropertiesSingleton::getInstance().getUserSettings()->getBoolValue("AudioInput", true);
@@ -108,7 +110,20 @@ FilterGraph::FilterGraph()
 
 FilterGraph::~FilterGraph()
 {
-    graph.clear();
+  graph.removeChangeListener(this);
+  graph.clear();
+}
+
+// Includes bulk replacements from quick unpatch and history, and patch loads.
+void FilterGraph::changeListenerCallback(juce::ChangeBroadcaster*)
+{
+  const auto routes = graph.getConnections();
+  for (auto* node : graph.getNodes())
+    if (auto* effect = dynamic_cast<BypassableInstance*>(node->getProcessor()))
+      effect->setConnected(std::any_of(routes.begin(), routes.end(), [node](const auto& route)
+      {
+        return route.source.nodeID == node->nodeID || route.destination.nodeID == node->nodeID;
+      }));
 }
 
 uint32 FilterGraph::getNextUID() throw()
@@ -139,8 +154,13 @@ std::unique_ptr<AudioPluginInstance> FilterGraph::createGraphPlugin(const Plugin
   const auto sampleRate = graph.getSampleRate() > 0.0 ? graph.getSampleRate() : 44100.0;
   const auto blockSize = graph.getBlockSize() > 0 ? graph.getBlockSize() : 512;
   SessionLog::write("Loading " + description.name + " from " + description.fileOrIdentifier);
+  const auto createStart = Time::getMillisecondCounterHiRes();
   auto plugin = AudioPluginFormatManagerSingleton::getInstance()
                   .createPluginInstance(description, sampleRate, blockSize, error);
+  const auto createMs = Time::getMillisecondCounterHiRes() - createStart;
+  if (LogFile::getInstance().getIsLogging())
+    LogFile::getInstance().logEvent("Pedalboard", (plugin ? "Create " : "Failed to create ")
+      + description.name + " (ms): " + String(createMs, 3));
   SessionLog::write(plugin ? "Loaded " + description.name : "Failed " + description.name + " " + error);
   if (!plugin || dynamic_cast<AudioProcessorGraph::AudioGraphIOProcessor*>(plugin.get())
               || dynamic_cast<MidiInterceptor*>(plugin.get()) || dynamic_cast<OscInput*>(plugin.get()))
@@ -156,6 +176,7 @@ void FilterGraph::addFilter (const PluginDescription* desc, double x, double y)
     if (desc != 0)
     {
         String errorMessage;
+        const auto addStart = Time::getMillisecondCounterHiRes();
         auto instance = createGraphPlugin(*desc, errorMessage);
         AudioProcessorGraph::Node::Ptr node;
         if (instance)
@@ -163,6 +184,10 @@ void FilterGraph::addFilter (const PluginDescription* desc, double x, double y)
 
         if (node)
         {
+            if (LogFile::getInstance().getIsLogging())
+              LogFile::getInstance().logEvent("Pedalboard", "Add " + desc->name
+                + " including creation and graph insertion (ms): "
+                + String(Time::getMillisecondCounterHiRes() - addStart, 3));
             node->properties.set ("x", x);
             node->properties.set ("y", y);
             PropertiesSingleton::normalizeFavoritePluginVariants({ *desc });

@@ -30,6 +30,7 @@
 #include "../JuceLibraryCode/JuceHeader.h"
 #include "PluginField.h"
 #include "MidiAppFifo.h"
+#include <deque>
 
 class PluginListWindow;
 //[/Headers]
@@ -242,7 +243,28 @@ private:
 	///	The graph representing the audio signal path.
 	FilterGraph signalPath;
 	///	Object used to 'play' the signalPath object.
-	AudioProcessorPlayer graphPlayer;
+	class MeteredPlayer final : public AudioProcessorPlayer
+  {
+  public:
+    void audioDeviceAboutToStart(AudioIODevice* device) override;
+    void audioDeviceStopped() override;
+    void audioDeviceIOCallbackWithContext(const float* const*, int, float* const*, int,
+                                          int, const AudioIODeviceCallbackContext&) override;
+    int averagePercent(AudioDeviceManager&);
+
+  private:
+    struct Totals
+    {
+      int64 ticks = 0;
+      int64 samples = 0;
+      double rate = 0;
+      unsigned generation = 0;
+    };
+    Totals current;
+    std::deque<Totals> history;
+    int percent = -1;
+  };
+  MeteredPlayer graphPlayer;
 	///	The list of plugins the user can load.
 	KnownPluginList pluginList;
 	///	The socket we listen for OSC messages on.

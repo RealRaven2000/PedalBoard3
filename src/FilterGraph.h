@@ -136,7 +136,7 @@ private:
 /**
     A collection of filters and some connections between them.
 */
-class FilterGraph   : public FileBasedDocument
+class FilterGraph   : public FileBasedDocument, private juce::ChangeListener
 {
 public:
     //==============================================================================
@@ -215,7 +215,8 @@ private:
   std::unique_ptr<AudioPluginInstance> createGraphPlugin(const PluginDescription&, String& error,
                                                         bool initiallyBypassed = false);
 
-    AudioProcessorGraph graph;
+  void changeListenerCallback(juce::ChangeBroadcaster*) override;
+  AudioProcessorGraph graph;
     AudioProcessorPlayer player;
 
     uint32 lastUID;

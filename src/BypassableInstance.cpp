@@ -107,6 +107,8 @@ void BypassableInstance::prepareToPlay(double sampleRate,
     logAudioBuses(*plugin, "before prepareToPlay");
 
 	midiCollector.reset(sampleRate);
+  fadeRemaining = 0;
+  idle = false;
 
 	//Since we only get an estimate of the number of samples per block, multiply
 	//that number by 2 to ensure we don't run out of space.
@@ -155,7 +157,29 @@ void BypassableInstance::processBlock(AudioSampleBuffer &buffer,
 
 	//Pass on any MIDI messages received via OSC.
 	midiCollector.removeNextBlockOfMessages(tempMidi, buffer.getNumSamples());
-	if(!midiMessages.isEmpty())
+  // OSC MIDI bypasses the graph. Give mapped parameter writes a processing
+  // block too, since some formats deliver changes during processBlock.
+  const bool parameterChanged = parameterPending.exchange(false);
+  if (!connected.load() && !oscMidiRoute.load() && !parameterChanged
+      && midiMessages.isEmpty() && tempMidi.isEmpty())
+  {
+    buffer.clear();
+    idle = true;
+    return;
+  }
+
+  const auto wakeStart = idle ? Time::getHighResolutionTicks() : int64(0);
+  if (idle)
+  {
+    // VST3 reset can deactivate the component. Only flush host-owned history.
+    bypassDelay.clear();
+    bypassDelayPosition = 0;
+    fadeRemaining = 128;
+    bypassRamp = bypassed ? 1.0f : 0.0f;
+    idle = false;
+  }
+
+  if(!midiMessages.isEmpty())
 	{
 		MidiMessage tempMess;
 		int tempSample;
@@ -231,6 +255,16 @@ void BypassableInstance::processBlock(AudioSampleBuffer &buffer,
 		}
 	}
 	bypassRamp = rampVal;
+
+  if (fadeRemaining > 0)
+  {
+    const int count = jmin(fadeRemaining, buffer.getNumSamples());
+    buffer.applyGainRamp(0, count, 1.0f - fadeRemaining / 128.0f,
+                         1.0f - (fadeRemaining - count) / 128.0f);
+    fadeRemaining -= count;
+  }
+  if (wakeStart != 0)
+    wakeMs.store(Time::highResolutionTicksToSeconds(Time::getHighResolutionTicks() - wakeStart) * 1000.0);
 }
 
 //------------------------------------------------------------------------------
