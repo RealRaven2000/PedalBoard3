@@ -1589,8 +1589,8 @@ void MainPanel::getCommandInfo(const CommandID commandID,
 						   0);
 			break;
 		case OptionsColourSchemes:
-			result.setInfo(L"Colour Schemes",
-						   L"Load and edit alternate colour schemes.",
+			result.setInfo(L"Color Schemes",
+						   L"Load and edit alternate color schemes.",
 						   optionsCategory,
 						   0);
 			break;
@@ -1841,7 +1841,7 @@ bool MainPanel::perform(const InvocationInfo &info)
 
 				dlg->addChangeListener(this);
 
-				JuceHelperStuff::showNonModalDialog(L"Colour Schemes",
+				JuceHelperStuff::showNonModalDialog(L"Color Schemes",
 													dlg,
 													this,
 													ColourScheme::getInstance().getDialogPalette().face,

@@ -339,6 +339,23 @@ void PluginComponent::paint(Graphics& g)
 	//Draw the output channels.
 	for(i=0;i<outputText.size();++i)
 		outputText[i]->draw(g);
+
+  // Paint selection before the child pins so their outlines stay visible.
+  auto* field = findParentComponentOfClass<PluginField>();
+  if (field != nullptr && (layoutSelected || exchangeHighlighted))
+  {
+    Path outline, dashed;
+    outline.addRoundedRectangle(getLocalBounds().toFloat().reduced(3.0f), 5.0f);
+    const float dashes[] { 7.0f, 4.0f };
+    PathStrokeType(3.0f).createDashedStroke(dashed, outline, dashes, 2);
+    g.setColour(exchangeHighlighted
+      ? colours[L"Plugin Background"].contrasting(Colour(0xff4736a0), 0.55f)
+      : colours[L"Text Colour"]);
+    if (!exchangeHighlighted && field->getFocusedPlugin() == this)
+      g.strokePath(outline, PathStrokeType(3.0f));
+    else
+      g.fillPath(dashed);
+  }
 }
 
 //------------------------------------------------------------------------------
@@ -1430,21 +1447,6 @@ void PluginComponent::paintOverChildren(Graphics& g)
       drawHandle(static_cast<int>(i));
   if (hasInsertHandle())
     drawHandle(insertHandle);
-  if (layoutSelected || exchangeHighlighted)
-  {
-    Path outline, dashed;
-    outline.addRoundedRectangle(getLocalBounds().toFloat().reduced(3.0f), 5.0f);
-    const float dashes[] { 7.0f, 4.0f };
-    PathStrokeType(3.0f).createDashedStroke(dashed, outline, dashes, 2);
-    auto& colours = ColourScheme::getInstance().colours;
-    g.setColour(exchangeHighlighted
-      ? colours[L"Plugin Background"].contrasting(Colour(0xff4736a0), 0.55f)
-      : colours[L"Text Colour"]);
-    if (!exchangeHighlighted && field->getFocusedPlugin() == this)
-      g.strokePath(outline, PathStrokeType(3.0f));
-    else
-      g.fillPath(dashed);
-  }
 }
 
 void PluginComponent::createPins()

@@ -38,7 +38,6 @@
                                                                     //[/Comments]
 */
 class ColourSchemeEditor  : public Component,
-                            public ListBoxModel,
                             public Button::Listener,
                             public ChangeListener,
                             public ChangeBroadcaster,
@@ -53,16 +52,7 @@ public:
     //==============================================================================
     //[UserMethods]     -- You can add your own custom methods in this section.
 
-	///	Returns the number of colours which can be edited.
-	int getNumRows();
-	///	Draws the colour selector list.
-	void paintListBoxItem(int rowNumber,
-						  Graphics &g,
-						  int width,
-						  int height,
-						  bool rowIsSelected);
-	///	So we know when the user selects a new colour.
-  void selectedRowsChanged(int row) override;
+  void selectColor(const String& key);
 
 	///	Handles the user clicking the save or delete preset buttons.
 	void buttonClicked(Button *button);
@@ -94,13 +84,15 @@ private:
   std::map<String, Colour> savedColours;
   void rememberPreset();
   void refreshPalette();
-  int editedRow = -1;
+  struct ColorItem;
+  void buildColorTree();
+  String editedKey;
 
     //[/UserVariables]
 
     //==============================================================================
     ColourSelector* colourEditor;
-    ListBox* colourSelector;
+    TreeView* colourSelector;
     ComboBox* presetSelector;
     Button* deleteButton;
     Button* saveButton;

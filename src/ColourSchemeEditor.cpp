@@ -40,6 +40,20 @@ using namespace std;
 class ColourSchemeEditor::EditorLookAndFeel final : public AlertTheme<LookAndFeel_V4>
 {
 public:
+  void drawTreeviewPlusMinusBox(Graphics& g, const Rectangle<float>& area,
+                                Colour, bool open, bool hover) override
+  {
+    const auto box = area.withSizeKeepingCentre(13.0f, 13.0f).toNearestInt();
+    g.setColour(hover ? palette.selection : palette.field);
+    g.fillRect(box);
+    g.setColour(hover ? palette.focus : palette.accent);
+    g.drawRect(box);
+    g.setColour(palette.ink);
+    g.fillRect(box.getCentreX() - 4, box.getCentreY(), 9, 1);
+    if (!open)
+      g.fillRect(box.getCentreX(), box.getCentreY() - 4, 1, 9);
+  }
+
   void setPalette(const ::ColourScheme::DialogPalette& newPalette)
   {
     palette = newPalette;
@@ -123,12 +137,12 @@ ColourSchemeEditor::ColourSchemeEditor ()
       | ColourSelector::alphaLast, 0));
     colourEditor->setName (L"colourEditor");
     pasteButton = std::make_unique<FlatControlButton>(
-      "Paste colour", "Paste hex colour: RRGGBB or RRGGBBAA (optional #)",
+      "Paste color", "Paste hex color: RRGGBB or RRGGBBAA (optional #)",
       FlatControlButton::Kind::pasteColour);
     addAndMakeVisible(*pasteButton);
     pasteButton->addListener(this);
 
-    addAndMakeVisible (colourSelector = new ListBox (L"colourSelector", this));
+    addAndMakeVisible (colourSelector = new TreeView());
     colourSelector->setName (L"colourSelector");
 
     addAndMakeVisible (presetSelector = new ComboBox (L"presetSelector"));
@@ -138,25 +152,22 @@ ColourSchemeEditor::ColourSchemeEditor ()
     presetSelector->setTextWhenNoChoicesAvailable (L"(no choices)");
     presetSelector->addListener (this);
 
-    addAndMakeVisible(deleteButton = new FlatControlButton("deleteButton", "Delete selected colour scheme", FlatControlButton::Kind::deletePreset));
-    addAndMakeVisible(saveButton = new FlatControlButton("saveButton", "Save current colour scheme", FlatControlButton::Kind::savePreset));
-    addAndMakeVisible(newButton = new FlatControlButton("newButton", "New colour scheme", FlatControlButton::Kind::newPreset));
+    addAndMakeVisible(deleteButton = new FlatControlButton("deleteButton", "Delete selected color scheme", FlatControlButton::Kind::deletePreset));
+    addAndMakeVisible(saveButton = new FlatControlButton("saveButton", "Save current color scheme", FlatControlButton::Kind::savePreset));
+    addAndMakeVisible(newButton = new FlatControlButton("newButton", "New color scheme", FlatControlButton::Kind::newPreset));
 
 
     //[UserPreSize]
 
-  undoButton.reset(new FlatControlButton("undoButton", "Undo all unsaved colour changes",
+  undoButton.reset(new FlatControlButton("undoButton", "Undo all unsaved color changes",
                                          FlatControlButton::Kind::undoPreset));
   addAndMakeVisible(*undoButton);
   undoButton->addListener(this);
   rememberPreset();
-  colourSelector->setOutlineThickness(1);
-  colourSelector->setRowHeight(25);
+  colourSelector->setRootItemVisible(false);
+  colourSelector->setIndentSize(20);
   updateAppearance();
-
-	colourSelector->updateContent();
-	colourSelector->selectRow(0);
-	colourEditor->setCurrentColour(ColourScheme::getInstance().colours.begin()->second, dontSendNotification);
+  buildColorTree();
 	colourEditor->addChangeListener(this);
 
 	//Fill out the preset combo box.
@@ -196,7 +207,7 @@ bool ColourSchemeEditor::confirmClose()
     return true;
 
   // Keep the alert in the editor's own component hierarchy until the user decides.
-  AlertWindow warning("Colour scheme not saved", "Save current scheme?",
+  AlertWindow warning("Color scheme not saved", "Save current scheme?",
                       AlertWindow::WarningIcon, this);
   warning.addButton("Yes", 1, KeyPress(KeyPress::returnKey));
   warning.addButton("No", 0, KeyPress(KeyPress::escapeKey));
@@ -215,7 +226,14 @@ ColourSchemeEditor::~ColourSchemeEditor()
     //[/Destructor_pre]
 
     colourEditor->removeChangeListener(this);
-    colourSelector->setModel(nullptr);
+  auto* root = colourSelector->getRootItem();
+  auto* settings = PropertiesSingleton::getInstance().getUserSettings();
+  for (int i = 0; i < root->getNumSubItems(); ++i)
+  {
+    auto* group = root->getSubItem(i);
+    settings->setValue("colourScheme.open." + group->getUniqueName(), group->isOpen());
+  }
+  colourSelector->deleteRootItem();
     deleteAndZero (colourEditor);
     deleteAndZero (colourSelector);
     deleteAndZero (presetSelector);
@@ -249,7 +267,7 @@ void ColourSchemeEditor::resized()
   toolbar.removeFromRight(7);
   presetSelector->setBounds(toolbar);
   area.removeFromTop(10);
-  colourSelector->setBounds(area.removeFromLeft(jmin(215, area.getWidth() / 3)));
+  colourSelector->setBounds(area.removeFromLeft(jmin(250, area.getWidth() / 2)));
   area.removeFromLeft(14);
   colourEditor->setBounds(area);
   pasteButton->setBounds(area.getX() + 8, area.getY() + 2, 32, 32);
@@ -276,8 +294,8 @@ void ColourSchemeEditor::rememberPreset()
 
 void ColourSchemeEditor::refreshPalette()
 {
-  colourSelector->updateContent();
-  selectedRowsChanged(colourSelector->getSelectedRow());
+  selectColor(editedKey);
+  colourSelector->repaint();
   updateAppearance();
   sendChangeMessage();
 }
@@ -285,59 +303,114 @@ void ColourSchemeEditor::refreshPalette()
 //[MiscUserCode] You can add your own definitions of your custom methods or any other code here...
 
 //------------------------------------------------------------------------------
-int ColourSchemeEditor::getNumRows()
+struct ColourSchemeEditor::ColorItem final : TreeViewItem
 {
-	return ColourScheme::getInstance().colours.size();
+  ColourSchemeEditor& owner;
+  String key, label;
+
+  ColorItem(ColourSchemeEditor& editor, String id, String text = {})
+    : owner(editor), key(id), label(text) {}
+
+  String getUniqueName() const override { return key; }
+  bool mightContainSubItems() override { return label.isEmpty(); }
+  bool canBeSelected() const override { return label.isNotEmpty(); }
+  int getItemHeight() const override { return label.isEmpty() ? 28 : 25; }
+
+  void itemClicked(const MouseEvent&) override
+  {
+    if (label.isEmpty()) setOpen(!isOpen());
+  }
+
+  void itemSelectionChanged(bool selected) override
+  {
+    if (selected && canBeSelected()) owner.selectColor(key);
+  }
+
+  void paintItem(Graphics& g, int width, int height) override
+  {
+    const auto& scheme = ColourScheme::getInstance();
+    const auto palette = scheme.getDialogPalette();
+    if (label.isEmpty())
+    {
+      g.setColour(palette.focus);
+      g.setFont(Font(FontOptions(15.0f, Font::bold)));
+      g.drawText(key, 0, 0, width, height, Justification::centredLeft);
+      return;
+    }
+    const auto item = scheme.colours.find(key);
+    if (item == scheme.colours.end()) return;
+    if (isSelected()) g.fillAll(palette.selection);
+    const Rectangle<float> sample(0.5f, (height - 16) * 0.5f, 30.0f, 16.0f);
+    g.setColour(Colours::white.overlaidWith(item->second));
+    g.fillRoundedRectangle(sample, 4.0f);
+    g.setColour(palette.ink.withAlpha(0.25f));
+    g.drawRoundedRectangle(sample, 4.0f, 1.0f);
+    g.setColour(palette.ink);
+    g.setFont(14.0f);
+    g.drawText(label, 38, 0, width - 40, height, Justification::centredLeft);
+  }
+};
+
+void ColourSchemeEditor::buildColorTree()
+{
+  auto* root = new ColorItem(*this, "Colors");
+  colourSelector->setRootItem(root);
+  auto* settings = PropertiesSingleton::getInstance().getUserSettings();
+  const auto& colors = ColourScheme::getInstance().colours;
+  ColorItem* first = nullptr;
+  auto addGroup = [&](String title, std::initializer_list<std::pair<String, String>> entries)
+  {
+    auto* group = new ColorItem(*this, title);
+    root->addSubItem(group);
+    group->setOpen(settings->getBoolValue("colourScheme.open." + title, true));
+    for (const auto& entry : entries)
+    {
+      if (colors.count(entry.first) == 0) continue;
+      auto* row = new ColorItem(*this, entry.first, entry.second);
+      group->addSubItem(row);
+      if (first == nullptr && group->isOpen()) first = row;
+    }
+  };
+  addGroup("Board & Connections", {
+    {"Field Background", "Board Background"}, {"Audio Connection", "Audio Connection"},
+    {"Parameter Connection", "Parameter Connection"}
+  });
+  addGroup("Plugins", {
+    {"Plugin Background", "Plugin Background"}, {"Plugin Title Colour", "Plugin Title"},
+    {"Plugin Border", "Plugin Border"}
+  });
+  addGroup("Windows & Dialogs", {
+    {"Window Background", "Menus and Tools"}, {"Dialog Face", "Dialog Face"},
+    {"Dialog Inner Background", "Dialog Inner Background"}, {"Text Colour", "Text"},
+    {"Text Editor Colour", "Text Editor Background"}, {"List Selected Colour", "List Selection"},
+    {"Menu Selection Colour", "Menu Selection"}, {"Tooltip Background", "Tooltip Background"}
+  });
+  addGroup("Buttons & Controls", {
+    {"Button Colour", "Button"}, {"Button Highlight", "Button Highlight"},
+    {"Accent Colour", "Accent"}, {"Active Checkmark Colour", "Active Checkmark"},
+    {"Slider Colour", "Slider"}, {"Level Dial Colour", "Level Dial"}
+  });
+  addGroup("Meters & Displays", {
+    {"CPU Meter Colour", "CPU Meter"}, {"VU Meter Lower Colour", "VU Meter Lower"},
+    {"VU Meter Upper Colour", "VU Meter Upper"}, {"VU Meter Over Colour", "VU Meter Over"},
+    {"Waveform Colour", "Waveform"}, {"Vector Colour", "Vector"}
+  });
+  root->setOpen(true);
+  if (first != nullptr) first->setSelected(true, true);
+  else selectColor({});
 }
 
-//------------------------------------------------------------------------------
-void ColourSchemeEditor::paintListBoxItem(int rowNumber, Graphics& g, int width, int height, bool rowIsSelected)
+void ColourSchemeEditor::selectColor(const String& key)
 {
-  const auto& colours = ColourScheme::getInstance().colours;
-  if (rowNumber < 0 || rowNumber >= static_cast<int>(colours.size())) return;
-  const auto item = std::next(colours.begin(), rowNumber);
-  // Keep the original keys in saved colour schemes.
-  auto label = item->first;
-  if (label == "Field Background")
-    label = "Board Background";
-  else if (label == "Window Background")
-    label = "Menus and Tools";
-  const auto swatch = Colours::white.overlaidWith(item->second);
-  g.fillAll(swatch);
-
-  const auto brightness = swatch.getPerceivedBrightness();
-  const bool lightText = brightness < 0.52f || (item->second.getSaturation() > 0.70f
-    && swatch.getSaturation() > 0.40f && brightness < 0.76f);
-  const auto ink = lightText ? Colours::white : Colour(0xff172633);
-  const auto textBounds = Rectangle<int>(9, 0, width - 18, height);
-  g.setFont(Font(14.0f));
-  if (lightText)
-  {
-    g.setColour(Colour(0x90172633));
-    g.drawText(label, textBounds.translated(0, 1), Justification::centredLeft);
-  }
-  g.setColour(ink);
-  g.drawText(label, textBounds, Justification::centredLeft);
-  if (rowIsSelected)
-  {
-    Path outline, dashed;
-    outline.addRectangle(Rectangle<float>(static_cast<float>(width), static_cast<float>(height)).reduced(2.0f));
-    const float dashes[] { 5.0f, 3.0f };
-    PathStrokeType(2.0f).createDashedStroke(dashed, outline, dashes, 2);
-    g.fillPath(dashed);
-  }
-}
-
-//------------------------------------------------------------------------------
-void ColourSchemeEditor::selectedRowsChanged(int row)
-{
-  // Commit a pending slider edit to its original swatch before changing rows.
   colourEditor->dispatchPendingMessages();
-  editedRow = row;
-  const auto& colours = ColourScheme::getInstance().colours;
-  if (row >= 0 && row < static_cast<int>(colours.size()))
+  editedKey = key;
+  const auto& colors = ColourScheme::getInstance().colours;
+  const auto item = colors.find(key);
+  colourEditor->setEnabled(item != colors.end());
+  pasteButton->setEnabled(item != colors.end());
+  if (item != colors.end())
   {
-    colourEditor->setCurrentColour(std::next(colours.begin(), row)->second, dontSendNotification);
+    colourEditor->setCurrentColour(item->second, dontSendNotification);
     updatePasteInk();
   }
 }
@@ -362,8 +435,8 @@ void ColourSchemeEditor::buttonClicked(Button* button)
 
     if ((hex.length() != 6 && hex.length() != 8) || !hex.containsOnly("0123456789abcdefABCDEF"))
     {
-      AlertWindow::showMessageBox(AlertWindow::WarningIcon, "Paste colour",
-                                  "Copy a hex colour such as #EEECE1 or #EEECE180.");
+      AlertWindow::showMessageBox(AlertWindow::WarningIcon, "Paste color",
+                                  "Copy a hex color such as #EEECE1 or #EEECE180.");
       return;
     }
 
@@ -387,9 +460,9 @@ void ColourSchemeEditor::buttonClicked(Button* button)
   {
     if (name.isEmpty() || existing.contains(name, true))
     {
-      name = "New Colour Scheme";
+      name = "New Color Scheme";
       for (int suffix = 2; existing.contains(name, true); ++suffix)
-        name = "New Colour Scheme " + String(suffix);
+        name = "New Color Scheme " + String(suffix);
     }
     saveScheme(name);
     return;
@@ -401,7 +474,7 @@ void ColourSchemeEditor::buttonClicked(Button* button)
   }
   if (button == deleteButton && existing.size() > 1 && existing.contains(name))
   {
-    AlertWindow warning("Delete colour scheme?",
+    AlertWindow warning("Delete color scheme?",
                         "Permanently delete \"" + name + "\"? This cannot be undone.",
                         AlertWindow::WarningIcon, this);
     warning.addButton("Cancel", 0, KeyPress(KeyPress::escapeKey), KeyPress(KeyPress::returnKey));
@@ -412,7 +485,7 @@ void ColourSchemeEditor::buttonClicked(Button* button)
     const auto file = JuceHelperStuff::getAppDataFolder().getChildFile(name + ".colourscheme");
     if (!file.deleteFile())
     {
-      AlertWindow::showMessageBox(AlertWindow::WarningIcon, "Colour scheme", "Could not delete the colour scheme.");
+      AlertWindow::showMessageBox(AlertWindow::WarningIcon, "Color scheme", "Could not delete the color scheme.");
       return;
     }
     const auto remaining = scheme.getPresets();
@@ -428,13 +501,13 @@ bool ColourSchemeEditor::saveScheme(const String& name)
 {
   if (name.isEmpty() || name != File::createLegalFileName(name))
   {
-    AlertWindow::showMessageBox(AlertWindow::WarningIcon, "Colour scheme", "Enter a valid colour scheme name.");
+    AlertWindow::showMessageBox(AlertWindow::WarningIcon, "Color scheme", "Enter a valid color scheme name.");
     return false;
   }
   auto& scheme = ColourScheme::getInstance();
   if (!scheme.savePreset(name))
   {
-    AlertWindow::showMessageBox(AlertWindow::WarningIcon, "Colour scheme", "Could not save the colour scheme.");
+    AlertWindow::showMessageBox(AlertWindow::WarningIcon, "Color scheme", "Could not save the color scheme.");
     return false;
   }
   const auto presets = scheme.getPresets();
@@ -452,13 +525,13 @@ void ColourSchemeEditor::changeListenerCallback(ChangeBroadcaster* source)
 {
   if (source != colourEditor) return;
   auto& colours = ColourScheme::getInstance().colours;
-  if (editedRow < 0 || editedRow >= static_cast<int>(colours.size())) return;
-  auto item = std::next(colours.begin(), editedRow);
+  auto item = colours.find(editedKey);
+  if (item == colours.end()) return;
   const auto colour = colourEditor->getCurrentColour();
   if (item->second == colour) return;
   item->second = colour;
   undoButton->setEnabled(colours != savedColours);
-  colourSelector->updateContent();
+  colourSelector->repaint();
   updateAppearance();
   sendChangeMessage();
 }
@@ -468,8 +541,8 @@ void ColourSchemeEditor::updateAppearance()
 {
   const auto palette = ColourScheme::getInstance().getDialogPalette();
   editorLookAndFeel->setPalette(palette);
-  colourSelector->setColour(ListBox::backgroundColourId, palette.field);
-  colourSelector->setColour(ListBox::outlineColourId, palette.line);
+  colourSelector->setColour(TreeView::backgroundColourId, palette.field);
+  colourSelector->setColour(TreeView::linesColourId, palette.line);
   colourEditor->setColour(ColourSelector::backgroundColourId, palette.face);
   colourEditor->setColour(ColourSelector::labelTextColourId, palette.ink);
   colourEditor->setColour(ColourSelector::panelColourId, palette.section);

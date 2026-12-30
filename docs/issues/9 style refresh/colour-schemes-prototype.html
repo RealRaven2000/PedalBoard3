@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Pedalboard 3 – Colour Schemes prototype</title>
+  <title>Pedalboard 3 – Color Schemes prototype</title>
   <style>
     * { box-sizing: border-box; }
     :root {
@@ -137,33 +137,73 @@
     }
     .workspace {
       display: grid;
-      grid-template-columns: 215px minmax(0, 1fr);
+      grid-template-columns: 250px minmax(0, 1fr);
       gap: 14px;
       padding: 0 14px 14px;
     }
     .swatch-list {
+      --label-start: 28px;
+      height: clamp(480px, 100vh - 155px, 750px);
+      overflow-y: auto;
+      scrollbar-width: thin;
       border: 1px solid var(--line);
       border-radius: 4px;
-      overflow: hidden;
       background: white;
     }
+    .swatch-list summary {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      list-style: none;
+      cursor: pointer;
+      padding: 4px 8px;
+      background: var(--panel);
+      color: var(--focus);
+      font-size: 14px;
+      font-weight: 600;
+      user-select: none;
+    }
+    .swatch-list summary::-webkit-details-marker { display: none; }
+    .swatch-list summary::before {
+      content: "";
+      box-sizing: border-box;
+      flex: 0 0 15px;
+      height: 15px;
+      border: 1px solid var(--accent);
+      background:
+        linear-gradient(currentColor, currentColor) center / 9px 1px no-repeat,
+        linear-gradient(currentColor, currentColor) center / 1px 9px no-repeat;
+    }
+    .swatch-list details[open] > summary::before {
+      background-size: 9px 1px, 0 0;
+    }
+    .swatch-list summary:hover { background: #d7e8ef; }
+    .swatch-list summary:focus-visible { outline-offset: -2px; }
     .swatch {
       width: 100%;
       height: 25px;
       border: 0;
-      padding: 0 9px;
+      padding: 0 5px 0 var(--label-start);
       text-align: left;
       font-size: 14px;
       position: relative;
       cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      background: white;
+      color: #172633;
     }
-    .swatch[aria-pressed="true"]::after {
+    .swatch::before {
       content: "";
-      position: absolute;
-      inset: 2px;
-      border: 2px dashed currentColor;
-      pointer-events: none;
+      flex: 0 0 32px;
+      height: 16px;
+      border-radius: 4px;
+      background: linear-gradient(var(--sample), var(--sample)), white;
+      box-shadow: inset 0 0 0 1px rgba(23, 38, 51, .25);
     }
+    .swatch:hover { background: #eaf3f7; }
+    .swatch[aria-pressed="true"] { background: #bfddf2; }
     .swatch:focus-visible { outline-offset: -3px; z-index: 1; }
     .picker {
       display: grid;
@@ -190,7 +230,7 @@
       font-weight: 600;
       font-variant-numeric: tabular-nums;
     }
-    .colour-space {
+    .color-space {
       display: grid;
       grid-template-columns: minmax(0, 1fr) 36px;
       gap: 15px;
@@ -278,53 +318,54 @@
       background: white;
     }
     @media (max-width: 650px) {
-      .workspace { grid-template-columns: 170px minmax(0, 1fr); gap: 8px; }
-      .swatch { padding-left: 5px; font-size: 12px; }
+      .workspace { grid-template-columns: 205px minmax(0, 1fr); gap: 8px; }
+      .swatch { padding-right: 4px; gap: 5px; font-size: 12px; }
+      .swatch::before { flex-basis: 22px; }
       .channels { grid-template-columns: 35px 36px minmax(0, 1fr); gap: 4px; }
-      .colour-space { grid-template-columns: minmax(0, 1fr) 22px; gap: 8px; }
+      .color-space { grid-template-columns: minmax(0, 1fr) 22px; gap: 8px; }
     }
   </style>
 </head>
 <body>
-  <main class="window" aria-label="Colour Schemes">
+  <main class="window" aria-label="Color Schemes">
     <div class="titlebar">
-      <span>Colour Schemes</span><span class="close" aria-hidden="true">×</span>
+      <span>Color Schemes</span><span class="close" aria-hidden="true">×</span>
     </div>
     <div class="toolbar">
       <div class="preset-control" id="preset-control">
         <input class="preset" id="preset" value="default"
-          aria-label="Colour scheme preset">
+          aria-label="Color scheme preset">
         <button class="preset-toggle" id="preset-toggle" type="button"
-          aria-label="Show colour schemes" aria-expanded="false"></button>
+          aria-label="Show color schemes" aria-expanded="false"></button>
         <div class="preset-options" id="presets" role="listbox" hidden></div>
       </div>
-      <button class="icon-button" id="new" title="New colour scheme"
-        aria-label="New colour scheme">
+      <button class="icon-button" id="new" title="New color scheme"
+        aria-label="New color scheme">
         <svg viewBox="0 0 24 24" aria-hidden="true">
           <path d="M5 3h9l5 5v13H5z M14 3v6h5 M9 15h6 M12 12v6"/>
         </svg>
       </button>
-      <button class="icon-button" id="save" title="Save current colour scheme"
-        aria-label="Save current colour scheme">
+      <button class="icon-button" id="save" title="Save current color scheme"
+        aria-label="Save current color scheme">
         <svg viewBox="0 0 24 24" aria-hidden="true">
           <path d="M4 3h13l3 3v15H4z M8 3v6h8V3 M8 21v-8h8v8"/>
         </svg>
       </button>
-      <button class="icon-button" id="delete" title="Delete selected colour scheme"
-        aria-label="Delete selected colour scheme" disabled>
+      <button class="icon-button" id="delete" title="Delete selected color scheme"
+        aria-label="Delete selected color scheme" disabled>
         <svg viewBox="0 0 24 24" aria-hidden="true">
           <path d="m6 6 12 12M18 6 6 18"/>
         </svg>
       </button>
     </div>
     <div class="workspace">
-      <section class="swatch-list" id="swatches" aria-label="Scheme colours">
+      <section class="swatch-list" id="swatches" aria-label="Scheme colors">
       </section>
-      <section class="picker" aria-label="Colour editor">
+      <section class="picker" aria-label="Color editor">
         <div class="preview checker">
           <output class="preview-value" id="preview"></output>
         </div>
-        <div class="colour-space">
+        <div class="color-space">
           <div class="sv" id="sv" aria-label="Saturation and value" tabindex="0">
             <div class="sv-marker" id="sv-marker"></div>
           </div>
@@ -337,20 +378,43 @@
     </div>
   </main>
   <script>
-    const initial = {
-      'Audio Connection': 'FF377EA0', 'Button Colour': 'FFCDC8AC',
-      'Button Highlight': 'B09A9AF0', 'CPU Meter Colour': 'B0B0B0FF',
-      'Dialog Face': 'FFE8F1F4', 'Dialog Inner Background': 'FFFCFAFA',
-      'Field Background': 'FFFED87C', 'Level Dial Colour': 'FF8C8CCC',
-      'List Selected Colour': 'FFAD0E0E', 'Menu Selection Colour': '40000000',
-      'Parameter Connection': 'FFCCA88F', 'Plugin Background': 'FFEEEEEE',
-      'Plugin Border': 'FF1796ED', 'Slider Colour': 'FF9A9181',
-      'Text Colour': 'FF131A70', 'Text Editor Colour': 'FFFFFFFF',
-      'Tick Box Colour': '809A9181', 'VU Meter Lower Colour': '7F00BF00',
-      'VU Meter Over Colour': '7FFF0000', 'VU Meter Upper Colour': '7FFFFF00',
-      'Vector Colour': '80000000', 'Waveform Colour': 'FFB0B0FF',
-      'Window Background': 'FFB8DEED'
+    const groups = {
+      'Board & Connections': {
+        'Board Background': 'FFFED87C',
+        'Audio Connection': 'FF377EA0',
+        'Parameter Connection': 'FFCCA88F'
+      },
+      'Plugins': {
+        'Plugin Background': 'FFEEEEEE',
+        'Plugin Title': 'FF131A70',
+        'Plugin Border': 'FF1796ED'
+      },
+      'Windows & Dialogs': {
+        'Menus and Tools': 'FFB8DEED',
+        'Dialog Inner Background': 'FFFCFAFA',
+        'Text': 'FF131A70',
+        'Text Editor Background': 'FFFFFFFF',
+        'List Selection': 'FFAD0E0E',
+        'Menu Selection': '40000000',
+        'Tooltip Background': 'FFFFFCE0'
+      },
+      'Buttons & Controls': {
+        'Button': 'FFCDC8AC',
+        'Button Highlight': 'B09A9AF0',
+        'Accent': 'FFFFDC80',
+        'Active Checkmark': 'FF634204',
+        'Slider': 'FF9A9181',
+        'Level Dial': 'FF8C8CCC'
+      },
+      'Meters & Displays': {
+        'CPU Meter': 'B0B0B0FF',
+        'VU Meter Lower': '7F00BF00',
+        'VU Meter Upper': '7FFFFF00',
+        'VU Meter Over': '7FFF0000',
+        'Waveform': 'FFB0B0FF'
+      }
     };
+    const initial = Object.assign({}, ...Object.values(groups));
     const $ = id => document.getElementById(id);
     const schemes = new Map([['default', {...initial}]]);
     let colors = {...initial}, selected = 'Dialog Inner Background';
@@ -364,16 +428,6 @@
     const composite = ([r,g,b,a]) => [r,g,b].map(c => Math.round(c*a/255 + 255-a));
     const contrast = rgb => Math.sqrt(rgb[0]**2*.241 + rgb[1]**2*.691
       + rgb[2]**2*.068) > 130 ? '#172633' : 'white';
-    function swatchInk(raw, visible) {
-      const saturation = rgb => {
-        const max = Math.max(...rgb.slice(0,3));
-        return max ? (max-Math.min(...rgb.slice(0,3)))/max : 0;
-      };
-      const brightness = Math.sqrt(visible[0]**2*.241 + visible[1]**2*.691
-        + visible[2]**2*.068)/255;
-      return brightness < .52 || (saturation(raw) > .70
-        && saturation(visible) > .40 && brightness < .76) ? 'white' : '#172633';
-    }
     function rgbToHsv([r,g,b,a]) {
       r/=255; g/=255; b/=255;
       const max = Math.max(r,g,b), min = Math.min(r,g,b), delta = max-min;
@@ -392,11 +446,7 @@
       return [...rgb[Math.floor(hue/60)%6].map(n => Math.round((n+m)*255)),alpha];
     }
     function updateSwatch(button, name) {
-      const raw = unpack(colors[name]), rgb = composite(raw);
-      const ink = swatchInk(raw, rgb);
-      button.style.background = `rgb(${rgb.join(',')})`;
-      button.style.color = ink;
-      button.style.textShadow = ink === 'white' ? '0 1px 2px #172633b0' : 'none';
+      button.style.setProperty("--sample", rgba(unpack(colors[name])));
       button.setAttribute('aria-pressed', String(name === selected));
     }
     function select(name) {
@@ -421,7 +471,7 @@
       $('swatches').querySelectorAll('button').forEach(button =>
         updateSwatch(button, button.dataset.name));
     }
-    function updateColour(rgb) {
+    function updateColor(rgb) {
       colors[selected] = pack(rgb);
       render();
     }
@@ -431,14 +481,14 @@
       const newHsv = rgbToHsv(rgb);
       if (index < 3) [hue,saturation,value] = newHsv;
       alpha = rgb[3];
-      updateColour(rgb);
+      updateColor(rgb);
     }
     function handlePointer(element, handler) {
       const move = event => {
         const bounds = element.getBoundingClientRect();
         handler(clamp((event.clientX-bounds.left)/bounds.width,0,1),
           clamp((event.clientY-bounds.top)/bounds.height,0,1));
-        updateColour(hsvToRgb());
+        updateColor(hsvToRgb());
       };
       element.addEventListener('pointerdown', event => {
         element.setPointerCapture(event.pointerId); move(event);
@@ -447,13 +497,22 @@
         if (element.hasPointerCapture(event.pointerId)) move(event);
       });
     }
-    Object.keys(colors).forEach(name => {
-      const button = document.createElement('button');
-      button.className = 'swatch'; button.dataset.name = name;
-      button.textContent = name;
-      button.addEventListener('click', () => select(name));
-      $('swatches').append(button);
-    });
+    for (const [title, entries] of Object.entries(groups)) {
+      const group = document.createElement('details');
+      group.open = true;
+      const heading = document.createElement('summary');
+      heading.textContent = title;
+      group.append(heading);
+      for (const name of Object.keys(entries)) {
+        const button = document.createElement('button');
+        button.className = 'swatch';
+        button.dataset.name = name;
+        button.textContent = name;
+        button.addEventListener('click', () => select(name));
+        group.append(button);
+      }
+      $('swatches').append(group);
+    }
     names.forEach((name,index) => {
       const label = document.createElement('label');
       label.htmlFor = name+'-hex'; label.textContent = name;
@@ -505,8 +564,8 @@
     $('new').addEventListener('click', () => {
       let name = $('preset').value.trim();
       if (!name || schemes.has(name)) {
-        name = 'New Colour Scheme';
-        for (let i=2; schemes.has(name); ++i) name = `New Colour Scheme ${i}`;
+        name = 'New Color Scheme';
+        for (let i=2; schemes.has(name); ++i) name = `New Color Scheme ${i}`;
       }
       $('preset').value = name; schemes.set(name,{...colors}); updatePresets();
       $('preset').focus(); $('preset').select();
