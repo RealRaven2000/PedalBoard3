@@ -191,7 +191,11 @@ void FilterGraph::addFilter (const PluginDescription* desc, double x, double y)
             node->properties.set ("x", x);
             node->properties.set ("y", y);
             PropertiesSingleton::normalizeFavoritePluginVariants({ *desc });
-            node->properties.set ("pluginFavoriteIdentifier", PropertiesSingleton::getFavoriteVariantIdentifier(*desc));
+            // Only fresh additions inherit the default. Patch and history
+            // restoration use the individual node's saved port layout.
+            const auto variantId = PropertiesSingleton::getFavoriteVariantIdentifier(*desc);
+            node->properties.set("pluginFavoriteIdentifier", variantId);
+            node->properties.set("forceStereoPair", PropertiesSingleton::prefersStereoPair(variantId));
             changed();
         }
         else

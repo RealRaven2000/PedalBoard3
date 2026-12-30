@@ -31,6 +31,8 @@ class PropertiesSingleton
 	static ApplicationProperties& getInstance();
   static StringArray getBlacklistedPluginVariants();
   static StringArray setPluginVariantsBlacklisted(const StringArray& pluginIds, bool blacklisted);
+  static bool prefersStereoPair(const String& pluginId);
+  static void setStereoPairPreference(const String& pluginId, bool enabled);
   static StringArray getFavoritePluginVariants();
   static String getFavoriteVariantIdentifier(const PluginDescription& plugin);
   static bool normalizeFavoritePluginVariants(const Array<PluginDescription>& plugins);

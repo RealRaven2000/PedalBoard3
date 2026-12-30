@@ -28,6 +28,7 @@ PropertiesSingleton PropertiesSingleton::singletonInstance;
 namespace
 {
   constexpr auto pluginVariantBlacklistKey = "pluginVariantBlacklist";
+  constexpr auto stereoPairKey = "pluginVariantStereoPairs";
   constexpr auto pluginVariantFavoritesKey = "pluginVariantFavorites";
 
   StringArray readPluginVariants(const char* key)
@@ -81,6 +82,23 @@ StringArray PropertiesSingleton::setPluginVariantsBlacklisted(const StringArray&
 
   savePluginVariants(pluginVariantBlacklistKey, "PLUGINVARIANTBLACKLIST", blacklistIds);
   return blacklistIds;
+}
+
+bool PropertiesSingleton::prefersStereoPair(const String& pluginId)
+{
+  return pluginId.isNotEmpty() && readPluginVariants(stereoPairKey).contains(pluginId);
+}
+
+void PropertiesSingleton::setStereoPairPreference(const String& pluginId, bool enabled)
+{
+  if (pluginId.isEmpty()) return;
+  auto ids = readPluginVariants(stereoPairKey);
+  if (ids.contains(pluginId) == enabled) return;
+  if (enabled)
+    ids.add(pluginId);
+  else
+    ids.removeString(pluginId);
+  savePluginVariants(stereoPairKey, "PLUGINVARIANTSTEREOPAIRS", ids);
 }
 
 StringArray PropertiesSingleton::getFavoritePluginVariants()

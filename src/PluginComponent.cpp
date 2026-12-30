@@ -857,6 +857,7 @@ void PluginComponent::setForceStereoPair(bool enabled)
   if (auto* field = findParentComponentOfClass<PluginField>())
     field->recordPluginChange(node->nodeID.uid, "Stereo Pair Display", false,
       [enabled](PluginComponent& plugin, bool redo) { plugin.setForceStereoPair(redo ? enabled : !enabled); });
+  PropertiesSingleton::setStereoPairPreference(favoriteVariantId, enabled);
   forceStereoPair = enabled;
   node->properties.set("forceStereoPair", enabled);
   findStereoPorts();
