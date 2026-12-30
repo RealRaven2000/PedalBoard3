@@ -1,14 +1,15 @@
 #undef  WIN32_LEAN_AND_MEAN
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
-#ifdef PEDALBOARD_SCANNER
+#include "../../src/BuildVersion.h"
+#if defined(PEDALBOARD_SCANNER) && PEDALBOARD_PREVIEW_BUILD
   // The scanner is versioned independently of host-only previews.
+  #undef PEDALBOARD_WINDOWS_VERSION
+  #undef PEDALBOARD_WINDOWS_VERSION_TEXT
+  #undef PEDALBOARD_PRODUCT_VERSION_TEXT
   #define PEDALBOARD_WINDOWS_VERSION 3,0,0,118
   #define PEDALBOARD_WINDOWS_VERSION_TEXT "3.0.0.118"
   #define PEDALBOARD_PRODUCT_VERSION_TEXT "3.0pre118"
-  #define PEDALBOARD_PREVIEW_BUILD 1
-#else
-  #include "../../src/BuildVersion.h"
 #endif
 
 VS_VERSION_INFO VERSIONINFO
