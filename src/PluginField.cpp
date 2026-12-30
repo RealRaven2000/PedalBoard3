@@ -720,7 +720,7 @@ void PluginField::addFilter(int index, bool broadcastChangeMessage)
 	PluginComponent *plugin;
 	AudioProcessorGraph::Node *node;
 
-	if(index < signalPath->getNumFilters())
+	if (index >= 0 && index < signalPath->getNumFilters())
 	{
 		node = signalPath->getNode(index);
 
@@ -3087,7 +3087,9 @@ bool PluginField::restorePlugin(BoardEdit& edit)
     signalPath->removeFilter(edit.pluginId);
     return false;
   }
-  addFilter(signalPath->getNumFilters() - 1, false);
+  // JUCE keeps nodes sorted by ID. Restoring an older ID can insert it
+  // before a surviving node, even when the most recent addition was undone.
+  addFilter(signalPath->getGraph().getNodes().indexOf(node.get()), false);
   if (edit.userName.isNotEmpty())
   {
     userNames[edit.pluginId] = edit.userName;

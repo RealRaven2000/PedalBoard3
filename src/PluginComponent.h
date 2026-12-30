@@ -195,7 +195,7 @@ class PluginComponent : public Component,
 
 	///	The plugin this component represents.
 	//AudioProcessor *plugin;
-	AudioProcessorGraph::Node *node;
+	AudioProcessorGraph::Node::Ptr node;
 	///	Window for the plugin.
 	PluginEditorWindow *pluginWindow;
 
