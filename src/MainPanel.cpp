@@ -439,7 +439,7 @@ public:
     g.drawVerticalLine(0, 0.0f, (float) bounds.getHeight());
     g.drawVerticalLine(bounds.getRight() - 1, 0.0f, (float) bounds.getHeight());
     g.setColour(active ? ink : palette.mutedText);
-    g.setFont(FontOptions(15.0f).withStyle(active ? "Bold" : "Regular"));
+    g.setFont(active ? ColourScheme::captionFont(20.0f) : Font(FontOptions(15.0f)));
     g.drawText(button.getButtonText(), bounds.reduced(6, 0), Justification::centred);
     if (button.hasKeyboardFocus(false))
     {
@@ -941,16 +941,18 @@ public:
     PluginListWindow(KnownPluginList& knownPluginList, MainPanel *p):
     DocumentWindow("Available Plugins",
                    ColourScheme::getInstance().getDialogPalette().face,
-				   DocumentWindow::minimiseButton | DocumentWindow::closeButton),
+                   DocumentWindow::minimiseButton | DocumentWindow::closeButton, false),
 	panel(p)
     {
-        setContentOwned(new PedalboardPluginListComponent(knownPluginList), true);
+    setAssociatedComponent(p);
+    setUsingNativeTitleBar(true);
+    addToDesktop();
+    setContentOwned(new PedalboardPluginListComponent(knownPluginList), true);
 
         setResizable(true, false);
         setResizeLimits(420, 230, 2400, 1800);
         //setTopLeftPosition(60, 60);
 		centreWithSize(1050, 500);
-		setUsingNativeTitleBar(true);
     JuceHelperStuff::useSoftwareRendererForResize(*this);
 		//setDropShadowEnabled(false);
 		getPeer()->setIcon(ImageCache::getFromMemory(Images::icon512_png,
@@ -1233,6 +1235,11 @@ MainPanel::~MainPanel()
 
 	if(listWindow)
 		delete listWindow;
+
+  if (colorSchemeEditor != nullptr)
+    delete colorSchemeEditor->findParentComponentOfClass<DialogWindow>();
+  if (eventLog != nullptr)
+    delete eventLog->findParentComponentOfClass<DialogWindow>();
 
 	for(i=0;i<patches.size();++i)
 		delete patches[i];
@@ -1654,6 +1661,18 @@ void MainPanel::getCommandInfo(const CommandID commandID,
 }
 
 //------------------------------------------------------------------------------
+static bool restoreOpenDialog(Component* content)
+{
+  if (content == nullptr) return false;
+  if (auto* window = content->findParentComponentOfClass<DialogWindow>())
+  {
+    window->setMinimised(false);
+    window->setVisible(true);
+    window->toFront(true);
+  }
+  return true;
+}
+
 bool MainPanel::perform(const InvocationInfo &info)
 {
 	int i;
@@ -1833,11 +1852,15 @@ bool MainPanel::perform(const InvocationInfo &info)
 		case OptionsPluginList:
       if (listWindow == nullptr)
         listWindow = new PluginListWindow(pluginList, this);
+      listWindow->setMinimised(false);
       listWindow->toFront(true);
 			break;
 		case OptionsColourSchemes:
 			{
-				ColourSchemeEditor *dlg = new ColourSchemeEditor();
+        if (restoreOpenDialog(colorSchemeEditor)) break;
+
+        auto* dlg = new ColourSchemeEditor();
+        colorSchemeEditor = dlg;
 
 				dlg->addChangeListener(this);
 
@@ -1902,18 +1925,20 @@ bool MainPanel::perform(const InvocationInfo &info)
 			break;
 		case HelpLog:
 			{
-				LogDisplay *dlg = new LogDisplay();
+        if (restoreOpenDialog(eventLog)) break;
+        auto* dlg = new LogDisplay();
+        eventLog = dlg;
 
 				dlg->setSize(600, 400);
 
 				JuceHelperStuff::showNonModalDialog(L"Event Log",
 													dlg,
-													0,
+                          this,
 													ColourScheme::getInstance().colours[L"Window Background"],
 													true,
 													true,
 													false,
-													true);
+                          false);
 			}
 			break;
 		case PatchNextPatch:

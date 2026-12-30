@@ -80,7 +80,7 @@ public:
                       const bool shouldBeResizable,
                       const bool useBottomRightCornerResizer,
 					  const bool deleteContent = false)
-        : DialogWindow (title, colour, escapeKeyTriggersCloseButton_, true),
+        : DialogWindow (title, colour, escapeKeyTriggersCloseButton_, !deleteContent),
 		deleteDialog(deleteContent)
     {
         if (! JUCEApplication::isStandaloneApp())
@@ -175,6 +175,7 @@ void JuceHelperStuff::showNonModalDialog(const String& dialogTitle,
 	TempDialogWindow* dw = new TempDialogWindow (dialogTitle, contentComponent, componentToCentreAround,
                                                  backgroundColour, escapeKeyTriggersCloseButton,
                                                  shouldBeResizable, useBottomRightCornerResizer, true);
+  dw->setAssociatedComponent(componentToCentreAround);
 	dw->setUsingNativeTitleBar(true);
 
 	dw->addToDesktop();

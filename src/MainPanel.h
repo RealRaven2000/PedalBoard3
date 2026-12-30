@@ -254,6 +254,9 @@ private:
 	///	Window to display/edit the list of possible plugins.
 	PluginListWindow *listWindow;
 
+  Component::SafePointer<class ColourSchemeEditor> colorSchemeEditor;
+  Component::SafePointer<class LogDisplay> eventLog;
+
 	///	The currently-loaded patches.
 	Array<XmlElement *> patches;
 	///	The index of the current patch.
