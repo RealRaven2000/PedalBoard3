@@ -564,9 +564,9 @@ void BranchesLAF::drawTickBox(Graphics& g,
                               bool isMouseOverButton,
                               bool isButtonDown)
 {
-  const auto& colours = ColourScheme::getInstance().colours;
-  const auto face = colours.at(L"Tick Box Colour");
-  const auto ink = face.contrasting(colours.at(L"Vector Colour"), 0.55f);
+  const auto palette = ColourScheme::getInstance().getDialogPalette();
+  const auto face = ticked ? palette.actionFill : palette.field;
+  const auto ink = ticked ? palette.checkmark : palette.border;
   const auto alpha = isEnabled ? 1.0f : 0.45f;
   const auto size = jmin(w, h) * 0.8f;
   const Rectangle<float> box(x + (w - size) * 0.5f, y + (h - size) * 0.5f, size, size);
@@ -587,12 +587,7 @@ void BranchesLAF::drawTickBox(Graphics& g,
     return;
   }
 
-  Path tick;
-  tick.startNewSubPath(0.18f, 0.5f);
-  tick.lineTo(0.41f, 0.74f);
-  tick.lineTo(0.82f, 0.24f);
-  tick.applyTransform(AffineTransform::scale(size).translated(box.getX(), box.getY()));
-  g.strokePath(tick, PathStrokeType(size * 0.16f, PathStrokeType::curved, PathStrokeType::rounded));
+  drawCheckmark(g, box);
 }
 
 //------------------------------------------------------------------------------

@@ -55,6 +55,35 @@ File MainPanel::lastDocument = File();
 
 namespace
 {
+// Adjust only HSL lightness. Measure the visible fill after applying the preset's alpha.
+static Colour cpuMeterFill(Colour background, Colour selected)
+{
+  const auto fill = background.overlaidWith(selected);
+  const auto base = background.getPerceivedBrightness();
+  constexpr float minimumGap = 0.22f;
+  if (std::abs(fill.getPerceivedBrightness() - base) >= minimumGap || selected.isTransparent())
+    return fill;
+
+  // Find the nearest readable shade towards black or white, retaining hue and saturation.
+  const bool lighten = base < 0.5f;
+  float startLightness = selected.getLightness();
+  float endLightness = lighten ? 1.0f : 0.0f;
+  auto result = background.overlaidWith(selected.withLightness(endLightness));
+  for (int step = 0; step < 8; ++step)
+  {
+    const float mid = (startLightness + endLightness) * 0.5f;
+    const auto candidate = background.overlaidWith(selected.withLightness(mid));
+    if (std::abs(candidate.getPerceivedBrightness() - base) >= minimumGap)
+    {
+      result = candidate;
+      endLightness = mid;
+    }
+    else
+      startLightness = mid;
+  }
+  return result;
+}
+
 class CpuMeterSlider final : public Slider
 {
 public:
@@ -64,8 +93,7 @@ public:
   {
     auto& colours = ColourScheme::getInstance().colours;
     const auto background = colours[L"Window Background"];
-    const auto configured = background.overlaidWith(colours[L"CPU Meter Colour"]);
-    const auto foreground = background.contrasting(configured, 0.4f);
+    const auto foreground = cpuMeterFill(background, colours[L"CPU Meter Colour"]);
     const auto bounds = getLocalBounds();
     g.setColour(background);
     g.fillRect(bounds);
@@ -120,7 +148,7 @@ public:
     setColour(TextEditor::backgroundColourId, palette.field);
     setColour(TextEditor::textColourId, ink);
     setColour(TextEditor::outlineColourId, border);
-    setColour(TextEditor::focusedOutlineColourId, focus);
+    setColour(TextEditor::focusedOutlineColourId, palette.editorFocus);
     setColour(TextEditor::highlightColourId, palette.selection);
     setColour(TextEditor::highlightedTextColourId, ink);
     setColour(TextEditor::shadowColourId, Colours::transparentBlack);
@@ -158,7 +186,7 @@ public:
       return AlertTheme::drawButtonBackground(g, button, colour, hovered, down);
 
     const auto bounds = button.getLocalBounds().toFloat().reduced(0.5f);
-    if (palette.face.getPerceivedBrightness() < 0.5f && isPrimaryAction(button))
+    if (isPrimaryAction(button))
       return drawPrimaryAction(g, button, hovered, down, focus);
 
     const auto alpha = button.isEnabled() ? 1.0f : 0.48f;
@@ -174,7 +202,7 @@ public:
       return AlertTheme::drawButtonText(g, button, hovered, down);
 
     const bool dark = palette.face.getPerceivedBrightness() < 0.5f;
-    const auto colour = dark && isPrimaryAction(button) ? primaryInk()
+    const auto colour = isPrimaryAction(button) ? primaryInk()
       : dark && button.getProperties()["accentAction"] ? primaryFill() : ink;
     g.setColour(colour.withAlpha(button.isEnabled() ? 1.0f : 0.48f));
     g.setFont(getTextButtonFont(button, button.getHeight()));
@@ -189,7 +217,7 @@ public:
   void drawTextEditorOutline(Graphics& g, int width, int height, TextEditor& editor) override
   {
     const bool focused = editor.hasKeyboardFocus(true);
-    g.setColour(focused ? focus : border);
+    g.setColour(focused ? editor.findColour(TextEditor::focusedOutlineColourId) : border);
     g.drawRoundedRectangle(Rectangle<float>(width, height).reduced(0.5f), 3.0f, focused ? 2.0f : 1.0f);
   }
 
@@ -201,7 +229,7 @@ public:
       labelled ? bounds.getX() + 10.0f : bounds.getCentreX(), bounds.getCentreY() });
     if (button.getToggleState())
     {
-      drawSelectedBox(g, box);
+      drawSelectedBox(g, box, button.isEnabled() ? 1.0f : 0.5f);
     }
     else
     {
@@ -337,18 +365,14 @@ public:
   {
     const auto box = Rectangle<float>(x, y, w, h).withSizeKeepingCentre(18.0f, 18.0f);
     const float alpha = enabled ? 1.0f : 0.5f;
-    g.setColour((ticked ? Colour(0xffffda80) : palette.field).withAlpha(alpha));
-    g.fillRoundedRectangle(box, 2.0f);
-    g.setColour((ticked ? Colour(0xff634204) : border).withAlpha(alpha));
-    g.drawRoundedRectangle(box.reduced(0.8f), 2.0f, ticked ? 1.6f : 1.0f);
     if (ticked)
+      drawSelectedBox(g, box, alpha);
+    else
     {
-      Path check;
-      check.startNewSubPath(box.getX() + 4.0f, box.getCentreY());
-      check.lineTo(box.getX() + 7.5f, box.getBottom() - 4.0f);
-      check.lineTo(box.getRight() - 3.5f, box.getY() + 4.0f);
-      g.setColour(Colour(0xff382500).withAlpha(alpha));
-      g.strokePath(check, PathStrokeType(2.0f, PathStrokeType::curved, PathStrokeType::rounded));
+      g.setColour(palette.field.withAlpha(alpha));
+      g.fillRoundedRectangle(box, 2.0f);
+      g.setColour(border.withAlpha(alpha));
+      g.drawRoundedRectangle(box.reduced(0.8f), 2.0f, 1.0f);
     }
     if (highlighted || down)
     {

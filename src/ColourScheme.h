@@ -40,6 +40,10 @@ struct ColourScheme
     Colour face { 0xffe8f1f4 };
     Colour section { 0xfff8fbfc };
     Colour field { 0xffffffff };
+    Colour actionFill { 0xffffdc80 };
+    Colour checkmark { 0xff634204 };
+    Colour actionInk { 0xff24323c };
+    Colour editorFocus { 0xff126188 };
     Colour ink { 0xff172633 };
     Colour mutedText { 0xff405562 };
     Colour hint { 0xff506471 };

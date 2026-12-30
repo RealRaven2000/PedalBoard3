@@ -1,6 +1,7 @@
 #pragma once
 
 #include "../JuceLibraryCode/JuceHeader.h"
+#include "ColourScheme.h"
 
 template <typename Base>
 class AlertTheme : public Base
@@ -11,8 +12,8 @@ public:
     return button.getProperties()["primaryAction"] || button.isRegisteredForShortcut(KeyPress(KeyPress::returnKey));
   }
 
-  static Colour primaryFill() { return Colour(0xffffdc80); }
-  static Colour primaryInk()  { return Colour(0xff24323c); }
+  static Colour primaryFill() { return ::ColourScheme::getInstance().getDialogPalette().actionFill; }
+  static Colour primaryInk()  { return ::ColourScheme::getInstance().getDialogPalette().actionInk; }
 
   static void drawPrimaryAction(Graphics& g, Button& button, bool hovered, bool down, Colour focus)
   {
@@ -29,12 +30,17 @@ public:
 
   static void drawSelectedBox(Graphics& g, juce::Rectangle<float> box, float alpha = 1.0f)
   {
-    g.setColour(Colour(0xffffda80).withAlpha(alpha));
+    const auto palette = ::ColourScheme::getInstance().getDialogPalette();
+    g.setColour(palette.actionFill.withMultipliedAlpha(alpha));
     g.fillRoundedRectangle(box, 2.0f);
-    g.setColour(Colour(0xff634204).withAlpha(alpha));
+    g.setColour(palette.checkmark.withMultipliedAlpha(alpha));
     g.drawRoundedRectangle(box.reduced(0.8f), 2.0f, 1.6f);
+    drawCheckmark(g, box);
+  }
+
+  static void drawCheckmark(Graphics& g, juce::Rectangle<float> box)
+  {
     const auto cross = box.reduced(box.getWidth() * (5.0f / 17.0f));
-    g.setColour(Colour(0xff382500).withAlpha(alpha));
     g.drawLine(cross.getX(), cross.getY(), cross.getRight(), cross.getBottom(), 2.0f);
     g.drawLine(cross.getRight(), cross.getY(), cross.getX(), cross.getBottom(), 2.0f);
   }
@@ -68,7 +74,7 @@ public:
 
     const auto face = alert->findColour(AlertWindow::backgroundColourId);
     const auto ink = alert->findColour(AlertWindow::textColourId);
-    if (face.getPerceivedBrightness() < 0.5f && isPrimaryAction(button))
+    if (isPrimaryAction(button))
       return drawPrimaryAction(g, button, hovered, down, ink);
     const auto focused = button.hasKeyboardFocus(false);
     const auto bounds = button.getLocalBounds().toFloat().reduced(focused ? 1.0f : 0.5f);
@@ -87,8 +93,7 @@ public:
       return;
     }
 
-    const auto primary = alert->findColour(AlertWindow::backgroundColourId).getPerceivedBrightness() < 0.5f
-                         && isPrimaryAction(button);
+    const auto primary = isPrimaryAction(button);
     const auto ink = primary ? primaryInk() : alert->findColour(AlertWindow::textColourId);
     g.setColour(ink.withMultipliedAlpha(button.isEnabled() ? 1.0f : 0.48f));
     g.setFont(this->getTextButtonFont(button, button.getHeight()));

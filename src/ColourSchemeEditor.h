@@ -87,8 +87,10 @@ private:
   class EditorLookAndFeel;
   std::unique_ptr<EditorLookAndFeel> editorLookAndFeel;
   void updateAppearance();
+  void updatePasteInk();
   bool saveScheme(const String& name);
   std::unique_ptr<Button> undoButton;
+  std::unique_ptr<Button> pasteButton;
   std::map<String, Colour> savedColours;
   void rememberPreset();
   void refreshPalette();

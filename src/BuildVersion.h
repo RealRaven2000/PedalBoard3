@@ -3,8 +3,8 @@
 // Increase the build number for each distributed binary, including version changes.
 #define PEDALBOARD_VERSION_MAJOR 3
 #define PEDALBOARD_VERSION_MINOR 0
-#define PEDALBOARD_VERSION_PATCH 0
-#define PEDALBOARD_BUILD_NUMBER 126
+#define PEDALBOARD_VERSION_PATCH 1
+#define PEDALBOARD_BUILD_NUMBER 131
 #define PEDALBOARD_PREVIEW_BUILD 1
 
 #define PEDALBOARD_STRINGIFY_VALUE(value) #value

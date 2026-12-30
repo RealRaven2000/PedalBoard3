@@ -24,8 +24,35 @@ using namespace std;
 
 namespace
 {
+  float relativeLuminance(Colour colour)
+  {
+    const auto linear = [](float c)
+    {
+      return c <= 0.04045f ? c / 12.92f : std::pow((c + 0.055f) / 1.055f, 2.4f);
+    };
+    return 0.2126f * linear(colour.getFloatRed()) + 0.7152f * linear(colour.getFloatGreen())
+         + 0.0722f * linear(colour.getFloatBlue());
+  }
+
+  float contrastRatio(Colour a, Colour b)
+  {
+    const auto x = relativeLuminance(a);
+    const auto y = relativeLuminance(b);
+    return (jmax(x, y) + 0.05f) / (jmin(x, y) + 0.05f);
+  }
+
+  Colour readableInk(Colour background, Colour preferred)
+  {
+    if (contrastRatio(background, background.overlaidWith(preferred)) >= 4.5f)
+      return preferred;
+    return relativeLuminance(background) > 0.179f ? Colours::black : Colours::white;
+  }
+
   constexpr auto dialogFaceKey = "Dialog Face";
   constexpr auto tooltipKey = "Tooltip Background";
+  constexpr auto actionFillKey = "Accent Colour";
+  constexpr auto checkmarkKey = "Active Checkmark Colour";
+  constexpr auto obsoleteTickBoxKey = "Tick Box Colour";
   const Colour defaultTooltip { 0xfffffce0 };
   constexpr auto pluginTitleKey = "Plugin Title Colour";
 }
@@ -34,31 +61,45 @@ ColourScheme::DialogPalette ColourScheme::getDialogPalette() const
 {
   DialogPalette palette;
   const auto found = colours.find(dialogFaceKey);
-  if (found == colours.end())
-    return palette;
-
-  const auto face = found->second.withAlpha(1.0f);
-  if (face == palette.face)
-    return palette;
-
-  palette.face = face;
+  const auto face = found == colours.end() ? palette.face : found->second.withAlpha(1.0f);
   const auto dark = face.getPerceivedBrightness() < 0.5f;
-  palette.section = face.interpolatedWith(Colours::white, dark ? 0.08f : 0.70f);
-  palette.field = dark ? face.interpolatedWith(Colours::black, 0.18f) : Colours::white;
-  palette.ink = dark ? Colour(0xffedf4f6) : Colour(0xff172633);
-  palette.mutedText = dark ? Colour(0xffb7c8d0) : Colour(0xff405562);
-  palette.hint = dark ? Colour(0xffaebfc8) : Colour(0xff506471);
-  palette.border = face.interpolatedWith(palette.ink, 0.42f);
-  palette.line = face.interpolatedWith(palette.ink, 0.23f);
-  palette.hover = palette.section.interpolatedWith(palette.ink, 0.07f);
-  palette.selection = palette.field.interpolatedWith(palette.ink, 0.20f);
-  palette.accent = dark ? Colour(0xff8cb9d0) : Colour(0xff537f94);
-  palette.focus = dark ? Colour(0xff9bd9f4) : Colour(0xff126188);
-  palette.scrollTrack = palette.section;
-  palette.scrollThumb = face.interpolatedWith(palette.ink, 0.40f);
-  palette.scrollThumbActive = face.interpolatedWith(palette.ink, 0.60f);
-  palette.meterUnlit = palette.field;
-  palette.meterUnlitEdge = palette.line;
+  if (face != palette.face)
+  {
+    palette.face = face;
+    palette.section = face.interpolatedWith(Colours::white, dark ? 0.08f : 0.70f);
+    palette.field = dark ? face.interpolatedWith(Colours::black, 0.18f) : Colours::white;
+    palette.ink = dark ? Colour(0xffedf4f6) : Colour(0xff172633);
+    palette.mutedText = dark ? Colour(0xffb7c8d0) : Colour(0xff405562);
+    palette.hint = dark ? Colour(0xffaebfc8) : Colour(0xff506471);
+    palette.border = face.interpolatedWith(palette.ink, 0.42f);
+    palette.line = face.interpolatedWith(palette.ink, 0.23f);
+    palette.hover = palette.section.interpolatedWith(palette.ink, 0.07f);
+    palette.selection = palette.field.interpolatedWith(palette.ink, 0.20f);
+    palette.accent = dark ? Colour(0xff8cb9d0) : Colour(0xff537f94);
+    palette.focus = dark ? Colour(0xff9bd9f4) : Colour(0xff126188);
+    palette.scrollTrack = palette.section;
+    palette.scrollThumb = face.interpolatedWith(palette.ink, 0.40f);
+    palette.scrollThumbActive = face.interpolatedWith(palette.ink, 0.60f);
+    palette.meterUnlit = palette.field;
+    palette.meterUnlitEdge = palette.line;
+  }
+
+  palette.actionFill = colours.at(actionFillKey);
+  const auto fill = palette.field.overlaidWith(palette.actionFill);
+  palette.checkmark = readableInk(fill, colours.at(checkmarkKey));
+  palette.actionInk = readableInk(fill, palette.ink);
+  // Keep the accent hue when the original shade disappears against the field.
+  palette.editorFocus = fill;
+  if (contrastRatio(fill, palette.field) < 3.0f)
+  {
+    const auto target = readableInk(palette.field, palette.ink);
+    for (int step = 1; step <= 16; ++step)
+    {
+      palette.editorFocus = fill.interpolatedWith(target, step / 16.0f);
+      if (contrastRatio(palette.editorFocus, palette.field) >= 3.0f)
+        break;
+    }
+  }
   return palette;
 }
 
@@ -106,6 +147,8 @@ void ColourScheme::loadPreset(const String& name)
         // Older presets have no Dialog Face. Use the original light blue default.
         colours[dialogFaceKey] = DialogPalette{}.face;
         colours[tooltipKey] = defaultTooltip;
+        colours[actionFillKey] = DialogPalette{}.actionFill;
+        colours[checkmarkKey] = DialogPalette{}.checkmark;
         colours.erase(pluginTitleKey);
 				forEachXmlChildElement(*rootXml, colour)
 				{
@@ -116,7 +159,7 @@ void ColourScheme::loadPreset(const String& name)
 
 						colName = colour->getStringAttribute("name", "NoName");
 						tempstr = colour->getStringAttribute("value", "FFFFFFFF");
-						if(colName != L"NoName")
+						if(colName != L"NoName" && colName != obsoleteTickBoxKey)
 							colours[colName] = Colour(tempstr.getHexValue32());
 					}
 				}
@@ -176,6 +219,8 @@ bool ColourScheme::doesColoursMatchPreset(const String& name)
 			{
         bool hasDialogFace = false;
         bool hasTooltip = false;
+        bool hasActionFill = false;
+        bool hasCheckmark = false;
         bool hasPluginTitle = false;
 				forEachXmlChildElement(*rootXml, colour)
 				{
@@ -186,10 +231,16 @@ bool ColourScheme::doesColoursMatchPreset(const String& name)
 
 						colName = colour->getStringAttribute("name", "NoName");
 						value = colour->getStringAttribute("value", "FFFFFFFF");
+            if (colName == obsoleteTickBoxKey)
+              continue;
             if (colName == dialogFaceKey)
               hasDialogFace = true;
             if (colName == tooltipKey)
               hasTooltip = true;
+            if (colName == actionFillKey)
+              hasActionFill = true;
+            if (colName == checkmarkKey)
+              hasCheckmark = true;
             if (colName == pluginTitleKey)
               hasPluginTitle = true;
 
@@ -203,6 +254,10 @@ bool ColourScheme::doesColoursMatchPreset(const String& name)
         if (!hasDialogFace && colours[dialogFaceKey] != DialogPalette{}.face)
           retval = false;
         if (!hasTooltip && colours[tooltipKey] != defaultTooltip)
+          retval = false;
+        if (!hasActionFill && colours[actionFillKey] != DialogPalette{}.actionFill)
+          retval = false;
+        if (!hasCheckmark && colours[checkmarkKey] != DialogPalette{}.checkmark)
           retval = false;
         if (!hasPluginTitle && colours[pluginTitleKey] != colours[L"Text Colour"])
           retval = false;
@@ -219,6 +274,8 @@ bool ColourScheme::doesColoursMatchPreset(const String& name)
 //------------------------------------------------------------------------------
 ColourScheme::ColourScheme()
 {
+  colours[actionFillKey] = DialogPalette{}.actionFill;
+  colours[checkmarkKey] = DialogPalette{}.checkmark;
   colours[tooltipKey] = defaultTooltip;
   colours[dialogFaceKey] = DialogPalette{}.face;
 	File defaultFile = JuceHelperStuff::getAppDataFolder().getChildFile("default.colourscheme");
@@ -251,7 +308,6 @@ ColourScheme::ColourScheme()
 		colours[L"Menu Selection Colour"] = Colour(0x40000000);
 		colours[L"Waveform Colour"] = Colour(0xFFB0B0FF);
 		colours[L"Level Dial Colour"] = Colour(0xFFB0B0FF).darker(0.25f);
-		colours[L"Tick Box Colour"] = Colour(0x809A9181);
 
 		savePreset(L"default");
 	}

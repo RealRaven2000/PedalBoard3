@@ -60,7 +60,8 @@ public:
         editableColour      = 1 << 2,   /**< if set, the colour shows at the top of the component is editable. */
         showSliders         = 1 << 3,   /**< if set, RGB sliders are shown at the bottom of the component. */
         showColourspace     = 1 << 4,   /**< if set, a big HSV selector is shown. */
-        flatLayout          = 1 << 5    /**< Use flat panels and compact component sliders. */
+        flatLayout          = 1 << 5,   /**< Use flat panels and compact component sliders. */
+        alphaLast           = 1 << 6    /**< Show and edit eight-digit hex as RRGGBBAA. */
     };
 
     //==============================================================================

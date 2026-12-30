@@ -363,7 +363,11 @@ public:
 
             colourLabel.setColour (Label::textColourId,            textColour);
             colourLabel.setColour (Label::textWhenEditingColourId, textColour);
-            colourLabel.setText (currentColour.toDisplayString ((owner.flags & showAlphaChannel) != 0), dontSendNotification);
+            auto hex = currentColour.toDisplayString ((owner.flags & showAlphaChannel) != 0);
+            if ((owner.flags & alphaLast) != 0 && hex.length() == 8)
+                hex = hex.substring (2) + hex.substring (0, 2);
+
+            colourLabel.setText (hex, dontSendNotification);
 
             labelWidth = GlyphArrangement::getStringWidthInt (labelFont, colourLabel.getText());
 
@@ -391,7 +395,20 @@ public:
 private:
     void updateColourIfNecessary (const String& newColourString)
     {
-        auto newColour = Colour::fromString (newColourString);
+        auto hex = newColourString;
+        if ((owner.flags & alphaLast) != 0)
+        {
+            hex = hex.trim();
+            if (hex.startsWithChar ('#'))
+                hex = hex.substring (1);
+
+            if ((hex.length() != 6 && hex.length() != 8) || ! hex.containsOnly ("0123456789abcdefABCDEF"))
+                return;
+
+            hex = (hex.length() == 8 ? hex.substring (6) : String ("FF")) + hex.substring (0, 6);
+        }
+
+        auto newColour = Colour::fromString (hex);
 
         if (newColour != currentColour)
             owner.setCurrentColour (newColour);

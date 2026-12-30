@@ -51,7 +51,7 @@ public:
     setColour(TextEditor::backgroundColourId, palette.field);
     setColour(TextEditor::textColourId, palette.ink);
     setColour(TextEditor::outlineColourId, palette.border);
-    setColour(TextEditor::focusedOutlineColourId, palette.focus);
+    setColour(TextEditor::focusedOutlineColourId, palette.editorFocus);
     setColour(TextEditor::highlightColourId, palette.selection);
     setColour(TextEditor::highlightedTextColourId, palette.ink);
     setColour(Slider::textBoxBackgroundColourId, palette.field);
@@ -59,6 +59,10 @@ public:
     setColour(Slider::textBoxOutlineColourId, palette.border);
     setColour(Slider::textBoxHighlightColourId, palette.selection);
     setColour(Label::textColourId, palette.ink);
+    // JUCE copies the editable label's colours into the active hex editor.
+    setColour(Label::textWhenEditingColourId, palette.ink);
+    setColour(Label::backgroundWhenEditingColourId, palette.field);
+    setColour(CaretComponent::caretColourId, palette.ink);
     setColour(ComboBox::backgroundColourId, palette.field);
     setColour(ComboBox::textColourId, palette.ink);
     setColour(ComboBox::outlineColourId, palette.border);
@@ -115,8 +119,14 @@ ColourSchemeEditor::ColourSchemeEditor ()
     setLookAndFeel(editorLookAndFeel.get());
 
     addAndMakeVisible (colourEditor = new ColourSelector (ColourSelector::showAlphaChannel | ColourSelector::showColourAtTop
-      | ColourSelector::showSliders | ColourSelector::showColourspace | ColourSelector::flatLayout, 0));
+      | ColourSelector::showSliders | ColourSelector::showColourspace | ColourSelector::flatLayout
+      | ColourSelector::alphaLast, 0));
     colourEditor->setName (L"colourEditor");
+    pasteButton = std::make_unique<FlatControlButton>(
+      "Paste colour", "Paste hex colour: RRGGBB or RRGGBBAA (optional #)",
+      FlatControlButton::Kind::pasteColour);
+    addAndMakeVisible(*pasteButton);
+    pasteButton->addListener(this);
 
     addAndMakeVisible (colourSelector = new ListBox (L"colourSelector", this));
     colourSelector->setName (L"colourSelector");
@@ -242,6 +252,7 @@ void ColourSchemeEditor::resized()
   colourSelector->setBounds(area.removeFromLeft(jmin(215, area.getWidth() / 3)));
   area.removeFromLeft(14);
   colourEditor->setBounds(area);
+  pasteButton->setBounds(area.getX() + 8, area.getY() + 2, 32, 32);
 }
 
 void ColourSchemeEditor::comboBoxChanged(ComboBox* changed)
@@ -285,6 +296,12 @@ void ColourSchemeEditor::paintListBoxItem(int rowNumber, Graphics& g, int width,
   const auto& colours = ColourScheme::getInstance().colours;
   if (rowNumber < 0 || rowNumber >= static_cast<int>(colours.size())) return;
   const auto item = std::next(colours.begin(), rowNumber);
+  // Keep the original keys in saved colour schemes.
+  auto label = item->first;
+  if (label == "Field Background")
+    label = "Board Background";
+  else if (label == "Window Background")
+    label = "Menus and Tools";
   const auto swatch = Colours::white.overlaidWith(item->second);
   g.fillAll(swatch);
 
@@ -297,10 +314,10 @@ void ColourSchemeEditor::paintListBoxItem(int rowNumber, Graphics& g, int width,
   if (lightText)
   {
     g.setColour(Colour(0x90172633));
-    g.drawText(item->first, textBounds.translated(0, 1), Justification::centredLeft);
+    g.drawText(label, textBounds.translated(0, 1), Justification::centredLeft);
   }
   g.setColour(ink);
-  g.drawText(item->first, textBounds, Justification::centredLeft);
+  g.drawText(label, textBounds, Justification::centredLeft);
   if (rowIsSelected)
   {
     Path outline, dashed;
@@ -319,13 +336,43 @@ void ColourSchemeEditor::selectedRowsChanged(int row)
   editedRow = row;
   const auto& colours = ColourScheme::getInstance().colours;
   if (row >= 0 && row < static_cast<int>(colours.size()))
+  {
     colourEditor->setCurrentColour(std::next(colours.begin(), row)->second, dontSendNotification);
+    updatePasteInk();
+  }
+}
+
+void ColourSchemeEditor::updatePasteInk()
+{
+  // Match ColourSelector's hex label, including its treatment of translucent swatches.
+  const auto ink = Colours::white.overlaidWith(colourEditor->getCurrentColour()).contrasting();
+  pasteButton->setColour(TextButton::textColourOffId, ink);
+  pasteButton->repaint();
 }
 
 //------------------------------------------------------------------------------
 void ColourSchemeEditor::buttonClicked(Button* button)
 {
   colourEditor->dispatchPendingMessages();
+  if (button == pasteButton.get())
+  {
+    auto hex = SystemClipboard::getTextFromClipboard().trim();
+    if (hex.startsWithChar('#'))
+      hex = hex.substring(1);
+
+    if ((hex.length() != 6 && hex.length() != 8) || !hex.containsOnly("0123456789abcdefABCDEF"))
+    {
+      AlertWindow::showMessageBox(AlertWindow::WarningIcon, "Paste colour",
+                                  "Copy a hex colour such as #EEECE1 or #EEECE180.");
+      return;
+    }
+
+    // Convert clipboard RGBA to JUCE's packed ARGB value.
+    const auto alpha = hex.length() == 8 ? hex.substring(6) : String("FF");
+    colourEditor->setCurrentColour(Colour((alpha + hex.substring(0, 6)).getHexValue32()),
+                                    sendNotificationSync);
+    return;
+  }
   auto& scheme = ColourScheme::getInstance();
   if (button == undoButton.get())
   {
@@ -442,6 +489,7 @@ void ColourSchemeEditor::updateAppearance()
       slider->repaint();
     }
   undoButton->repaint();
+  updatePasteInk();
   newButton->repaint();
   saveButton->repaint();
   deleteButton->repaint();
