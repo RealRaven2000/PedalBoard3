@@ -1,0 +1,104 @@
+﻿<!doctype html>
+<meta charset="utf-8">
+<title>Patch manager</title>
+<style>
+  body {margin:0;display:grid;place-items:center;min-height:100vh;background:#34393e;
+    font:15px "Segoe UI",sans-serif;color:#242b31}
+  main {width:435px;height:420px;max-width:96vw;background:#d6d9db;
+    border:2px solid #22292d;border-radius:5px;box-sizing:border-box;padding:2px}
+  header,footer,nav,.row {display:flex;align-items:center}
+  header,footer,nav,p {margin:0 6px}
+  header {height:30px;justify-content:space-between}
+  nav {height:40px;gap:6px;align-items:flex-start}
+  button,input {font:inherit;color:inherit;border:1px solid #90989e;border-radius:3px;
+    background:#e9ebed;height:28px;cursor:pointer}
+  button:hover,button:focus-visible {background:#a9d8f4}
+  nav button,header button {width:34px;font-size:19px}
+  section {height:268px;overflow:auto;background:#fafafa}
+  .row {height:24px;padding:0 10px;justify-content:space-between}
+  .selected {background:#bfddf2}
+  .row {--accent:#ffdc80;--checkmark:#634204;position:relative}
+  .row::before {content:"";position:absolute;inset:0 87px 0 auto;
+    width:1px;background:rgba(36,43,49,.16);pointer-events:none}
+  .row button,.row strong {display:grid;place-items:center;box-sizing:border-box;
+    width:70px;height:22px;font-size:14px;font-weight:600;line-height:18px;padding:0}
+  .row button {opacity:0;background:var(--accent);color:var(--checkmark);
+    border:2px solid var(--checkmark)}
+  .row button:hover,.row button:focus-visible {opacity:1}
+  span {overflow:hidden;white-space:nowrap;text-overflow:ellipsis;max-width:78%}
+  strong {color:#135e91}
+  p {height:38px;font-size:13px;color:#424e56;display:flex;align-items:center}
+  input {flex:1;background:white;padding:0 6px;cursor:text}
+  footer {gap:6px} footer button {width:50px}
+</style>
+<main>
+  <header>Patch manager<button title="Close" onclick="panel.hidden=true;openPanel.hidden=false">×</button></header>
+  <nav>
+    <button title="New empty patch" onclick="add('New patch')">+</button>
+    <button title="Copy patch" onclick="add(names[selected]+' copy')">⧉</button>
+    <button title="Delete patch" id="remove">−</button>
+    <button title="Copy from default" onclick="add('Default copy')">⌂</button>
+  </nav>
+  <section></section>
+  <p>Select a patch to edit. Hover at the right of a row and click Activate to switch patches.</p>
+  <footer><input aria-label="Patch name"><button id="save">Apply</button></footer>
+</main>
+<button hidden id="openPanel" onclick="panel.hidden=false;this.hidden=true">Patch manager</button>
+<script>
+  const panel = document.querySelector('main')
+  const list = document.querySelector('section')
+  const field = document.querySelector('input')
+  const names = ['Clean rhythm', 'Warm crunch', 'Lead with delay', 'Ambient swells']
+  let active = 0
+  let selected = 1
+
+  function render() {
+    field.value = names[selected]
+    remove.disabled = selected === active
+    list.replaceChildren()
+    names.forEach((name, index) => {
+      const row = document.createElement('div')
+      row.className = index === selected ? 'row selected' : 'row'
+      row.onclick = () => {
+        selected = index
+        render()
+      }
+      const label = document.createElement('span')
+      label.textContent = name
+      const action = document.createElement(index === active ? 'strong' : 'button')
+      action.textContent = index === active ? 'Active' : 'Activate'
+      if (index !== active) {
+        action.setAttribute('aria-label', 'Activate ' + name)
+        action.onclick = event => {
+          event.stopPropagation()
+          active = index
+          render()
+        }
+      }
+      row.append(label, action)
+      list.append(row)
+    })
+  }
+
+  function add(name) {
+    selected = names.push(name) - 1
+    render()
+    field.select()
+  }
+
+  remove.onclick = () => {
+    if (selected === active) return
+    names.splice(selected, 1)
+    if (selected < active) active--
+    selected = Math.min(selected, names.length - 1)
+    render()
+  }
+  save.onclick = () => {
+    if (field.value.trim()) names[selected] = field.value.trim()
+    render()
+  }
+  field.onkeydown = event => {
+    if (event.key === 'Enter') save.click()
+  }
+  render()
+</script>

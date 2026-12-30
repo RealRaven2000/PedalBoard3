@@ -65,7 +65,7 @@ PatchOrganiser::PatchOrganiser(MainPanel& owner) : board(owner)
   setup(panel, remove, "M3 6H21M9 6V3H15V6M5 6L6 21H18L19 6M10 10V17M14 10V17", "Delete patch");
   setup(panel, startup, "M2 11L11 3L20 11M5 9V20H11M18 13V22M14 17H22", "Copy from default");
   setup(panel, ok, {}, "Confirm patch name");
-  ok.setButtonText("OK");
+  ok.setButtonText("Apply");
   setup(panel, done, "M5 5L19 19M19 5L5 19", "Close patch manager");
   addMouseListener(this, true);
   updateAppearance();
@@ -80,7 +80,7 @@ void PatchOrganiser::updateAppearance()
     editor->setColour(TextEditor::backgroundColourId, palette.field);
     editor->setColour(TextEditor::textColourId, palette.ink);
     editor->setColour(TextEditor::outlineColourId, palette.border);
-    editor->setColour(TextEditor::focusedOutlineColourId, palette.focus);
+    editor->setColour(TextEditor::focusedOutlineColourId, palette.editorFocus);
     editor->setColour(TextEditor::highlightColourId, palette.selection);
     editor->setColour(TextEditor::highlightedTextColourId, palette.ink);
     editor->applyColourToAllText(palette.ink, false);
@@ -120,7 +120,7 @@ void PatchOrganiser::FlatButton::paintButton(Graphics& g, bool hover, bool down)
 
 void PatchOrganiser::showHelp(Component* target)
 {
-  help = "Select a patch to edit. Use the patch selector in the status bar to activate it.";
+  help = "Select a patch to edit. Hover at the right of a row and click Activate to switch patches.";
   if (target == &fresh) help = "Create an empty patch in this set.";
   if (target == &duplicate) help = "Copy the selected patch with its latest edits.";
   if (target == &remove) help = remove.isEnabled() ? "Delete the selected patch after confirmation."
@@ -159,8 +159,8 @@ void PatchOrganiser::resized()
     button->setBounds(x, 35, 34, 30);
     x += 40;
   }
-  rename.setBounds(10, height-40, width-76, 28);
-  ok.setBounds(width-60, height-40, 50, 28);
+  rename.setBounds(10, height-40, width-90, 28);
+  ok.setBounds(width-74, height-40, 64, 28);
   done.setBounds(width-40, 6, 30, 26);
 }
 
@@ -240,17 +240,76 @@ void PatchOrganiser::toggleManager()
 
 int PatchOrganiser::getNumRows() { return matches.size(); }
 
+namespace
+{
+  constexpr int activeColumnWidth = 88;
+
+  void drawPatchAction(Graphics& g, Rectangle<int> bounds, const String& text, Colour ink)
+  {
+    g.setColour(ink);
+    g.setFont(Font(FontOptions(16.0f, Font::bold)));
+    g.drawText(text, bounds, Justification::centred);
+  }
+}
+
+PatchOrganiser::ActivationCell::ActivationCell()
+{
+  // Let clicks outside the action pass through to the list's normal row selection.
+  setInterceptsMouseClicks(false, true);
+  button.setButtonText("Activate");
+  addAndMakeVisible(button);
+}
+
+void PatchOrganiser::ActivationCell::resized()
+{
+  button.setBounds(getLocalBounds().removeFromRight(activeColumnWidth).reduced(8, 2));
+}
+
+void PatchOrganiser::ActivationCell::ActivateButton::paintButton(Graphics& g, bool hover, bool down)
+{
+  if (!hover && !down && !hasKeyboardFocus(true)) return;
+  const auto palette = ColourScheme::getInstance().getDialogPalette();
+  const auto bounds = getLocalBounds().toFloat().reduced(1.0f);
+  g.setColour(palette.actionFill);
+  g.fillRoundedRectangle(bounds, 3.0f);
+  g.setColour(palette.checkmark);
+  g.drawRoundedRectangle(bounds, 3.0f, 2.0f);
+  drawPatchAction(g, getLocalBounds(), getButtonText(), palette.checkmark);
+}
+
+Component* PatchOrganiser::refreshComponentForRow(int row, bool, Component* existing)
+{
+  std::unique_ptr<ActivationCell> cell(static_cast<ActivationCell*>(existing));
+  if (!managing || !isPositiveAndBelow(row, matches.size()) || matches[row] == board.currentPatch)
+    return nullptr;
+
+  if (!cell)
+    cell = std::make_unique<ActivationCell>();
+
+  // ListBox recycles row components as the list scrolls.
+  const int index = matches[row];
+  cell->button.setName("Activate " + board.patchName(index));
+  cell->button.onClick = [this, index]
+  {
+    if (managing && index != board.currentPatch)
+      board.switchPatch(index);
+  };
+  return cell.release();
+}
+
 void PatchOrganiser::paintListBoxItem(int row, Graphics& g, int width, int height, bool selected)
 {
   if (!isPositiveAndBelow(row, matches.size())) return;
   const auto palette = ColourScheme::getInstance().getDialogPalette();
   if (selected) g.fillAll(palette.selection);
   g.setColour(palette.ink);
-  if (managing && matches[row] == board.currentPatch)
+  if (managing)
   {
-    g.setColour(palette.focus);
-    g.drawText("Active", width-65, 0, 55, height, Justification::centredRight);
-    width -= 64;
+    width -= activeColumnWidth;
+    g.setColour(palette.ink.withAlpha(0.16f));
+    g.drawVerticalLine(width, 0.0f, static_cast<float>(height));
+    if (matches[row] == board.currentPatch)
+      drawPatchAction(g, {width, 0, activeColumnWidth, height}, "Active", palette.focus);
     g.setColour(palette.ink);
   }
   g.drawText(String(matches[row]+1).paddedLeft('0', 2) + "   " + board.patchName(matches[row]),
@@ -372,7 +431,7 @@ void PatchOrganiser::append(XmlElement* patch, String base)
   managing = true;
   filter(String());
   selectForEditing(board.patches.size()-1);
-  help = "Patch added. Use the patch selector in the status bar to activate it.";
+  help = "Patch added. Click Activate at the right of its row to try it.";
   repaint();
 }
 

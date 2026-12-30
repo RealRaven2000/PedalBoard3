@@ -34,6 +34,7 @@ private:
   void textEditorFocusLost(TextEditor&) override;
   int getNumRows() override;
   void paintListBoxItem(int, Graphics&, int, int, bool) override;
+  Component* refreshComponentForRow(int, bool, Component*) override;
   void listBoxItemClicked(int, const MouseEvent&) override;
   void returnKeyPressed(int) override;
 
@@ -44,6 +45,16 @@ private:
     void paintButton(Graphics&, bool, bool) override;
     std::unique_ptr<Drawable> image;
     Colour imageInk = Colours::white;
+  };
+
+  struct ActivationCell final : Component
+  {
+    ActivationCell();
+    void resized() override;
+    struct ActivateButton final : FlatButton
+    {
+      void paintButton(Graphics&, bool, bool) override;
+    } button;
   };
 
   void showHelp(Component*);
